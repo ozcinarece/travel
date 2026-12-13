@@ -1,14 +1,15 @@
 // #1511 KK2: bacak seçicisi 360 pt web'de kesilmez. Önce: panel 360 pt'de liste 2 × 16 ve sol girinti 56 düşünce segment
 // 360 − 32 − 56 − 2 × 10 = 252 pt, parça başına ~71 pt kalıyordu ve web'de `adjustsFontSizeToFit` yok. Şimdi: girinti panel
-// genişliğine göre daralır (360'ta 24) ve sığmayan parça iki satır olur (ad, altında süre); her satır parçaya sığar.
+// genişliğine göre daralır (360'ta 24) ve kanvastaki tek satır korunur: yazı native'deki `adjustsFontSizeToFit` gibi parçaya
+// sığacak kadar küçülür.
 import { afterEach, describe, expect, it } from '@jest/globals';
-import { fireEvent, render, within } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text } from 'react-native';
 
 import { t } from '@/i18n';
 import type { SeciciSecenegi } from '@/features/program/bacakSecimi';
 
-import { BacakSegmenti, ikiSatirMi, parcaMetinGenisligi } from '../BacakSecici';
+import { BacakSegmenti, parcaMetinGenisligi, sigacakBoyut } from '../BacakSecici';
 import { seciciGirintisi, SiralaListesi } from '../SiralaListesi';
 
 const ESKI_SEGMENT_360 = 360 - 2 * 16 - 56 - 2 * 10;
@@ -33,10 +34,7 @@ function ciz(genislik: number) {
   return r;
 }
 
-const metinler = (el: ReturnType<ReturnType<typeof ciz>['getByTestId']>) =>
-  within(el)
-    .UNSAFE_queryAllByType(Text)
-    .map((x) => x.props.children as string);
+const boyut = (el: { props: Record<string, unknown> }) => (StyleSheet.flatten(el.props.style as never) as { fontSize: number }).fontSize;
 
 describe('#1511 KK2: 360 pt web', () => {
   it('eski girintiyle parça başına ~71 pt kalıyordu; girinti 360 pt\'de 24\'e daralır, parçaya ~82 pt kalır', () => {
@@ -46,45 +44,46 @@ describe('#1511 KK2: 360 pt web', () => {
     // Genişlik bilinmiyorsa ya da yetiyorsa kanvastaki 56.
     expect(seciciGirintisi(null)).toBe(56);
     expect(seciciGirintisi(430)).toBe(56);
-    expect(ikiSatirMi(`${t('program.bacak.yurume')} · 12 dk`, SEGMENT_360)).toBe(true);
+    // 13 pt'de "Yürüme · 12 dk" sığmaz.
+    expect(`${t('program.bacak.yurume')} · 12 dk`.length * KARAKTER_PT).toBeGreaterThan(parcaMetinGenisligi(SEGMENT_360));
   });
 
   it('pasif "Toplu taşıma" (11 pt) 360 pt\'de satırına sığar', () => {
     expect(t('program.bacak.toplu').length * 11 * 0.62).toBeLessThanOrEqual(parcaMetinGenisligi(SEGMENT_360));
   });
 
-  it('web 360 pt: yürüme ve araba iki satır; her satır parçaya sığar (taşma yok)', () => {
+  it('web 360 pt: yürüme ve araba tek satır, yazı parçaya sığacak kadar küçülür (taşma yok)', () => {
     platform('web');
     const r = ciz(SEGMENT_360);
     const sinir = parcaMetinGenisligi(SEGMENT_360);
-    for (const [mod, beklenen] of [
-      ['yurume', [t('program.bacak.yurume'), '12 dk']],
-      ['araba', [t('program.bacak.araba'), '~5 dk']],
+    for (const [mod, metin] of [
+      ['yurume', `${t('program.bacak.yurume')} · 12 dk`],
+      ['araba', `${t('program.bacak.araba')} · ~5 dk`],
     ] as const) {
-      const parca = r.getByTestId(`bacakParca:${mod}`);
-      const satirlar = metinler(parca);
-      expect(satirlar).toEqual(beklenen);
-      for (const satir of satirlar) expect(satir.length * KARAKTER_PT).toBeLessThanOrEqual(sinir);
-      for (const x of within(parca).UNSAFE_queryAllByType(Text)) expect(x.props.numberOfLines).toBe(1);
+      const el = r.getByTestId(`bacakParca:${mod}`);
+      expect(el.props.children).toBe(metin);
+      expect(el.props.numberOfLines).toBe(1);
+      const pt = boyut(el);
+      expect(pt).toBeLessThan(13);
+      expect(pt).toBe(sigacakBoyut(metin, SEGMENT_360));
+      expect(metin.length * KARAKTER_PT * (pt / 13)).toBeLessThanOrEqual(sinir);
     }
-    // İki satır 40 pt parçaya sığar.
-    const sure = within(r.getByTestId('bacakParca:yurume')).getByText('12 dk');
-    expect(StyleSheet.flatten(sure.props.style).lineHeight).toBe(15);
     // Pasif parça değişmez.
     expect(r.getByText(`${t('program.bacak.toplu')}\n${t('program.bacak.yakinda')}`)).toBeTruthy();
   });
 
-  it('web geniş panel: sığıyorsa tek satır (kanvas: "Yürüme · 12 dk")', () => {
+  it('web geniş panel: sığıyorsa kanvastaki 13 pt', () => {
     platform('web');
     const r = ciz(600);
-    expect(r.getByText(`${t('program.bacak.yurume')} · 12 dk`)).toBeTruthy();
+    expect(boyut(r.getByText(`${t('program.bacak.yurume')} · 12 dk`))).toBe(13);
   });
 
-  it('native: parça tek satır, adjustsFontSizeToFit (iki satıra geçmez)', () => {
+  it('native: ölçmez, adjustsFontSizeToFit küçültür (13 pt stil değişmez)', () => {
     platform('ios');
     const r = ciz(SEGMENT_360);
     const el = r.getByText(`${t('program.bacak.yurume')} · 12 dk`);
     expect(el.props.adjustsFontSizeToFit).toBe(true);
+    expect(boyut(el)).toBe(13);
   });
 });
 

@@ -3,7 +3,10 @@
 // bırakılınca bu fark kadar (~38 pt'nin yarısı ile tamamı arası) sıçrıyordu.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
+
+import { SURE } from '@/ui/hareketTemel';
 
 import { ARA_YUKSEKLIK, birakmaKaymasi, SiralaListesi, type SiralaSatiri, type Yuva } from '../SiralaListesi';
 
@@ -63,8 +66,36 @@ const satirlar: SiralaSatiri[] = [
   { id: 'c', ad: 'Kafe', saat: '11:54', alt: 'Kafe · 1 sa', numara: 3, bacak: { metin: '6 dk · 450 m', ikon: 'yurume' } },
 ];
 
+/**
+ * Ebeveyn gibi: `onTasi` yeni sırayı sonraki bir görevde yazar (TanStack Query gözlemcilere `setTimeout(0)` ile haber verir;
+ * testte arayı görmek için 50 ms).
+ */
+function Ebeveyn({ onTasi }: { onTasi: (a: number, b: number) => void }) {
+  const [liste, setListe] = useState(satirlar);
+  return (
+    <SiralaListesi
+      satirlar={liste}
+      bas={<Text>Başlangıç</Text>}
+      yukseklik={600}
+      onTasi={(a, b) => {
+        onTasi(a, b);
+        setTimeout(() =>
+          setListe((l) => {
+            const y = l.slice();
+            const [x] = y.splice(a, 1);
+            y.splice(b, 0, x);
+            return y;
+          }),
+          50,
+        );
+      }}
+      onSatirBas={() => undefined}
+    />
+  );
+}
+
 function ciz(onTasi: (a: number, b: number) => void) {
-  const r = render(<SiralaListesi satirlar={satirlar} bas={<Text>Başlangıç</Text>} yukseklik={600} onTasi={onTasi} onSatirBas={() => undefined} />);
+  const r = render(<Ebeveyn onTasi={onTasi} />);
   // Otelsiz gün: a'nın önünde aralık yok.
   const yuvalar = yerlesim([50, 50, 50], false);
   satirlar.forEach((x, i) =>
@@ -73,6 +104,8 @@ function ciz(onTasi: (a: number, b: number) => void) {
   const tutamac = r.getAllByLabelText(/sürükle/i)[2];
   return { r, tutamac, yuvalar };
 }
+
+const sira = (r: ReturnType<typeof render>) => r.getAllByTestId(/^siraYuva:/).map((x) => String(x.props.testID).slice(9));
 
 /** Tutulan satırın (Animated.View) translateY'si; tutulan yoksa undefined. */
 const tutulanKayma = (r: ReturnType<typeof render>) => {
@@ -108,15 +141,25 @@ describe('#1511 KK3: bırakma — önce yerine oturur, sonra sıra değişir', (
     // Bırakır bırakmaz sıra değişmez (satır yerine kayıyor, dönüşüm duruyor).
     expect(onTasi).not.toHaveBeenCalled();
     expect(tutulanKayma(r)).toBeDefined();
-    act(() => {
-      jest.advanceTimersByTime(400);
-    });
-    // Sıra değişirken dönüşüm de kalkar (aynı güncelleme).
-    expect(tutulanKayma(r)).toBeUndefined();
-    // Kayma tam a'nın yerinde bitti: c'nin görünen üstü (aralık altı) → a'nın yuvasının başı (aralıksız).
+    // Kayma bitti: sıra değişikliği istendi ama ebeveyn henüz çizmedi. Satır eski sırada, dönüşümle tam a'nın yerinde durur
+    // (eski yerine dönmez): c'nin görünen üstü (aralık altı) → a'nın yuvasının başı (aralıksız).
     const beklenen = yuvalar[0].y - (yuvalar[2].y + ARA_YUKSEKLIK);
-    expect(birakmaKaymasi(2, 0, yuvalar, false)).toBe(beklenen);
+    act(() => {
+      jest.advanceTimersByTime(SURE.liste + 16);
+    });
     expect(onTasi).toHaveBeenCalledWith(2, 0);
+    expect(onTasi).toHaveBeenCalledTimes(1);
+    expect(sira(r)).toEqual(['a', 'b', 'c']);
+    expect(tutulanKayma(r)).toBe(beklenen);
+    // Ebeveyn yeni sırayı çizdiği işlemede dönüşüm kalkar.
+    act(() => {
+      jest.advanceTimersByTime(50);
+    });
+    expect(sira(r)).toEqual(['c', 'a', 'b']);
+    expect(tutulanKayma(r)).toBeUndefined();
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
     expect(onTasi).toHaveBeenCalledTimes(1);
   });
 
@@ -135,5 +178,26 @@ describe('#1511 KK3: bırakma — önce yerine oturur, sonra sıra değişir', (
       h.onResponderRelease(dokunus(150, 300, 3));
     });
     expect(onTasi).toHaveBeenCalledWith(2, 0);
+  });
+
+  it('sıra değişmezse (kayıt hatası) dönüşüm en geç 1 sn sonra kalkar, yeni sürükleme başlayabilir', () => {
+    jest.useFakeTimers();
+    const r = render(<SiralaListesi satirlar={satirlar} bas={<Text>Başlangıç</Text>} yukseklik={600} onTasi={() => undefined} onSatirBas={() => undefined} />);
+    const yuvalar = yerlesim([50, 50, 50], false);
+    satirlar.forEach((x, i) => fireEvent(r.getByTestId(`siraYuva:${x.id}`), 'layout', { nativeEvent: { layout: { x: 0, y: yuvalar[i].y, width: 358, height: yuvalar[i].h } } }));
+    const h = r.getAllByLabelText(/sürükle/i)[2].props;
+    act(() => h.onResponderGrant(dokunus(300, 300, 1)));
+    act(() => h.onResponderMove(dokunus(150, 300, 2)));
+    act(() => h.onResponderRelease(dokunus(150, 300, 3)));
+    act(() => {
+      jest.advanceTimersByTime(SURE.liste + 16);
+    });
+    expect(tutulanKayma(r)).toBeDefined();
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(tutulanKayma(r)).toBeUndefined();
+    act(() => h.onResponderGrant(dokunus(300, 300, 4)));
+    expect(tutulanKayma(r)).toBe(0);
   });
 });

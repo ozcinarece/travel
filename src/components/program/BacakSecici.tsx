@@ -24,12 +24,14 @@ export function parcaMetinGenisligi(segmentGenislik: number): number {
 }
 
 /**
- * #1511 KK2: "Yürüme · 12 dk" tek satıra sığmıyor mu? Web'de `adjustsFontSizeToFit` yok; dar panelde (360 pt) parça başına ~71 pt
- * kalır ve metin kesilir. Sığmazsa parça iki satır olur (ad, altında süre), pasif "Toplu taşıma / yakında" parçası gibi.
+ * #1511 KK2: web'de `adjustsFontSizeToFit` yok; dar panelde (360 pt) "Yürüme · 12 dk" 13 pt'de parçaya sığmaz ve kesilir. Kanvastaki
+ * tek satır korunur, yazı native'deki `adjustsFontSizeToFit` gibi parçaya sığacak kadar küçülür (en çok 13 pt). Genişlik
+ * bilinmiyorsa 13.
  */
-export function ikiSatirMi(metin: string, segmentGenislik: number | null): boolean {
-  if (segmentGenislik === null) return false;
-  return metin.length * KARAKTER_PT > parcaMetinGenisligi(segmentGenislik);
+export function sigacakBoyut(metin: string, segmentGenislik: number | null): number {
+  if (segmentGenislik === null || !metin.length) return 13;
+  const boyut = (13 * parcaMetinGenisligi(segmentGenislik)) / (metin.length * KARAKTER_PT);
+  return Math.min(13, Math.floor(boyut * 2) / 2);
 }
 
 const etiket = (mod: SeciciSecenegi['mod']) => (mod === 'yurume' ? t('program.bacak.yurume') : mod === 'araba' ? t('program.bacak.araba') : t('program.bacak.toplu'));
@@ -84,17 +86,12 @@ export function BacakSegmenti({ mesafe, secenekler, onSec }: Ortak & { mesafe: s
             style={({ pressed }) => [s.parca, o.secili && s.parcaSecili, pressed && { opacity: 0.8 }]}>
             {o.pasif ? (
               <Text style={[s.parcaMetin, s.parcaPasif]} numberOfLines={2}>{`${etiket(o.mod)}\n${t('program.bacak.yakinda')}`}</Text>
-            ) : sure(o) !== null && web && ikiSatirMi(`${etiket(o.mod)} · ${sure(o)}`, segmentGenislik) ? (
-              <View testID={`bacakParca:${o.mod}`} style={s.parcaIki}>
-                <Text style={[s.parcaMetin, o.secili && { color: renk.zemin }]} numberOfLines={1}>
-                  {etiket(o.mod)}
-                </Text>
-                <Text style={[s.parcaMetin, s.parcaSure, o.secili && { color: renk.zemin }]} numberOfLines={1}>
-                  {sure(o)}
-                </Text>
-              </View>
             ) : sure(o) !== null ? (
-              <Text testID={`bacakParca:${o.mod}`} style={[s.parcaMetin, o.secili && { color: renk.zemin }]} numberOfLines={1} adjustsFontSizeToFit>{`${etiket(o.mod)} · ${sure(o)}`}</Text>
+              <Text
+                testID={`bacakParca:${o.mod}`}
+                style={[s.parcaMetin, web && { fontSize: sigacakBoyut(`${etiket(o.mod)} · ${sure(o)}`, segmentGenislik) }, o.secili && { color: renk.zemin }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit>{`${etiket(o.mod)} · ${sure(o)}`}</Text>
             ) : (
               <ActivityIndicator size="small" color={o.secili ? renk.zemin : renk.ikincil} />
             )}
@@ -119,8 +116,5 @@ const s = StyleSheet.create({
   parca: { flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   parcaSecili: { backgroundColor: renk.ana },
   parcaMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana, textAlign: 'center' },
-  // #1511 KK2: dar web panelinde ad ve süre alt alta (40 pt parçaya iki satır sığar: 2 × 15).
-  parcaIki: { alignItems: 'center' },
-  parcaSure: { fontSize: 12, lineHeight: 15 },
   parcaPasif: { fontSize: 11, lineHeight: 13, color: '#8a91ad' },
 });

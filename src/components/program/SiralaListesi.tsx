@@ -148,7 +148,9 @@ type Props = {
  * turuncu 3 px çizgi; kenara yaklaşınca liste kendiliğinden kayar.
  */
 export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSatirBas, onUzunBas, numaraRengi = renk.ana, acikBacakId = null, onBacakBas, bacakSecici }: Props) {
-  const [surukle, setSurukle] = useState<{ index: number; hedef: number } | null>(null);
+  // `id`: tutulan satır kimlikle izlenir; bırakınca sıra değişse de dönüşüm aynı satırda kalır (#1511 KK3). `oturuyor`: bırakıldı,
+  // satır yerine kaydı ya da kayıyor; ebeveynin yeni sırası gelince kalkar.
+  const [surukle, setSurukle] = useState<{ index: number; hedef: number; id: string; oturuyor?: boolean } | null>(null);
   // Satır yükseklikleri içeriğe göre (ad 2 satır) — yuvalar ölçülür.
   const [yuvalar, setYuvalar] = useState<Yuva[]>([]);
   // #1511 KK2: seçicinin girintisi panel genişliğine göre.
@@ -173,7 +175,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
     const hedef = hedefSira(d.index, etkin, d.yuvalar);
     if (hedef !== d.hedef) {
       d.hedef = hedef;
-      setSurukle({ index: d.index, hedef });
+      setSurukle((o) => (o ? { ...o, hedef } : o));
     }
   };
 
@@ -193,7 +195,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
     d.dy = 0;
     d.baslangicKaydir = d.kaydirY;
     kayma.setValue(0);
-    setSurukle({ index, hedef: index });
+    setSurukle({ index, hedef: index, id: satirlar[index]?.id ?? '' });
     kabRef.current?.measureInWindow((_x, y, _w, h) => {
       d.kabUst = y;
       d.kabAlt = y + h;
@@ -227,14 +229,22 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
     const { index, hedef } = d;
     d.index = -1;
     d.hiz = 0;
+    const tasinir = index >= 0 && hedef >= 0 && hedef !== index;
     const bitir = () => {
-      d.oturuyor = false;
-      // Kayma sıfırlanmaz: tutulan satırın dönüşümü sıra değişikliğiyle aynı karede kalkar (sonraki `basla` sıfırlar).
-      setSurukle(null);
-      if (index >= 0 && hedef >= 0 && hedef !== index) onTasi(index, hedef);
+      if (!tasinir) {
+        d.oturuyor = false;
+        setSurukle(null);
+        return;
+      }
+      // #1511 KK3: satır yerinde durur (dönüşüm kalır); ebeveyn yeni sırayı çizince dönüşüm aynı boyamadan önce kalkar
+      // (`useLayoutEffect`, aşağıda). Ebeveynin önbelleği gözlemcilere sonraki görevde haber verir; o ana kadar eski sıra
+      // dönüşümle hedefte görünür, satır eski yerine dönmez.
+      setSurukle((o) => (o ? { ...o, oturuyor: true } : o));
+      onTasi(index, hedef);
     };
     // #1511 KK3: satır önce bırakılacağı yere kayar (200 ms, hareketi azaltta anında), sonra sıra değişir.
     const hedefKayma = index >= 0 && hedef >= 0 ? birakmaKaymasi(index, hedef, d.yuvalar, d.ilkAraVar) : null;
+    d.oturuyor = true;
     if (hedefKayma === null) {
       kayma.setValue(0);
       bitir();
@@ -245,9 +255,22 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
       bitir();
       return;
     }
-    d.oturuyor = true;
     Animated.timing(kayma, { toValue: hedefKayma, duration: SURE.liste, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(bitir);
   };
+
+  // #1511 KK3: bırakılan satır yeni sırasında görününce dönüşüm aynı işlemede kalkar (türetilir; ara karede satır eski yerine
+  // dönmez). Durum sonra temizlenir; sıra hiç değişmezse (ör. kayıt hatası) en geç 1 sn sonra.
+  const yerlesti = !!surukle?.oturuyor && satirlar[surukle.hedef]?.id === surukle.id;
+  const etkin = yerlesti ? null : surukle;
+  useEffect(() => {
+    if (!surukle?.oturuyor) return;
+    const z = setTimeout(() => {
+      durum.current.oturuyor = false;
+      if (!yerlesti) kayma.setValue(0);
+      setSurukle(null);
+    }, yerlesti ? 0 : 1000);
+    return () => clearTimeout(z);
+  }, [surukle?.oturuyor, yerlesti, kayma]);
 
   // Satır başına tutamaç; işleyiciler en son basla/hareket/birak'ı ref üzerinden çağırır (sürükleme sürerken
   // yeniden kurulmaz — kurulursa jest durumu sıfırlanırdı).
@@ -284,7 +307,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
       <SayfaKaydirmasi>
         <ScrollView
           ref={kaydirici}
-          scrollEnabled={!surukle}
+          scrollEnabled={!etkin}
           scrollEventThrottle={16}
           bounces={false}
           overScrollMode="never"
@@ -298,7 +321,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
           contentContainerStyle={s.icerik}>
           {bas}
           {satirlar.map((x, i) => {
-            const tutulan = surukle?.index === i;
+            const tutulan = etkin?.id === x.id;
             return (
               // Tutulan satır sonraki kardeşlerin üstünde çizilsin (zIndex dış kapta).
               <View
@@ -351,7 +374,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
           })}
           {son ? <View style={{ marginTop: 6 }}>{son}</View> : null}
           {alt ? <View style={{ marginTop: 10 }}>{alt}</View> : null}
-          {surukle && surukle.hedef !== surukle.index ? <View pointerEvents="none" style={[s.birakmaCizgisi, { top: birakmaCizgisiY(surukle.index, surukle.hedef, yuvalar, ilkAraVar) }]} /> : null}
+          {etkin && !etkin.oturuyor && etkin.hedef !== etkin.index ? <View pointerEvents="none" style={[s.birakmaCizgisi, { top: birakmaCizgisiY(etkin.index, etkin.hedef, yuvalar, ilkAraVar) }]} /> : null}
         </ScrollView>
       </SayfaKaydirmasi>
     </View>

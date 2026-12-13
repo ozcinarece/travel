@@ -111,7 +111,6 @@ import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { baslikStili, dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
-import { listeDegisimiHazirla } from '@/ui/hareket';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
@@ -813,9 +812,10 @@ function ProgramSekmesi({
     const [eleman] = liste.splice(from, 1);
     liste.splice(to, 0, eleman);
     const order_key = arasindaAnahtar(liste[to - 1]?.order_key, liste[to + 1]?.order_key);
-    // #53 §5 / #140 KK2: bırakınca numaralar, rota, saatler cihazda anında yeniden hesaplanır, satırlar animasyonla yer
-    // değiştirir (iyimser önbellek); kayıt arka planda — Kaydet yok, başarıda başlıkta "Kaydedildi ✓".
-    listeDegisimiHazirla();
+    // #53 §5 / #140 KK2: bırakınca numaralar, rota, saatler cihazda anında yeniden hesaplanır (iyimser önbellek); kayıt arka
+    // planda — Kaydet yok, başarıda başlıkta "Kaydedildi ✓".
+    // #1511 KK3: satır bırakılacağı yere zaten kaydı (`SiralaListesi`); liste yeni sırada tek karede oturur. LayoutAnimation
+    // (`listeDegisimiHazirla`) burada bırakılan satırı eski yuvasından yeniden canlandırırdı.
     setKaydedildi(0);
     qc.setQueryData<Durak[]>(['duraklar', seyahat.id], (eski) => eski?.map((d) => (d.id === eleman.id ? { ...d, order_key } : d)));
     if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: true } : g)));
