@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { Ikon } from '@/components/ui/Ikon';
 import type { SeciciSecenegi } from '@/features/program/bacakSecimi';
 import { t } from '@/i18n';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 import type { BacakSecimi } from '@/schedule/tempo';
 import { renk, yazi } from '@/theme';
 
@@ -15,8 +16,6 @@ export const SECICI_GENISLIK = 200;
 /** #1511 KK2: segmentin iç payları (dolgu 2×3 + 2 aralık × 4) ve parçanın yatay dolgusu (2×4). */
 const SEGMENT_PAYI = 2 * 3 + 2 * 4;
 const PARCA_DOLGU = 2 * 4;
-/** Figtree ExtraBold 13 pt'de karakter başına ortalama genişlikten biraz geniş (taşma payı). */
-const KARAKTER_PT = 13 * 0.62;
 
 /** #1511 KK2: segment genişliğinde (kutu dolgusu hariç) bir parçanın metne kalan genişliği. */
 export function parcaMetinGenisligi(segmentGenislik: number): number {
@@ -30,8 +29,12 @@ export function parcaMetinGenisligi(segmentGenislik: number): number {
  */
 export function sigacakBoyut(metin: string, segmentGenislik: number | null): number {
   if (segmentGenislik === null || !metin.length) return 13;
-  const boyut = (13 * parcaMetinGenisligi(segmentGenislik)) / (metin.length * KARAKTER_PT);
-  return Math.min(13, Math.floor(boyut * 2) / 2);
+  // #1511 (Ürün değişiklik isteği): genişlik ölçülmüş harf tablosundan (Figtree 800 `hmtx`, `figtreeEkstraGenislik.ts`);
+  // sabit katsayı (13 × 0,62) "Yürüme · 12 dk"yı 87,5 yerine 112,8 pt sayıp yazıyı gereksiz küçültüyordu. Sığan parça 13 pt kalır.
+  const genislik13 = ekstraGenislik(metin, 13);
+  const sinir = parcaMetinGenisligi(segmentGenislik);
+  if (genislik13 <= sinir) return 13;
+  return Math.floor(((13 * sinir) / genislik13) * 2) / 2;
 }
 
 const etiket = (mod: SeciciSecenegi['mod']) => (mod === 'yurume' ? t('program.bacak.yurume') : mod === 'araba' ? t('program.bacak.araba') : t('program.bacak.toplu'));

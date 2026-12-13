@@ -1,12 +1,13 @@
 // #1511 KK2: bacak seçicisi 360 pt web'de kesilmez. Önce: panel 360 pt'de liste 2 × 16 ve sol girinti 56 düşünce segment
 // 360 − 32 − 56 − 2 × 10 = 252 pt, parça başına ~71 pt kalıyordu ve web'de `adjustsFontSizeToFit` yok. Şimdi: girinti panel
 // genişliğine göre daralır (360'ta 24) ve kanvastaki tek satır korunur: yazı native'deki `adjustsFontSizeToFit` gibi parçaya
-// sığacak kadar küçülür.
+// sığacak kadar küçülür. Genişlik ölçülmüş harf tablosundan (Figtree 800 `hmtx`); yalnız sığmayan parça küçülür.
 import { afterEach, describe, expect, it } from '@jest/globals';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text } from 'react-native';
 
 import { t } from '@/i18n';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 import type { SeciciSecenegi } from '@/features/program/bacakSecimi';
 
 import { BacakSegmenti, parcaMetinGenisligi, sigacakBoyut } from '../BacakSecici';
@@ -14,7 +15,7 @@ import { seciciGirintisi, SiralaListesi } from '../SiralaListesi';
 
 const ESKI_SEGMENT_360 = 360 - 2 * 16 - 56 - 2 * 10;
 const SEGMENT_360 = 360 - 2 * 16 - seciciGirintisi(360) - 2 * 10;
-const KARAKTER_PT = 13 * 0.62;
+const segment = (panel: number) => panel - 2 * 16 - seciciGirintisi(panel) - 2 * 10;
 
 const secenekler: SeciciSecenegi[] = [
   { mod: 'yurume', dk: 12, kestirim: false, secili: true, pasif: false },
@@ -45,14 +46,14 @@ describe('#1511 KK2: 360 pt web', () => {
     expect(seciciGirintisi(null)).toBe(56);
     expect(seciciGirintisi(430)).toBe(56);
     // 13 pt'de "Yürüme · 12 dk" sığmaz.
-    expect(`${t('program.bacak.yurume')} · 12 dk`.length * KARAKTER_PT).toBeGreaterThan(parcaMetinGenisligi(SEGMENT_360));
+    expect(ekstraGenislik(`${t('program.bacak.yurume')} · 12 dk`, 13)).toBeGreaterThan(parcaMetinGenisligi(SEGMENT_360));
   });
 
   it('pasif "Toplu taşıma" (11 pt) 360 pt\'de satırına sığar', () => {
-    expect(t('program.bacak.toplu').length * 11 * 0.62).toBeLessThanOrEqual(parcaMetinGenisligi(SEGMENT_360));
+    expect(ekstraGenislik(t('program.bacak.toplu'), 11)).toBeLessThanOrEqual(parcaMetinGenisligi(SEGMENT_360));
   });
 
-  it('web 360 pt: yürüme ve araba tek satır, yazı parçaya sığacak kadar küçülür (taşma yok)', () => {
+  it('web 360 pt: yürüme ve araba tek satır, yalnız sığmayan küçülür (taşma yok)', () => {
     platform('web');
     const r = ciz(SEGMENT_360);
     const sinir = parcaMetinGenisligi(SEGMENT_360);
@@ -64,12 +65,23 @@ describe('#1511 KK2: 360 pt web', () => {
       expect(el.props.children).toBe(metin);
       expect(el.props.numberOfLines).toBe(1);
       const pt = boyut(el);
-      expect(pt).toBeLessThan(13);
       expect(pt).toBe(sigacakBoyut(metin, SEGMENT_360));
-      expect(metin.length * KARAKTER_PT * (pt / 13)).toBeLessThanOrEqual(sinir);
+      expect(ekstraGenislik(metin, pt)).toBeLessThanOrEqual(sinir);
+      // Ürün: 0,62 katsayısı 360'ta da ~9 pt veriyordu; ölçülmüş genişlikle ≥ 11 pt.
+      expect(pt).toBeGreaterThanOrEqual(11);
     }
     // Pasif parça değişmez.
     expect(r.getByText(`${t('program.bacak.toplu')}\n${t('program.bacak.yakinda')}`)).toBeTruthy();
+  });
+
+  it('web 390 pt: "Araba · 5 dk" 13 pt kalır, "Yürüme · 12 dk" ≥ 11,5 pt; en uzun etiket ≥ 10 pt', () => {
+    expect(sigacakBoyut(`${t('program.bacak.araba')} · 5 dk`, segment(390))).toBe(13);
+    expect(sigacakBoyut(`${t('program.bacak.yurume')} · 12 dk`, segment(390))).toBeGreaterThanOrEqual(11.5);
+    expect(sigacakBoyut(`${t('program.bacak.yurume')} · ~125 dk`, segment(360))).toBeGreaterThanOrEqual(10);
+    for (const panel of [360, 375, 390, 393]) {
+      const metin = `${t('program.bacak.yurume')} · 12 dk`;
+      expect(ekstraGenislik(metin, sigacakBoyut(metin, segment(panel)))).toBeLessThanOrEqual(parcaMetinGenisligi(segment(panel)));
+    }
   });
 
   it('web geniş panel: sığıyorsa kanvastaki 13 pt', () => {
