@@ -70,11 +70,11 @@ jest.mock('@/features/davet/paylas', () => ({
 jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Marker: () => null, Polyline: () => null, Circle: () => null, PROVIDER_GOOGLE: 'google' }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 // Sürükle-bırak: listenin `onTasi`'si yakalanır (KK4).
-const mockSirala: { onTasi: ((from: number, to: number) => void) | null; onSatirBas: ((durakId: string) => void) | null } = { onTasi: null, onSatirBas: null };
+const mockSirala: { onTasi: ((from: number, to: number) => boolean | void) | null; onSatirBas: ((durakId: string) => void) | null } = { onTasi: null, onSatirBas: null };
 jest.mock('@/components/program/SiralaListesi', () => ({
   // #1519 KK3: panel üstündeki satırların yatay payı gerçek değerle (hata satırı testi).
   LISTE_YATAY: jest.requireActual<{ LISTE_YATAY: number }>('@/components/program/SiralaListesi').LISTE_YATAY,
-  SiralaListesi: (p: { onTasi: (from: number, to: number) => void; onSatirBas: (durakId: string) => void }) => {
+  SiralaListesi: (p: { onTasi: (from: number, to: number) => boolean | void; onSatirBas: (durakId: string) => void }) => {
     mockSirala.onTasi = p.onTasi;
     mockSirala.onSatirBas = p.onSatirBas;
     return null;
@@ -903,5 +903,21 @@ describe('#1519 KK3: hata satırı da panel üstündeki öteki satırlar gibi ya
     const satir = await r.findByTestId('programHataSatiri');
     const stil = StyleSheet.flatten(satir.props.style) as { paddingHorizontal?: number; paddingLeft?: number; paddingRight?: number };
     expect([stil.paddingLeft ?? stil.paddingHorizontal, stil.paddingRight ?? stil.paddingHorizontal]).toEqual([16, 16]);
+  });
+
+  it('#1519 KK1: sıra değişmeyecekse (aynı yer, listede olmayan satır) `onTasi` false döner; taşınınca true', async () => {
+    sahteSifirla(fikstur(false), {});
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSirala.onTasi).not.toBeNull());
+    expect(mockSirala.onTasi!(0, 0)).toBe(false);
+    expect(mockSirala.onTasi!(0, 99)).toBe(false);
+    let sonuc: boolean | void = undefined;
+    act(() => {
+      sonuc = mockSirala.onTasi!(0, 1);
+    });
+    expect(sonuc).toBe(true);
+    await bekle();
   });
 });
