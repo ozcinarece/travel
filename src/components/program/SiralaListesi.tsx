@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderInstance } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderInstance } from 'react-native';
 
 import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
@@ -7,6 +7,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { okunurAyrac } from '@/lib/okunur';
 import { anaV5, kose, renk, yazi } from '@/theme';
+import { hareketiAzaltMi, SURE } from '@/ui/hareketTemel';
 
 /** #53 §5 → #140 (kanvas 11): listedeki durak satırı. */
 export type SiralaSatiri = {
@@ -48,6 +49,16 @@ export const DURAK_EN_AZ = 50;
 export const ARA_YUKSEKLIK = 38;
 /** #1447 KK3 (kanvas `Plan_v13_Gun` liste `padding: 10px 16px 0`): liste, otel satırları ve "Listende bekliyor" soldan ve sağdan 16 pt. */
 export const LISTE_YATAY = 16;
+/** #140 (kanvas 11): açık bacağın seçicisi saat sütununun sağında (56 pt). */
+export const SECICI_GIRINTI = 56;
+/** #1511 KK2: seçicinin parça başına metne en az bu kadar kalsın ("Toplu taşıma" 11 pt ≈ 82 pt; kutu 2×10, segment 14, parça 3×8). */
+const SECICI_EN_AZ = 2 * 10 + 14 + 3 * (82 + 8);
+
+/** #1511 KK2: dar panelde (360 pt) seçicinin sol girintisi daralır, metin kesilmez; genişlik bilinmiyorsa ya da yetiyorsa 56. */
+export function seciciGirintisi(listeGenislik: number | null): number {
+  if (!listeGenislik) return SECICI_GIRINTI;
+  return Math.max(0, Math.min(SECICI_GIRINTI, listeGenislik - 2 * LISTE_YATAY - SECICI_EN_AZ));
+}
 /** Kenara bu kadar yaklaşınca liste kendiliğinden kayar. */
 const KENAR_PAYI = 48;
 const AYRAC = ' · ';
@@ -93,6 +104,24 @@ export function birakmaCizgisiY(baslangic: number, hedef: number, yuvalar: Yuva[
   return y.y + ARA_YUKSEKLIK / 2 - 1.5;
 }
 
+/**
+ * #1511 KK3: bırakınca tutulan satırın kayması (translateY) bu değere oturur; sonra sıra değişir ve satır yeni yerinde aynı
+ * noktada çizilir — liste tek karede oturur, zıplamaz. Yuvalar sürükleme anındaki ölçümdür (tutulan satırın yuvası: aralık 38
+ * (#1447 KK2: bacaksız ilk durakta yok) + satır; boşluk çipi tutulurken gizli).
+ * - Yukarı: satır hedef yuvanın başına gelir; önünde aralık var, yalnız bacaksız ilk sırada yok (`ilkAraVar` false).
+ * - Aşağı: aradaki yuvalar tutulanın yuvası kadar yukarı kayar; satır hedefin bittiği yerde biter. Bacaksız ilk durak aşağı
+ *   taşınırken yeni ilk durak aralığını kaybeder, tutulan satır aralık kazanır: ikisi birbirini götürür.
+ */
+export function birakmaKaymasi(baslangic: number, hedef: number, yuvalar: Yuva[], ilkAraVar = true): number | null {
+  const k = yuvalar[baslangic];
+  const h = yuvalar[hedef];
+  if (!k || !h || hedef === baslangic) return null;
+  if (hedef > baslangic) return h.y + h.h - k.h - k.y;
+  const tutulanAra = baslangic === 0 && !ilkAraVar ? 0 : ARA_YUKSEKLIK;
+  const hedefAra = hedef === 0 && !ilkAraVar ? 0 : ARA_YUKSEKLIK;
+  return h.y + hedefAra - (k.y + tutulanAra);
+}
+
 type Props = {
   satirlar: SiralaSatiri[];
   /** #56: ilk satır (Başlangıç) ve son satır (Bitiş / Otele dönüş). */
@@ -122,13 +151,15 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
   const [surukle, setSurukle] = useState<{ index: number; hedef: number } | null>(null);
   // Satır yükseklikleri içeriğe göre (ad 2 satır) — yuvalar ölçülür.
   const [yuvalar, setYuvalar] = useState<Yuva[]>([]);
+  // #1511 KK2: seçicinin girintisi panel genişliğine göre.
+  const [listeGenislik, setListeGenislik] = useState<number | null>(null);
   const sayfaKaydirma = useSayfaKaydirma();
   // #164 KK7: ≡ ile sıralama sayfanın aşağı çekilmesinden önceliklidir — sürüklerken sayfa jesti devreye girmez.
   const sayfaKilidi = useSayfaKilidi();
   const [kayma] = useState(() => new Animated.Value(0));
   const kaydirici = useRef<ScrollView>(null);
   const kabRef = useRef<View>(null);
-  const durum = useRef({ kaydirY: 0, baslangicKaydir: 0, dy: 0, pageY: 0, kabUst: 0, kabAlt: 0, index: -1, hedef: -1, hiz: 0, yuvalar: [] as Yuva[], icerikH: 0 });
+  const durum = useRef({ kaydirY: 0, baslangicKaydir: 0, dy: 0, pageY: 0, kabUst: 0, kabAlt: 0, index: -1, hedef: -1, hiz: 0, yuvalar: [] as Yuva[], icerikH: 0, ilkAraVar: true, oturuyor: false });
   useEffect(() => {
     durum.current.yuvalar = yuvalar;
   }, [yuvalar]);
@@ -154,6 +185,8 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
 
   const basla = (index: number) => {
     const d = durum.current;
+    // #1511 KK3: önceki bırakma yerine otururken (≤ 200 ms) yeni sürükleme başlamaz.
+    if (d.oturuyor) return;
     sayfaKilidi(true);
     d.index = index;
     d.hedef = index;
@@ -188,14 +221,32 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
 
   const birak = () => {
     const d = durum.current;
+    if (d.oturuyor) return;
     sayfaKilidi(false);
     durdur();
     const { index, hedef } = d;
     d.index = -1;
     d.hiz = 0;
-    setSurukle(null);
-    kayma.setValue(0);
-    if (index >= 0 && hedef >= 0 && hedef !== index) onTasi(index, hedef);
+    const bitir = () => {
+      d.oturuyor = false;
+      // Kayma sıfırlanmaz: tutulan satırın dönüşümü sıra değişikliğiyle aynı karede kalkar (sonraki `basla` sıfırlar).
+      setSurukle(null);
+      if (index >= 0 && hedef >= 0 && hedef !== index) onTasi(index, hedef);
+    };
+    // #1511 KK3: satır önce bırakılacağı yere kayar (200 ms, hareketi azaltta anında), sonra sıra değişir.
+    const hedefKayma = index >= 0 && hedef >= 0 ? birakmaKaymasi(index, hedef, d.yuvalar, d.ilkAraVar) : null;
+    if (hedefKayma === null) {
+      kayma.setValue(0);
+      bitir();
+      return;
+    }
+    if (hareketiAzaltMi()) {
+      kayma.setValue(hedefKayma);
+      bitir();
+      return;
+    }
+    d.oturuyor = true;
+    Animated.timing(kayma, { toValue: hedefKayma, duration: SURE.liste, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(bitir);
   };
 
   // Satır başına tutamaç; işleyiciler en son basla/hareket/birak'ı ref üzerinden çağırır (sürükleme sürerken
@@ -207,6 +258,9 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
   const adet = satirlar.length;
   // #1447 KK2: bacağı olmayan ilk durağın önünde boş aralık yok (otelsiz gün: başlangıç satırından sonra doğrudan ilk durak).
   const ilkAraVar = !!satirlar[0]?.bacak;
+  useEffect(() => {
+    durum.current.ilkAraVar = ilkAraVar;
+  }, [ilkAraVar]);
   // Ref yalnız jest işleyicilerinin içinde okunur (render sırasında değil); lint kapanışı ayırt edemiyor.
   const tutamaclar = useMemo(
     () =>
@@ -226,7 +280,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
   );
 
   return (
-    <View ref={kabRef} style={{ height: yukseklik }} collapsable={false}>
+    <View ref={kabRef} style={{ height: yukseklik }} collapsable={false} onLayout={(e) => setListeGenislik(e.nativeEvent.layout.width)}>
       <SayfaKaydirmasi>
         <ScrollView
           ref={kaydirici}
@@ -249,6 +303,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
               // Tutulan satır sonraki kardeşlerin üstünde çizilsin (zIndex dış kapta).
               <View
                 key={x.id}
+                testID={`siraYuva:${x.id}`}
                 style={tutulan ? { zIndex: 10, elevation: 10 } : undefined}
                 onLayout={(e) => {
                   const { y, height } = e.nativeEvent.layout;
@@ -272,7 +327,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
                         <Text style={[s.araMetin, x.bacak.ikon === 'araba' && { color: renk.zemin }]}>{x.bacak.metin}</Text>
                       </Pressable>
                     </View>
-                    {x.bacak.id && acikBacakId === x.bacak.id && bacakSecici ? <View style={s.araAcik}>{bacakSecici}</View> : null}
+                    {x.bacak.id && acikBacakId === x.bacak.id && bacakSecici ? <View testID="bacakSeciciKap" style={[s.araAcik, { paddingLeft: seciciGirintisi(listeGenislik) }]}>{bacakSecici}</View> : null}
                   </View>
                 ) : i === 0 && !ilkAraVar ? null : (
                   <View style={s.ara} />
@@ -415,7 +470,7 @@ const s = StyleSheet.create({
   araHap: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingLeft: 6, paddingRight: 10, borderRadius: 999, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin },
   araHapAraba: { backgroundColor: renk.ana, borderColor: renk.ana },
   araMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },
-  araAcik: { paddingLeft: 56, paddingBottom: 6 },
+  araAcik: { paddingLeft: SECICI_GIRINTI, paddingBottom: 6 },
   boslukKap: { paddingLeft: 56, paddingBottom: 6 },
   bosluk: { alignSelf: 'flex-start', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 5, borderRadius: kose.rozet, backgroundColor: '#fff6e6', fontFamily: yazi.ekstra, fontSize: 12, color: '#8a5a00' },
   satir: { minHeight: DURAK_EN_AZ, flexDirection: 'row', alignItems: 'center', borderRadius: 12, backgroundColor: renk.zemin },

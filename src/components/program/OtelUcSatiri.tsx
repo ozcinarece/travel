@@ -34,7 +34,8 @@ export function OtelUcSatiri({ tur, ad, saat, onPress, onSaat }: Props) {
     return (
       <View style={s.satir}>
         {saatSutunu}
-        <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.icerik, pressed && { opacity: 0.6 }]}>
+        {/* #1511 KK4: "Otel ekle" girişi testte metinle değil kimlikle sayılır. */}
+        <Pressable testID="otelEkle" accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.icerik, pressed && { opacity: 0.6 }]}>
           <View style={[s.kare, s.kareYok]}>
             <Ikon ad="ev" boyut={14} renk={renk.soluk} kalinlik={2.4} />
           </View>
