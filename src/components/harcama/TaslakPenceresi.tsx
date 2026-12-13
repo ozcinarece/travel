@@ -1,7 +1,7 @@
 // #737 KK15: taslak harcamaya dokununca — sürücü (ödeyen) gerçek tutarı yazıp "Kesinleştir" der; ancak o zaman bakiyeye girer.
 // Başkası düzenleyemez; yalnız sürücü ve ekleyen silebilir (kurallar sunucuda: harcamalar_taslak_guard, harcama_kesinlestir).
 // Bu sayfanın kendi panosu kanvasta yok (tasarım bekliyor): mevcut alt sayfa, metin alanı ve düğmelerle kuruldu.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AltPencere } from '@/components/ui/AltPencere';
@@ -36,17 +36,23 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
   const yetki = harcama ? taslakYetkisi(harcama, benId) : { kesinlestirir: false, siler: false };
   const kurus = tutarAyristir(tutar);
 
+  // #1496 KK1: kesinleştirme liste yeniden çekilene dek (en çok 3 sn) sürer; bu arada pencere kapanabilir (X, arka plan).
+  // mutateAsync ile sonuç kapanmış pencerede de gelir: bildirim yine çıkar, onKapat yalnız pencere açıkken.
+  const bagli = useRef(true);
+  useEffect(
+    () => () => {
+      bagli.current = false;
+    },
+    [],
+  );
   const kesinlestirBas = () => {
     if (!harcama || !kurus) return;
-    kesinlestir.mutate(
-      { id: harcama.id, tl_kurus: kurus },
-      {
-        onSuccess: () => {
-          onKapat();
-          onBildirim(t('harcama.taslak.kesinlesti'));
-        },
-        onError: () => onBildirim(t('harcama.taslak.kesinlesmedi')),
+    kesinlestir.mutateAsync({ id: harcama.id, tl_kurus: kurus }).then(
+      () => {
+        if (bagli.current) onKapat();
+        onBildirim(t('harcama.taslak.kesinlesti'));
       },
+      () => onBildirim(t('harcama.taslak.kesinlesmedi')),
     );
   };
   const silBas = async () => {
