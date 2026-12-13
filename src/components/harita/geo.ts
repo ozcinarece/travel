@@ -1034,8 +1034,10 @@ export function bolgeAdiAdaylari(
 
 /**
  * #1506 Ürün madde 1: Android'de adın altında birden çok aday varken dokunuş hangisine olduğunu söylemez; kamera adayların
- * kutusuna yakınlaşır (Google Haritalar gibi), noktalar ayrışınca tek dokunuşla seçilir. Kutu her yanda kendi boyu kadar payla
- * (adaylar ekranın ortasındaki üçte birde) ve en az zoom 18 açıklığıyla; şimdiki açıklığın yarısından büyük olmaz (hep yakınlaşır).
+ * kutusuna yakınlaşır (Google Haritalar gibi), noktalar ayrışınca tek dokunuşla seçilir. Açıklık: adayların kutusu her yanda kendi
+ * boyu kadar payla (adaylar ekranın ortasındaki üçte birde), en az zoom 18 açıklığı ve en az şimdiki açıklığın 1/8'i (tek
+ * dokunuşta en çok 3 zoom seviyesi; uzaktan zoom 18'e sıçramaz); sonra en çok şimdiki açıklığın yarısı (en az 1 seviye: hep
+ * yakınlaşır, son sınır bu). Zoom 18'de bile ayrışmayan adaylar burada değil, `bolgeAdiDokunusu`nda doğrudan seçilir.
  */
 export function bolgeAdiAdayBolgesi(adaylar: readonly Konum[], simdi: HaritaBolgesi): { merkez: Konum; latDelta: number; lngDelta: number } | null {
   if (adaylar.length < 2) return null;
@@ -1043,7 +1045,7 @@ export function bolgeAdiAdayBolgesi(adaylar: readonly Konum[], simdi: HaritaBolg
   const lng = adaylar.map((k) => k.lng);
   const [lat1, lat2, lng1, lng2] = [Math.min(...lat), Math.max(...lat), Math.min(...lng), Math.max(...lng)];
   const enAz = zoomDelta(18);
-  const delta = (aralik: number, simdiki: number) => Math.max(enAz, Math.min(aralik * 3, simdiki / 2));
+  const delta = (aralik: number, simdiki: number) => Math.min(simdiki / 2, Math.max(enAz, simdiki / 8, aralik * 3));
   return { merkez: { lat: (lat1 + lat2) / 2, lng: (lng1 + lng2) / 2 }, latDelta: delta(lat2 - lat1, simdi.latDelta), lngDelta: delta(lng2 - lng1, simdi.lngDelta) };
 }
 
@@ -1054,7 +1056,8 @@ export function bolgeAdiAdayBolgesi(adaylar: readonly Konum[], simdi: HaritaBolg
  * - dokunuşun gerçek koordinatı varsa (adın konumundan farklı) ona en yakın olan (eşitlikte pinZ yüksek olan);
  * - koordinat adın konumuysa (Android onMarkerClick işaretçinin konumunu verir, dokunuş noktasını değil) yalnız tek aday varsa o;
  *   birden çok aday varsa hangisine dokunulduğu bilinemez: seçim yok (`Harita.native` kamerayı adayların kutusuna yakınlaştırır,
- *   `bolgeAdiAdayBolgesi`).
+ *   `bolgeAdiAdayBolgesi`). Adaylar zoom 18'de bile 1 px'ten az ayrışıyorsa (aynı / çok yakın koordinat) yakınlaşma işe yaramaz:
+ *   pinZ'si en yüksek aday seçilir.
  * Ada değen işaret yoksa ya da bölge bilinmiyorsa seçim yok (`null`).
  */
 export function bolgeAdiDokunusu(
@@ -1070,7 +1073,16 @@ export function bolgeAdiDokunusu(
   const adaylar = bolgeAdiAdaylari(pinler, adId, bolge, ekran, fontScale);
   if (adaylar.length === 0) return null;
   const gercek = !!dokunus && (Math.abs(dokunus.lat - ad.konum.lat) > 1e-9 || Math.abs(dokunus.lng - ad.konum.lng) > 1e-9);
-  if (!gercek || !dokunus) return adaylar.length === 1 ? adaylar[0].p.id : null;
+  if (!gercek || !dokunus) {
+    if (adaylar.length === 1) return adaylar[0].p.id;
+    // Şimdiki px aralığı zoom 18 ölçeğine çevrilir (açıklık oranı kadar büyür).
+    const olcek = bolge.latDelta / zoomDelta(18);
+    const xs = adaylar.map((a) => a.n.x);
+    const ys = adaylar.map((a) => a.n.y);
+    const aralik = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * olcek;
+    if (aralik >= 1) return null;
+    return adaylar.reduce((a, b) => (pinZ(b.p) > pinZ(a.p) ? b : a)).p.id;
+  }
   const pxLat = ekran.yukseklik / bolge.latDelta;
   const pxLng = ekran.genislik / bolge.lngDelta;
   const t = { x: (dokunus.lng - ad.konum.lng) * pxLng, y: -(dokunus.lat - ad.konum.lat) * pxLat };

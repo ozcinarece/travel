@@ -8,12 +8,14 @@ import type { ComponentType } from 'react';
 import { Platform } from 'react-native';
 
 import { v40BolgeAdiPini } from '../cekirdek/pinler';
-import { bolgeAdiAdayBolgesi, bolgeAdiDokunusu, bolgeHesapla } from '../geo';
+import { bolgeAdiAdayBolgesi, bolgeAdiDokunusu, bolgeHesapla, zoomDelta } from '../geo';
 import type { HaritaPini, HaritaProps } from '../tipler';
 
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('../pinOnYukleme', () => ({ usePinGorselleri: () => true }));
+jest.mock('@/ui/hareketTemel', () => ({ ...jest.requireActual<object>('@/ui/hareketTemel'), hareketiAzaltMi: jest.fn(() => false) }));
+const azaltMi = jest.requireMock<{ hareketiAzaltMi: jest.Mock }>('@/ui/hareketTemel').hareketiAzaltMi;
 
 type Koordinat = { latitude: number; longitude: number };
 type MarkerP = { children?: unknown; coordinate: Koordinat; zIndex?: number; identifier?: string; tappable?: boolean };
@@ -49,6 +51,8 @@ const MERKEZ = { lat: 40.47, lng: 31.21 };
 const DELTA = 0.04;
 const AD = v40BolgeAdiPini('ba:mudurnu', MERKEZ, 'MUDURNU');
 const nokta = (id: string, dLng: number, dLat = 0): HaritaPini => ({ id, tur: 'v40', v40Bicim: 'nokta', konum: { lat: MERKEZ.lat + dLat, lng: MERKEZ.lng + dLng }, renk: '#E8833A' });
+/** Adın altında çizilen gri Google yeri (z 80). */
+const griPin = (id: string, dLng: number): HaritaPini => ({ id, tur: 'v40', v40Bicim: 'google', konum: { lat: MERKEZ.lat, lng: MERKEZ.lng + dLng }, renk: '#9E9E9E' });
 /** Adın üstünde çizilen adlı öneri pini (z 500). */
 const oneriPini = (id: string, dLng: number): HaritaPini => ({ id, tur: 'v40', v40Bicim: 'pin', konum: { lat: MERKEZ.lat, lng: MERKEZ.lng + dLng }, renk: '#E8833A', etiket: 'Öneri' });
 
@@ -95,6 +99,23 @@ describe('#1285 KK6c bolgeAdiDokunusu (saf)', () => {
     expect(bolgeAdiAdayBolgesi([SAG.konum], bolge!)).toBeNull();
   });
 
+  it('öz-inceleme: uzak görünümde (zoom 9) tek adımda en çok 3 seviye yakınlaşır, yakında en az 1 seviye', () => {
+    const uzak = bolgeHesapla(MERKEZ, zoomDelta(9), zoomDelta(9));
+    const b = bolgeAdiAdayBolgesi([SOL.konum, SAG.konum], uzak)!;
+    expect(b.latDelta).toBeGreaterThanOrEqual(zoomDelta(9) / 8 - 1e-12);
+    expect(b.lngDelta).toBeGreaterThanOrEqual(zoomDelta(9) / 8 - 1e-12);
+    expect(b.latDelta).toBeLessThanOrEqual(zoomDelta(9) / 2);
+    // Zoom 18'in ötesinde bile hep yakınlaşır (en çok şimdiki açıklığın yarısı).
+    const cokYakin = bolgeHesapla(MERKEZ, zoomDelta(19), zoomDelta(19));
+    expect(bolgeAdiAdayBolgesi([SOL.konum, SAG.konum], cokYakin)!.latDelta).toBeLessThanOrEqual(zoomDelta(19) / 2);
+  });
+
+  it("öz-inceleme: aynı koordinattaki iki aday (zoom 18'de de ayrışmaz) → pinZ yüksek olan seçilir", () => {
+    const ayni = griPin('g:ayni', 20 / 10000);
+    expect(bolgeAdiDokunusu([AD, ayni, SAG], AD.id, bolge, ekran, MERKEZ)).toBe('o:sag');
+    expect(bolgeAdiDokunusu([AD, SAG, ayni], AD.id, bolge, ekran, MERKEZ)).toBe('o:sag');
+  });
+
   it('ada dikeyde değmeyen nokta aday değil', () => {
     const ust = nokta('o:ust', 0, 30 / 10000);
     expect(bolgeAdiDokunusu([AD, ust], AD.id, bolge, ekran, MERKEZ)).toBeNull();
@@ -105,6 +126,7 @@ describe('#1285 KK6c Harita.native: bölge adı işaretçisine dokunuş', () => 
   const ilkOS = Platform.OS;
   beforeEach(() => {
     mockNative.kamera = [];
+    azaltMi.mockReturnValue(false);
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
   });
   afterEach(() => {
@@ -171,10 +193,30 @@ describe('#1285 KK6c Harita.native: bölge adı işaretçisine dokunuş', () => 
       expect(Math.abs(n.konum.lng - b.longitude)).toBeLessThanOrEqual(b.longitudeDelta / 2);
     }
     expect(b.longitudeDelta).toBeLessThan(DELTA);
+    expect(b.latitudeDelta).toBeLessThan(DELTA);
     mockNative.kamera = [];
     bas(adIsaretcisi(), { latitude: MERKEZ.lat, longitude: MERKEZ.lng - 0.0004 });
     expect(onPinBas).toHaveBeenCalledTimes(1);
     expect(onPinBas).toHaveBeenCalledWith(SOL.id);
+  });
+
+  it('öz-inceleme · Android: "Hareketi azalt" açıkken yakınlaşma anında (süre 0)', () => {
+    azaltMi.mockReturnValue(true);
+    const onPinBas = kur([AD, SOL, SAG]);
+    mockNative.kamera = [];
+    bas(adIsaretcisi());
+    expect(onPinBas).not.toHaveBeenCalled();
+    expect(mockNative.kamera).toHaveLength(1);
+    expect(mockNative.kamera[0][1]).toBe(0);
+  });
+
+  it('öz-inceleme · Android: aynı koordinatta iki aday → pinZ yüksek olan seçilir, kamera yok', () => {
+    const onPinBas = kur([AD, griPin('g:ayni', 0.0005), SAG]);
+    mockNative.kamera = [];
+    bas(adIsaretcisi());
+    expect(onPinBas).toHaveBeenCalledTimes(1);
+    expect(onPinBas).toHaveBeenCalledWith(SAG.id);
+    expect(mockNative.kamera).toHaveLength(0);
   });
 
   it('Android: ada değen nokta yoksa seçim yok (uzaktaki nokta seçilmez)', () => {
