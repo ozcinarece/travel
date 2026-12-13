@@ -10106,4 +10106,83 @@ reset role;
 drop table il_1442_once;
 delete from public.il_listeleri where il_slug in ('il-1442', 'il-1442t');
 
+-- ---------------------------------------------------------------- #1504 KK2a–KK2b: yayındaki ilin şehir kimliği (`il_sehir_kimlikleri`)
+-- Nereye'de yayındaki il satırı Google'a gitmeden sihirbazı açsın diye: il listesi yayında, şehir satırı taslak olabilir. Yalnız
+-- place_id, tz, ulke_kodu ve (Google konumu 30 günden yeniyse) konum + damga döner; ad, özet, kapak dönmez.
+reset role;
+insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values
+  ('il-1504', 'Kimlikli', true, now()),      -- yayındaki il + taslak şehir, taze Google konumu
+  ('il-1504e', 'Eski konum', true, now()),   -- yayındaki il + taslak şehir, 30 günü geçmiş Google konumu
+  ('il-1504o', 'OSM konum', true, now()),    -- yayındaki il + yayındaki şehir, OSM konumu (Google değil, damgasız)
+  ('il-1504k', 'Kimliksiz', true, now()),    -- yayındaki il, şehrin place_id'si yok
+  ('il-1504y', 'Şehirsiz', true, now());     -- yayındaki il, eşleşen şehir yok
+insert into public.il_listeleri (il_slug, il) values ('il-1504t', 'Taslak il'); -- taslak il + kimlikli şehir
+insert into public.sehirler (ad, slug, ozet, kapak_url, lat, lng, yayin, place_id, tz, ulke_kodu, konum_kaynagi, osm_id, google_fetched_at) values
+  ('Gizli Ad 1504', 'il-1504', 'Gizli özet 1504', null, 40.73, 31.6, false, 'ChIJ_1504_taze_kimlik', 'Europe/Istanbul', 'TR', 'google_30g', null, now() - interval '2 days'),
+  ('Gizli Ad 1504e', 'il-1504e', 'Gizli özet 1504e', null, 41.1, 32.1, false, 'ChIJ_1504_eski_kimlik', 'Europe/Istanbul', 'TR', 'google_30g', null, now() - interval '31 days'),
+  ('Açık 1504o', 'il-1504o', null, null, 39.9, 32.8, true, 'ChIJ_1504_osm_kimlik', 'Europe/Istanbul', 'TR', 'osm', 'node/1504', null),
+  ('Gizli Ad 1504k', 'il-1504k', null, null, 38.1, 30.1, false, null, null, null, 'google_30g', null, now()),
+  ('Gizli Ad 1504t', 'il-1504t', 'Gizli özet 1504t', null, 37.1, 29.1, false, 'ChIJ_1504_taslak_il', 'Europe/Istanbul', 'TR', 'google_30g', null, now());
+do $$ begin
+  assert has_function_privilege('anon', 'public.il_sehir_kimlikleri()', 'execute')
+     and has_function_privilege('authenticated', 'public.il_sehir_kimlikleri()', 'execute'),
+    '#1504 KK2a: anon ve authenticated çalıştırır';
+  assert not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
+                      where p.oid = 'public.il_sehir_kimlikleri()'::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE'),
+    '#1504 KK2a: public''ten execute alındı';
+  assert (select p.prosecdef and p.proconfig @> array['search_path=""'] and p.provolatile = 's' from pg_proc p
+           where p.oid = 'public.il_sehir_kimlikleri()'::regprocedure), '#1504 KK2a: security definer, search_path boş, stable';
+end $$;
+set role anon;
+do $$
+declare
+  r record;
+  satir jsonb;
+begin
+  -- Ön koşul: taslak şehir satırları anon'a RLS'le görünmüyor (kimlik yalnız bu yoldan).
+  assert not exists (select 1 from public.sehirler where slug in ('il-1504', 'il-1504e', 'il-1504t')), '#1504 KK2b: taslak şehir anon''a görünmez';
+  -- Yayındaki il + taslak şehir → kimlik ve taze konum (damgasıyla) döner.
+  select * into r from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504';
+  assert r.place_id = 'ChIJ_1504_taze_kimlik' and r.tz = 'Europe/Istanbul' and r.ulke_kodu = 'TR', '#1504 KK2b: yayındaki il + taslak şehir → kimlik döner';
+  assert r.lat = 40.73 and r.lng = 31.6 and r.google_fetched_at between now() - interval '3 days' and now() - interval '1 day',
+    '#1504 KK2b: 30 günden yeni Google konumu damgasıyla döner';
+  -- 30 günü geçmiş Google konumu: kimlik döner, konum ve damga boş.
+  select * into r from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504e';
+  assert r.place_id = 'ChIJ_1504_eski_kimlik' and r.lat is null and r.lng is null and r.google_fetched_at is null,
+    '#1504 KK2b: 30 günü geçmiş konum boş döner';
+  -- OSM konumu (Google verisi değil): konum döner, damga yok.
+  select * into r from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504o';
+  assert r.place_id = 'ChIJ_1504_osm_kimlik' and r.lat = 39.9 and r.lng = 32.8 and r.google_fetched_at is null, '#1504 KK2a: OSM konumu damgasız döner';
+  -- Taslak il → boş; place_id'siz şehir ve eşleşmeyen il → satır yok.
+  assert not exists (select 1 from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504t'), '#1504 KK2b: taslak il → boş';
+  assert not exists (select 1 from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504k'), '#1504 KK2a: place_id''siz şehir → satır yok';
+  assert not exists (select 1 from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504y'), '#1504 KK2a: eşleşmeyen il → satır yok';
+  -- Taslak şehrin adı ve özeti bu yoldan okunamaz: dönen sütunlar yalnız kimlik ve konum; hiçbir değerde ad ya da özet yok.
+  for satir in select to_jsonb(k) from public.il_sehir_kimlikleri() k where k.il_slug like 'il-1504%' loop
+    assert (select array_agg(a order by a) from jsonb_object_keys(satir) a)
+           = array['google_fetched_at', 'il_slug', 'lat', 'lng', 'place_id', 'tz', 'ulke_kodu'],
+      '#1504 KK2b: yalnız kimlik ve konum sütunları döner: ' || satir::text;
+    assert satir::text not like '%Gizli%', '#1504 KK2b: taslak şehrin adı ve özeti dönmez';
+  end loop;
+end $$;
+select pg_temp.hata_bekle($$select ad from public.il_sehir_kimlikleri()$$, '42703');
+select pg_temp.hata_bekle($$select ozet from public.il_sehir_kimlikleri()$$, '42703');
+reset role;
+set role authenticated;
+select pg_temp.as_user(:B);
+do $$ begin
+  assert (select count(*) from public.il_sehir_kimlikleri() k where k.il_slug like 'il-1504%') = 3, '#1504 KK2a: kullanıcıya da yalnız 3 kimlikli yayındaki il';
+  assert not exists (select 1 from public.sehirler where slug = 'il-1504'), '#1504 KK2b: taslak şehir kullanıcıya görünmez';
+end $$;
+reset role;
+-- Liste geri çekilince kimlik de dönmez.
+update public.il_listeleri set yayinda = false where il_slug = 'il-1504';
+set role anon;
+do $$ begin
+  assert not exists (select 1 from public.il_sehir_kimlikleri() k where k.il_slug = 'il-1504'), '#1504 KK2b: geri çekilen il → boş';
+end $$;
+reset role;
+delete from public.sehirler where slug like 'il-1504%';
+delete from public.il_listeleri where il_slug like 'il-1504%';
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

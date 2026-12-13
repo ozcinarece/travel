@@ -1,8 +1,11 @@
 // #1504 "Şehri seç"ten tarih adımına: rehberli şehrin (yayındaki `sehirler` satırı) il satırı Google çözümüne gitmez (KK2, KK5);
-// rehberli olmayan il ve ilçe bugünkü yoldan (adıyla Google'da) çözülür, istek sayısı değişmez (KK3); çözülürken satırda bugünkü
-// çark (KK4); sihirbazın açılma çağrısında test kullanıcısının ölçüm işareti (KK1, yalnız web).
+// Ürün kararı C (KK2c): il listesi yayında ama şehir satırı taslaksa kimlik `il_sehir_kimlikleri` RPC'sinden gelir, Google'a
+// gidilmez; kimlik yoksa bugünkü yol. Rehberli olmayan il ve ilçe bugünkü yoldan (adıyla Google'da) çözülür, istek sayısı
+// değişmez (KK3); çözülürken satırda bugünkü çark (KK4); sihirbazın açılma çağrısında test kullanıcısının ölçüm işareti (KK1, yalnız web).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 import { Platform } from 'react-native';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
@@ -14,7 +17,13 @@ jest.mock('@/features/icerik/sehirKapaklari', () => ({
   useSehirKapaklari: () => ({ data: [] }),
 }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #1504 KK2c: `il_sehir_kimlikleri` RPC'si (gerçek `useIlKimlikleri`, sahte istemci).
+type KimlikSatiri = { il_slug: string; place_id: string | null; tz: string | null; ulke_kodu: string | null; lat: number | null; lng: number | null; google_fetched_at: string | null };
+// Damga test anına göre (2 gün önce): sabit tarih 30 gün sonra eskir ve konum boşalırdı.
+const TAZE_DAMGA = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+const BOLU_KIMLIGI: KimlikSatiri = { il_slug: 'bolu', place_id: 'ChIJ_test_bolu', tz: 'Europe/Istanbul', ulke_kodu: 'TR', lat: 40.73, lng: 31.6, google_fetched_at: TAZE_DAMGA };
+const mockRpc = jest.fn(async (_ad: string): Promise<{ data: KimlikSatiri[] | null; error: Error | null }> => ({ data: [BOLU_KIMLIGI], error: null }));
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: (ad: string) => mockRpc(ad) } }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), canGoBack: () => true },
@@ -51,6 +60,15 @@ jest.mock('@/features/yerler/api', () => ({
   },
 }));
 
+let istemci: QueryClient;
+const render = (el: ReactElement) => rtlRender(<QueryClientProvider client={istemci}>{el}</QueryClientProvider>);
+/** Kimlikler önceden yüklenene kadar (yazınca tek istek). */
+const kimliklerYuklendi = async () => {
+  await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(istemci.getQueryState(['il-sehir-kimlikleri'])?.status).not.toBe('pending'));
+  // React Query gözlemcilere bir sonraki turda bildirir: ekran sonucu görsün.
+  await act(async () => new Promise((coz) => setTimeout(coz, 0)));
+};
 const yaz = (metin: string) => fireEvent.changeText(screen.getByLabelText(t('geziKur.sehirEtiket')), metin);
 const isaret = () => (globalThis as unknown as Record<string, { sayi: number; son: number } | undefined>)[SIHIRBAZ_ISARETI];
 const asilOS = Platform.OS;
@@ -58,10 +76,12 @@ const asilOS = Platform.OS;
 beforeEach(() => {
   mockSehirler = REHBERLI_BOLU;
   jest.clearAllMocks();
+  istemci = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } } });
   delete (globalThis as unknown as Record<string, unknown>)[SIHIRBAZ_ISARETI];
 });
 afterEach(() => {
   Platform.OS = asilOS;
+  istemci.clear();
 });
 
 describe('#1504 KK5 rehberli (yayındaki sehirler satırı olan) il', () => {
@@ -75,20 +95,74 @@ describe('#1504 KK5 rehberli (yayındaki sehirler satırı olan) il', () => {
     expect(onKendi).toHaveBeenCalledTimes(1);
     expect(mockAdla).not.toHaveBeenCalled();
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
-    // Yazarken de Google'a gidilmedi (kendi verimizde eşleşme var).
+    // Yazarken de Google'a gidilmedi (kendi verimizde eşleşme var). Dolaylı ölçü: ekran `useSehirOnerileri`'ni her çizimde çağırır,
+    // Autocomplete kapalıyken boş metinle; boş olmayan bir metinle çağrı, Google'a giden bir öneri isteği demek.
     expect(mockGoogleIstegi).not.toHaveBeenCalledWith(expect.stringMatching(/./));
   });
 });
 
-describe('#1504 KK2 açık: üretimdeki durum', () => {
-  it('#1504 KK2 açık: il listesi yayında ama sehirler satırı görünmüyor → bugün adlaSehirSecimi bir kez çağrılır (Google)', async () => {
-    // Üretimdeki Bolu (koşu 29): satır yalnız il tablosundan, `sehir` yok. KK2 karşılanınca bu test değişmeli.
+describe('#1504 KK2c · KK5 il listesi yayında, şehir satırı taslak (üretimdeki Bolu)', () => {
+  const BOLU_SECIMI = { place_id: 'ChIJ_test_bolu', ad: 'Bolu', ikincil: '', lat: 40.73, lng: 31.6, tz: 'Europe/Istanbul', country_code: 'TR', google_fetched_at: TAZE_DAMGA };
+  beforeEach(() => {
     mockSehirler = [];
+  });
+
+  it('kimlik önceden yüklü: sihirbaz aynı dokunuşta RPC kimliğiyle açılır, adlaSehirSecimi hiç çağrılmaz, çark yok', async () => {
     const onKendi = jest.fn();
     render(<GeziKurEkrani onKendiRota={onKendi} />);
     yaz('Bolu');
+    await kimliklerYuklendi();
+    const satir = screen.getByTestId('nereye-satir-0');
+    fireEvent.press(satir);
+    expect(onKendi).toHaveBeenCalledTimes(1);
+    expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI }, undefined);
+    expect(mockAdla).not.toHaveBeenCalled();
+    expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
+    // KK3: tek RPC (kendi veritabanımız), dokunuşta yeni istek yok; Google'a istek yok (`adlaSehirSecimi` çağrılmadı; Autocomplete
+    // için dolaylı ölçü: `useSehirOnerileri` yalnız boş metinle, yani kapalı çağrıldı).
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith('il_sehir_kimlikleri');
+    expect(mockGoogleIstegi).not.toHaveBeenCalledWith(expect.stringMatching(/./));
+  });
+
+  it('kimlikler yüklenirken dokunuş: satırda çark (KK4), aynı istek beklenir, sonra kimlikle açılır; Google yok', async () => {
+    let ver: (v: { data: KimlikSatiri[]; error: null }) => void = () => undefined;
+    mockRpc.mockImplementationOnce(() => new Promise((coz) => (ver = coz)));
+    const onKendi = jest.fn();
+    render(<GeziKurEkrani onKendiRota={onKendi} />);
+    yaz('Bolu');
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(1));
     fireEvent.press(screen.getByTestId('nereye-satir-0'));
+    expect(screen.getByTestId('nereye-satir-0').props.accessibilityState).toEqual(expect.objectContaining({ busy: true }));
     expect(onKendi).not.toHaveBeenCalled();
+    await act(async () => ver({ data: [BOLU_KIMLIGI], error: null }));
+    await waitFor(() => expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI }, undefined));
+    expect(mockAdla).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('30 günü geçmiş konum (RPC konumu boş verir): kimlikle, konumsuz açılır', async () => {
+    mockRpc.mockResolvedValueOnce({ data: [{ ...BOLU_KIMLIGI, lat: null, lng: null, google_fetched_at: null }], error: null });
+    const onKendi = jest.fn();
+    render(<GeziKurEkrani onKendiRota={onKendi} />);
+    yaz('Bolu');
+    await kimliklerYuklendi();
+    fireEvent.press(screen.getByTestId('nereye-satir-0'));
+    expect(onKendi).toHaveBeenCalledWith({ secim: { ...BOLU_SECIMI, lat: null, lng: null, google_fetched_at: null } }, undefined);
+    expect(mockAdla).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['eşleşen şehir yok (satır yok)', { data: [], error: null }],
+    ['place_id boş', { data: [{ ...BOLU_KIMLIGI, place_id: null }], error: null }],
+    ['RPC hatası', { data: null, error: new Error('ağ') }],
+  ])('kimlik yoksa bugünkü yol: %s → adlaSehirSecimi bir kez (Google)', async (_ad, cevap) => {
+    mockRpc.mockResolvedValue(cevap as { data: KimlikSatiri[] | null; error: Error | null });
+    const onKendi = jest.fn();
+    render(<GeziKurEkrani onKendiRota={onKendi} />);
+    yaz('Bolu');
+    await kimliklerYuklendi();
+    fireEvent.press(screen.getByTestId('nereye-satir-0'));
     expect(mockAdla).toHaveBeenCalledTimes(1);
     expect(mockAdla).toHaveBeenCalledWith('Bolu', 'Bolu');
     await waitFor(() => expect(onKendi).toHaveBeenLastCalledWith({ secim: mockSecim }, undefined));
@@ -102,6 +176,8 @@ describe('#1504 KK3 · KK4 rehberli olmayan il ve ilçe bugünkü yoldan', () =>
     const onKendi = jest.fn();
     render(<GeziKurEkrani onKendiRota={onKendi} />);
     yaz('Kars');
+    // #1504 KK2c: yayındaki illerin kimliği yazınca önceden yüklenir; Kars'ın kimliği yok → bugünkü yol.
+    await kimliklerYuklendi();
     fireEvent.press(screen.getByTestId('nereye-satir-0'));
     expect(mockAdla).toHaveBeenCalledTimes(1);
     expect(mockAdla).toHaveBeenCalledWith('Kars', 'Kars');

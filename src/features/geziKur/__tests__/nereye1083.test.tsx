@@ -18,6 +18,11 @@ jest.mock('@/features/icerik/sehirKapaklari', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #1504: yayındaki il kimliği yok (bugünkü yol; il kimliği nereye1504.test.tsx'te).
+jest.mock('@/features/geziKur/ilKimligi', () => ({
+  ...jest.requireActual<object>('@/features/geziKur/ilKimligi'),
+  useIlKimlikleri: () => ({ data: {}, isError: false }),
+}));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), canGoBack: () => true },
