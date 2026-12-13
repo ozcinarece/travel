@@ -62,8 +62,16 @@ export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | nul
       return d.new === false ? t('degisiklik.paylasimKapandi') : t('degisiklik.paylasimAcildi');
     // #183: harcama ve ödeşme (paylar akışta ayrıca gösterilmez; harcamayla birlikte geri alınır).
     case 'harcamalar': {
-      const satir = (yeni ?? eski) as { aciklama?: string; tl_kurus?: number } | null;
-      const ad = satir?.aciklama?.trim() ? `"${satir.aciklama.trim()}" harcamasını` : 'bir harcamayı';
+      const satir = (yeni ?? eski) as { aciklama?: string; tl_kurus?: number; taslak?: boolean } | null;
+      const adMetni = satir?.aciklama?.trim();
+      // #1522 KK2: taslak (silmede `old.taslak`, eklemede `new.taslak`) "taslak" diye geçer (#1515 tek ad kuralı).
+      if (satir?.taslak === true && (ekle || sil)) {
+        const cumle = ekle
+          ? adMetni ? t('degisiklik.taslakEkledi', { ad: adMetni }) : t('degisiklik.taslakEklediAdsiz')
+          : adMetni ? t('degisiklik.taslakSildi', { ad: adMetni }) : t('degisiklik.taslakSildiAdsiz');
+        return ekle && satir.tl_kurus ? `${cumle} · ${paraMetni(satir.tl_kurus)}` : cumle;
+      }
+      const ad = adMetni ? `"${adMetni}" harcamasını` : 'bir harcamayı';
       if (ekle) return `${ad} ekledi${satir?.tl_kurus ? ` · ${paraMetni(satir.tl_kurus)}` : ''}`;
       if (sil) return `${ad} sildi`;
       return 'bir harcamayı değiştirdi';
@@ -139,13 +147,19 @@ export function geriAlinabilir(g: DegisiklikGrubu): boolean {
 }
 
 /**
- * #183: harcama / ödeşme grubunu bu kişi geri alabilir mi (sunucudaki kuralın aynısı; düğme boşuna görünmesin). Harcama: sahip,
- * ekleyen ya da değişikliği yapan (yapabildiyse ekleyen ya da sahiptir). Ödeşme: iki taraftan biri. Diğer varlıklarda kısıt yok.
+ * #183: harcama / ödeşme grubunu bu kişi geri alabilir mi (sunucudaki kuralın aynısı; düğme boşuna görünmesin). Harcama: sahip
+ * ya da ekleyen (satır kaydında `olusturan`; alan kaydında değişikliği yapan). Ödeşme: iki taraftan biri. Diğer varlıklarda kısıt yok.
  */
 export function geriAlmaYetkisi(g: DegisiklikGrubu, benId: string | null, sahip: boolean): boolean {
   const satir = (g.satirlar[0].old ?? g.satirlar[0].new) as Record<string, unknown> | null;
   const nesne = satir && typeof satir === 'object' ? satir : null;
-  if (g.entity === 'harcamalar') return sahip || (!!benId && (g.kim === benId || nesne?.olusturan === benId));
+  if (g.entity === 'harcamalar') {
+    if (sahip) return true;
+    if (!benId) return false;
+    // #1522 KK3: satır kaydında (ekleme/silme) sunucu `olusturan`a bakar; silen sürücü ekleyen değilse 42501. Alan kaydında
+    // satır yok; harcamayı yalnız ekleyen ya da sahip düzenleyebildiği için değişikliği yapan ekleyendir.
+    return nesne ? nesne.olusturan === benId : g.kim === benId;
+  }
   if (g.entity === 'odesmeler') return !!benId && (nesne?.kimden === benId || nesne?.kime === benId);
   return true;
 }

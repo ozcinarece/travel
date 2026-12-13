@@ -24,11 +24,13 @@ jest.mock('@/features/yol/olay', () => ({ yolOlayiYaz: () => undefined }));
 /** Sil onayı: varsayılan hemen "evet"; bir testte elle bırakılır. */
 let mockOnaySay = 0;
 let mockOnayBasligi = '';
+let mockOnayGovdesi = '';
 let mockOnayCevabi: () => Promise<boolean> = async () => true;
 jest.mock('@/lib/onay', () => ({
-  onayIste: (baslik: string) => {
+  onayIste: (baslik: string, govde: string) => {
     mockOnaySay += 1;
     mockOnayBasligi = baslik;
+    mockOnayGovdesi = govde;
     return mockOnayCevabi();
   },
 }));
@@ -326,6 +328,9 @@ describe('#1515 KK1 aynı karede iki Sil basışı', () => {
     });
     expect(mockOnaySay).toBe(2);
     expect(mockOnayBasligi).toBe(t('harcama.taslak.silBaslik'));
+    // #1522 KK1: gövde de taslağa özel; ortak "Bakiyeler yeniden hesaplanır" değil.
+    expect(mockOnayGovdesi).toBe(t('harcama.taslak.silMetin'));
+    expect(mockOnayGovdesi).not.toBe(t('harcama.form.silMetin'));
     await act(async () => birak());
     await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.silindi')));
     expect(mockSil).toBe(1);
@@ -334,12 +339,16 @@ describe('#1515 KK1 aynı karede iki Sil basışı', () => {
 });
 
 describe('#1515 KK2–KK3 bildirim metinleri', () => {
+  it('#1522 KK1: Sil onayının gövdesi taslağın bakiyeye girmediğini ve kimin geri alabileceğini söyler', () => {
+    expect(t('harcama.taslak.silMetin')).toBe("Taslak bakiyelere girmemişti. Ekleyen ya da gezinin sahibi Son değişiklikler'den geri alabilir.");
+  });
+
   it('hatalı kesinleştirmede neyin silinmediği yazar', () => {
     expect(t('harcama.taslak.kesinlesmediSilinmedi')).toBe('Kesinleştirilemedi; taslak silinmedi. Tekrar dene.');
   });
 
   it('kesinleşmeden önceki hal "taslak", kesinleşmiş hal "harcama" diye geçer', () => {
-    const oncesi = ['silBaslik', 'kesinlesmediSilinmedi', 'kesinlestirPasif', 'silPasif', 'silindi', 'silinemedi'] as const;
+    const oncesi = ['silBaslik', 'silMetin', 'kesinlesmediSilinmedi', 'kesinlestirPasif', 'silPasif', 'silindi', 'silinemedi'] as const;
     const sonrasi = ['kesinlesti', 'kesinlestiSilinmedi', 'kesinlestigiIcinSilinmedi'] as const;
     for (const a of oncesi) {
       const m = t(`harcama.taslak.${a}`).toLocaleLowerCase('tr');

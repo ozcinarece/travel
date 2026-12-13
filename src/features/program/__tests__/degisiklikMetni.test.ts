@@ -54,6 +54,33 @@ describe('Son değişiklikler (#141 KK6)', () => {
   });
 });
 
+describe('#1522 taslak harcama satırı ve Geri al yetkisi', () => {
+  const k = { mekanAdi: () => '…', gunNo: () => null, durakMekani: () => null };
+  const taslak = { aciklama: 'Araba', tl_kurus: 120000, olusturan: 'ayse', odeyen_id: 'mert', taslak: true };
+
+  it('KK2: silinen ya da eklenen taslak "taslak" der; kesin harcama aynı kalır', () => {
+    const sil = degisiklikGruplari([d(1, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', old: taslak })])[0];
+    expect(grupMetni(sil, k)).toBe('"Araba" taslağını sildi');
+    const ekle = degisiklikGruplari([d(2, { entity: 'harcamalar', entity_id: 'h1', user_id: 'ayse', new: taslak })])[0];
+    expect(grupMetni(ekle, k)).toBe('"Araba" taslağını ekledi · 1.200 ₺');
+    const adsiz = degisiklikGruplari([d(3, { entity: 'harcamalar', entity_id: 'h2', user_id: 'mert', old: { ...taslak, aciklama: ' ' } })])[0];
+    expect(grupMetni(adsiz, k)).toBe('bir taslağı sildi');
+    const kesin = degisiklikGruplari([d(4, { entity: 'harcamalar', entity_id: 'h3', user_id: 'mert', old: { ...taslak, taslak: false } })])[0];
+    expect(grupMetni(kesin, k)).toBe('"Araba" harcamasını sildi');
+  });
+
+  it('KK3: taslağı silen sürücü ekleyen ya da sahip değilse Geri al görmez (sunucu 42501 verir)', () => {
+    const sil = degisiklikGruplari([d(1, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', old: taslak })])[0];
+    expect(geriAlmaYetkisi(sil, 'mert', false)).toBe(false);
+    expect(geriAlmaYetkisi(sil, 'ayse', false)).toBe(true);
+    expect(geriAlmaYetkisi(sil, 'mert', true)).toBe(true);
+    // Ekleyenin hesabı silinmişse (olusturan boş) sunucu yalnız sahibe izin verir.
+    const sahipsiz = degisiklikGruplari([d(2, { entity: 'harcamalar', entity_id: 'h2', user_id: 'mert', old: { ...taslak, olusturan: null } })])[0];
+    expect(geriAlmaYetkisi(sahipsiz, 'mert', false)).toBe(false);
+    expect(geriAlmaYetkisi(sahipsiz, 'mert', true)).toBe(true);
+  });
+});
+
 describe('#200 Günlere dağıt tek kayıt', () => {
   const k = { mekanAdi: () => '…', gunNo: () => null, durakMekani: () => null };
   it('cümle: kaç mekan, süre kısaltma ve gün uzatma; geri alınabilir, geri alması geri alınmaz', () => {
