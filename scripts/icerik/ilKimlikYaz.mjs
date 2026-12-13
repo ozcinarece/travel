@@ -11,6 +11,8 @@ import { GOOGLE_PLACE_ID, IlKapiHatasi, googleKonumlariAl, ilKimlikUzakligi, met
 export const IL_YENIDEN_BUL_M = 100;
 /** Yeniden bulmada istek başına en çok satır (Edge Function `kimlik` sınırı 80; iş elle verilen kısa liste içindir). */
 export const IL_YENIDEN_BUL_EN_COK = 20;
+/** #1488 KK3: yeniden bulmada satır başına konumu sorulan en çok aday (Place Details Essentials, yalnız `location`). */
+export const IL_YENIDEN_BUL_ADAY = 3;
 
 const idEtiketi = (id) => id ?? 'null';
 
@@ -32,9 +34,10 @@ export function bulIstegiHatasi(istek) {
  * KK3d-1: satırların kimliğini OSM konumu çevresinde yeniden bulur. Hiçbir şey yazmaz.
  * - Kimlik araması (`icerik-google` `kimlik`, IDs Only, ücretsiz): metin = satırın adı, merkez = OSM konumu, yarıçap 100 m.
  * - Google'ın ilk sonucu dosyadaki id ise ve satır `koru`'daysa: dokunulmaz (`ayni`).
- * - Değilse dosyadaki id'den farklı ilk aday, `konum` ile (Essentials, yalnız `location`; satır başına en çok 1 istek)
- *   OSM'ye ≤ 100 m mi diye denetlenir: uyarsa `yeni`, uymazsa (ya da aday yoksa) `null`. `koru` satırında uyan aday yoksa
- *   `karar` (Ürün kararı; dosyadaki id kalır).
+ * - Değilse dosyadaki id'den farklı ilk `IL_YENIDEN_BUL_ADAY` (3) aday sırayla `konum` ile (Essentials, yalnız `location`;
+ *   satır başına en çok 3 istek) OSM'ye ≤ 100 m mi diye denetlenir; ilk uyanda durulur (`yeni`). Hiçbiri uymazsa (ya da aday
+ *   yoksa) `null`. `koru` satırında uyan aday yoksa `karar` (Ürün kararı; dosyadaki id kalır).
+ *   Tur başına tek `konum` çağrısı: 1. turda her satırın 1. adayı, 2. turda uymayanların 2. adayı, …
  * - OSM konumu okunamayan, OSM'siz ya da listede olmayan satır `denetlenemedi` (Google'a sorulmaz).
  * `googleFn`: hat.mjs'teki `google`. Döner `{ sonuclar, satirlar, kimlikSorgu, konumIstek }`; satırlarda ad ve koordinat yok.
  */
@@ -58,7 +61,7 @@ export async function ilKimlikYenidenBul({ veri, osmKonumlari, bul, koru = [], g
     const cevap = await googleFn({ islem: 'kimlik', sorgular });
     kimlikSonuclari = Array.isArray(cevap?.sonuclar) ? cevap.sonuclar : [];
   }
-  // Satır başına en çok bir aday Google konumuna sorulur.
+  // #1488 KK3: satır başına en çok IL_YENIDEN_BUL_ADAY aday Google konumuna sırayla sorulur; ilk uyanda durulur.
   const adaylar = new Map();
   aranan.forEach((o, i) => {
     const s = kimlikSonuclari[i];
@@ -72,26 +75,50 @@ export async function ilKimlikYenidenBul({ veri, osmKonumlari, bul, koru = [], g
       sonuclar.push({ kod: oneriKodu(o), eski, durum: 'ayni' });
       return;
     }
-    const aday = idler.find((id) => id !== eski);
-    if (aday === undefined) {
+    const satirAdaylari = [...new Set(idler.filter((id) => id !== eski))].slice(0, IL_YENIDEN_BUL_ADAY);
+    if (!satirAdaylari.length) {
       sonuclar.push({ kod: oneriKodu(o), eski, durum: koru.includes(o.sira) ? 'karar' : 'null', neden: 'aday yok' });
       return;
     }
-    adaylar.set(o.sira, aday);
+    adaylar.set(o.sira, satirAdaylari);
   });
-  const konumlar = adaylar.size ? (await googleKonumlariAl(googleFn, [...adaylar.values()])).konumlar : new Map();
-  for (const o of aranan) {
-    const aday = adaylar.get(o.sira);
-    if (aday === undefined) continue;
+  const satirlarim = aranan.filter((o) => adaylar.has(o.sira));
+  const bulunan = new Map(); // sira → { aday, m }
+  const ilk = new Map(); // sira → { aday, m, g }: ilk adayın sonucu (log için); g: adaylardan birinin konumu geldi
+  const konumlar = new Map(); // place_id → konum (gelmeyen: null); aynı id ikinci kez sorulmaz
+  let konumIstek = 0;
+  for (let tur = 0; tur < IL_YENIDEN_BUL_ADAY; tur += 1) {
+    const bekleyen = satirlarim.filter((o) => !bulunan.has(o.sira) && adaylar.get(o.sira)[tur] !== undefined);
+    if (!bekleyen.length) break;
+    const idler = [...new Set(bekleyen.map((o) => adaylar.get(o.sira)[tur]))].filter((id) => !konumlar.has(id));
+    if (idler.length) {
+      konumIstek += idler.length;
+      const g = (await googleKonumlariAl(googleFn, idler)).konumlar;
+      for (const id of idler) konumlar.set(id, g.get(id) ?? null);
+    }
+    for (const o of bekleyen) {
+      const aday = adaylar.get(o.sira)[tur];
+      const g = konumlar.get(aday);
+      const m = g ? ilKimlikUzakligi(g, osmKonumlari.get(o.osm), o.osm) : undefined;
+      if (tur === 0) ilk.set(o.sira, { aday, m });
+      if (g) ilk.get(o.sira).g = true;
+      if (m !== undefined && m <= IL_YENIDEN_BUL_M) bulunan.set(o.sira, { aday, m });
+    }
+  }
+  for (const o of satirlarim) {
     const eski = o.place_id ?? null;
-    const g = konumlar.get(aday);
-    const m = g ? ilKimlikUzakligi(g, osmKonumlari.get(o.osm), o.osm) : undefined;
-    if (m !== undefined && m <= IL_YENIDEN_BUL_M) sonuclar.push({ kod: oneriKodu(o), eski, durum: 'yeni', yeni: aday, m });
-    else sonuclar.push({ kod: oneriKodu(o), eski, durum: koru.includes(o.sira) ? 'karar' : 'null', neden: g ? 'aday uzak' : 'aday konumu gelmedi', aday, m });
+    const b = bulunan.get(o.sira);
+    if (b) {
+      sonuclar.push({ kod: oneriKodu(o), eski, durum: 'yeni', yeni: b.aday, m: b.m });
+      continue;
+    }
+    const { aday, m, g } = ilk.get(o.sira);
+    const neden = g ? 'aday uzak' : 'aday konumu gelmedi';
+    sonuclar.push({ kod: oneriKodu(o), eski, durum: koru.includes(o.sira) ? 'karar' : 'null', neden, aday, m });
   }
   const sira = (k) => bul.indexOf(Number(k.slice(1)));
   sonuclar.sort((a, b) => sira(a.kod) - sira(b.kod));
-  return { sonuclar, satirlar: sonuclar.map(bulmaSatiri), kimlikSorgu: aranan.length, konumIstek: adaylar.size };
+  return { sonuclar, satirlar: sonuclar.map(bulmaSatiri), kimlikSorgu: aranan.length, konumIstek };
 }
 
 /** KK3d-1 sonuç satırı: yalnız sıra kodu, place_id ve yuvarlanmış metre. */

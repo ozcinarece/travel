@@ -954,7 +954,7 @@ async function ilYukle() {
 /**
  * #1442 KK3d: `il-kimlik` — yayındaki il listesinde şüpheli kimliklerin düzeltilmesi (`ilKimlikYaz.mjs`).
  * - `istek` = `{"bul": [1, 2], "koru": [2]}`: KK3d-1 yeniden bulma. Satırların OSM konumu okunur, `kimlik` 100 m ile aranır
- *   (IDs Only, ücretsiz), satır başına en çok 1 aday `konum` ile denetlenir (Essentials, yalnız `location`). Hiçbir şey yazılmaz
+ *   (IDs Only, ücretsiz), satır başına en çok 3 aday sırayla `konum` ile denetlenir (Essentials, yalnız `location`; ilk ≤ 100 m olanda durulur). Hiçbir şey yazılmaz
  *   (`kuru` fark etmez); öneri satırları `oN · eski → yeni/null`.
  * - `istek` boş: KK3d-3 dar yazım. Dosyadaki `place_id`'ler yayındaki listeye; yalnız `place_id`, yalnız OSM'li satır (OSM
  *   kimliğiyle eşlenir). Google'a gidilmez. `kuru=true` fark listesini yazar, yazan çağrı yapılmaz; `kuru=false`
