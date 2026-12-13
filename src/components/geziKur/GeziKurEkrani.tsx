@@ -8,6 +8,7 @@
 // ikinci liste kalktı: şehre dokunmak sihirbazı doğrudan tarih adımında açar. Şehri değiştirmek için kutudaki ✕.
 // "Bunu seç" (ya da arkadaş kartı) → çekmece (`BunuSecCekmecesi`). Google: açılışta istek yok; yazarken kendi verimizde eşleşme
 // yoksa Autocomplete (cities, yurt dışı şehirler); rehberli olmayan il ya da ilçe seçilince bir Autocomplete oturumu.
+// #1504 KK2c: il listesi yayındaki il (şehir satırı taslak olsa da) Google'a gitmez: kimliği `il_sehir_kimlikleri` RPC'sinden.
 // #1083 (kanvas `Kur_v39_Nereye`): geri oku başlıkla aynı satırda, kutuda büyüteç (KK1); öneriler beklenirken çark (KK2); satır
 // çözülürken en çok 10 sn, ✕ çözümü iptal eder (KK3); rehberli şehirler yüklenmeden satırlar pasif (KK4).
 import { router } from 'expo-router';
@@ -33,6 +34,7 @@ import {
 import { COZUM_SURESI_MS, durakAdlari, nereyeEslesmeleri, oneriAdlari, satirSehirleri, zamanAsimiyla, type NereyeSatiri } from '@/features/geziKur/nereye';
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
+import { ilKimligindenSecim, useIlKimlikleri } from '@/features/geziKur/ilKimligi';
 import { sihirbazAcilisIsaretle } from '@/features/geziKur/olcum';
 import { useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { ILLER } from '@/features/icerik/ilTablosu';
@@ -102,6 +104,9 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const ilEs = useMemo(() => (ilkIl ? { slug: ilkIl, ad: ILLER[ilkIl] ?? ilkIl, ilceler: null } : null), [ilkIl]);
   // Vurgulu il satırının "22 öneri · Abant, Gölcük…" alt satırı: yayındaki il listesi (kendi tablomuz; il başına bir istek, 1 sa önbellek).
   const ilYerleri = useIlYerleri(ilEs);
+  // #1504 KK2c: yayındaki illerin şehir kimliği (il listesi yayında, şehir satırı taslak olabilir). Yazılmaya başlanınca tek istekle
+  // önceden yüklenir (1 sa önbellek); dokunuşta istek ve Google çözümü yok.
+  const ilKimlikleri = useIlKimlikleri(yazili);
   // Kendi verimizde eşleşme yoksa (yurt dışı, bilinmeyen yer) Google Autocomplete (cities); rehberli şehirler yüklenmeden istek yok.
   const [jeton, setJeton] = useState(yeniOturumJetonu);
   const googleAcik = yazili && !sehirler.isLoading && satirlar.length === 0;
@@ -163,13 +168,31 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const satirSec = (x: NereyeSatiri) => {
     if (mesgul || sehirlerBekleniyor) return;
     // #1504: rehberli şehir (yayındaki `sehirler` satırı) burada Google'a gitmez; sihirbaz hemen açılır ve kimliği orada
-    // `icerikSehirSecimi` çözer (tabloda place_id ve tz yoksa o da Google'a gider). Satırında `sehir` olmayan il ya da ilçe (yalnız
-    // `ilTablosu`ndan; il listesi yayında olsa da) burada adıyla Google'da çözülür (Autocomplete + hafif yer, çözülürken satırda çark).
+    // `icerikSehirSecimi` çözer (tabloda place_id ve tz yoksa o da Google'a gider).
     if (x.sehir) {
       sihirbazAcilisIsaretle();
       return onKendiRota({ sehirId: x.sehir.id }, yolArkadaslari());
     }
-    void coz(x.anahtar, x.ad, () => adlaSehirSecimi(x.ad, x.arama));
+    // Satırında `sehir` olmayan il ya da ilçe (yalnız `ilTablosu`ndan) adıyla Google'da çözülür (Autocomplete + hafif yer, çözülürken
+    // satırda çark).
+    const googleda = () => adlaSehirSecimi(x.ad, x.arama);
+    // #1504 KK2c: il listesi yayındaki ilin kimliği (`il_sehir_kimlikleri`) varsa Google'a gidilmez, sihirbaz aynı dokunuşta açılır.
+    // Kimlik yoksa (eşleşen şehir ya da place_id yok, istek hatalı) bugünkü yol. Kimlikler henüz yükleniyorsa aynı istek beklenir
+    // (yeni istek yok; satırda çark, KK4), sonra kimlik ya da bugünkü yol.
+    const il = x.tur === 'il' ? x.il : null;
+    if (il && ilKimlikleri.data) {
+      const secim = ilKimligindenSecim(ilKimlikleri.data[il], x.ad);
+      if (secim) {
+        sihirbazAcilisIsaretle();
+        return onKendiRota({ secim }, yolArkadaslari());
+      }
+    } else if (il && !ilKimlikleri.isError) {
+      return void coz(x.anahtar, x.ad, async () => {
+        const r = await ilKimlikleri.refetch({ cancelRefetch: false }).catch(() => null);
+        return ilKimligindenSecim(r?.data?.[il], x.ad) ?? googleda();
+      });
+    }
+    void coz(x.anahtar, x.ad, googleda);
   };
   const googleSec = (o: Oneri) =>
     void coz(`google:${o.place_id}`, o.ana, async () => {
