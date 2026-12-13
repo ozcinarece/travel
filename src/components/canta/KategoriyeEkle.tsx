@@ -384,7 +384,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       // Yalnız yerelden odak geldiyse: JS'te kalmış (kutu yerleşmeden verilmiş) odak `odakla` ile yine kurtarılır.
       const odakGercek = yerelOdak.current === acikRef.current.n && !!kutu.current?.isFocused();
       if (!(Platform.OS === 'ios' && odakGercek)) odakla();
-      if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
+      erisimOdagi(kutu.current as unknown as View | null);
       return;
     }
     hemenOdak.current = Keyboard.isVisible() || TextInput.State.currentlyFocusedInput() != null;
@@ -414,8 +414,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       // (Android'de `keyboardDidShow` geç gelir, klavye kapanıp açılırdı). Bekleme yolunda açılışta odakta kutu yoktu (yoksa
       // `hemenOdak`), yani şimdi odaktaysa onu kullanıcı verdi.
       if (!bekledi || !kutu.current?.isFocused()) odakla();
-      // Web'de `findNodeHandle` yok; orada odak (focus) ekran okuyucuyu da taşır.
-      if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
+      erisimOdagi(kutu.current as unknown as View | null);
     };
     if (Platform.OS === 'web' || hemenOdak.current) {
       ver(false);

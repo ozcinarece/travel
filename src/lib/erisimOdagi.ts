@@ -1,7 +1,14 @@
 // #776 inceleme 6: ekran okuyucu odağını bir görünüme taşır (görünüm yoksa ya da yerel tutamak bulunamazsa bir şey yapmaz).
-import { AccessibilityInfo, findNodeHandle, type View } from 'react-native';
+// #943: web'de `findNodeHandle` yok (react-native-web fırlatır); orada görünüm DOM öğesidir ve `focus()` ekran okuyucuyu da
+// taşır. Bütün çağrı yerleri bu tek yoldan geçer; ekran içinde ayrıca web atlaması yazılmaz.
+import { AccessibilityInfo, findNodeHandle, Platform, type View } from 'react-native';
 
 export function erisimOdagi(gorunum: View | null) {
-  const tutamak = gorunum ? findNodeHandle(gorunum) : null;
+  if (!gorunum) return;
+  if (Platform.OS === 'web') {
+    (gorunum as unknown as { focus?: () => void }).focus?.();
+    return;
+  }
+  const tutamak = findNodeHandle(gorunum);
   if (tutamak != null) AccessibilityInfo.setAccessibilityFocus(tutamak);
 }
