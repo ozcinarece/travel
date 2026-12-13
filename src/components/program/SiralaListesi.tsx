@@ -267,7 +267,8 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
   };
 
   // #1511 KK3: bırakılan satır yeni sırasında görününce dönüşüm aynı işlemede kalkar (türetilir; ara karede satır eski yerine
-  // dönmez). Durum sonra temizlenir; sıra hiç değişmezse (ör. kayıt hatası) en geç 1 sn sonra.
+  // dönmez). Durum sonra temizlenir. Sıra beklenen sürede değişmezse en geç 1 sn sonra; bu yedek yalnız sonucu bilinmeyen
+  // kayıtta devreye girer (#1529).
   const yerlesti = !!surukle?.oturuyor && satirlar[surukle.hedef]?.id === surukle.id;
   // #1519 KK1: bırakılan satır listede artık yoksa (ör. bu sırada gün değişti) beklenecek bir sıra yok; kilit hemen kalkar.
   const gitti = !!surukle?.oturuyor && !satirlar.some((x) => x.id === surukle.id);
