@@ -67,6 +67,9 @@ export type HarcamaKaydi = {
   paylar: { user_id: string; pay_kurus: number; pay_sayisi?: number }[];
 };
 
+/** #1494: Kaydet'ten sonra listenin yeniden çekilmesini en çok bu kadar bekle (ms). */
+export const LISTE_BEKLEME_MS = 3000;
+
 /** KK4: harcama ve payları tek işlemde (harcama_kaydet); #1199 bölüşüm modu ve pay sayılarıyla. */
 export function useHarcamaKaydet(seyahatId: string) {
   const qc = useQueryClient();
@@ -89,9 +92,26 @@ export function useHarcamaKaydet(seyahatId: string) {
       if (error) throw error;
       return data as string;
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) });
-      qc.invalidateQueries({ queryKey: ['degisiklikler', seyahatId] });
+    // #1494: liste yeniden çekilmeden mutasyon bitmez. Söz döndürülünce formun onSuccess'i ("Harcama eklendi" + kapanma)
+    // yeni satır önbelleğe yazıldıktan sonra çalışır; bildirim boş listeyle çelişmez. Bu sırada isPending sürer, Kaydet
+    // kapalı kalır (çift ekleme yok). Yeniden çekme hatası kaydı başarısız saymaz (invalidateQueries reddetmez).
+    // Bekleme en çok LISTE_BEKLEME_MS (yeniden deneme kuralıyla takılan çekme Kaydet'i döndürmesin); aşılırsa liste arkada gelir.
+    onSuccess: async () => {
+      let zamanlayici: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) }),
+          new Promise<void>((coz) => {
+            zamanlayici = setTimeout(coz, LISTE_BEKLEME_MS);
+          }),
+        ]);
+      } finally {
+        clearTimeout(zamanlayici);
+      }
+    },
+    onSettled: (_veri, hata) => {
+      if (hata) void qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) });
+      void qc.invalidateQueries({ queryKey: ['degisiklikler', seyahatId] });
     },
   });
 }
