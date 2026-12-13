@@ -29,4 +29,4 @@ Tripmate'in mobil uygulamasını, yönetim panelini (BO), veritabanını ve Edge
 - Bir KK'ye katılmıyorsan uygulamadan önce issue'ya gerekçeni yaz ve Ürün'ün cevabını bekle. O sırada başka bir işe geç.
 - Kendi PR'ını Ürün onayı olmadan birleştirme. Ürün 24 saattir cevap vermediyse masaya hatırlatma yaz.
 - Repo herkese açık: loglara, PR'lara ve commit'lere gizli değer ya da Google verisi koyma.
-- Commit yazarı: Ece Özçınar <ozcinar.ece@gmail.com>.
+- Commit yazarı: Ece Özçınar; e-posta `main`'deki commit'lerin yazar adresiyle aynı (`git log -1 --format=%ae origin/main`). Gerçek e-posta adresi belgelere ve testlere yazılmaz; testte örnek adres (`yonetici@example.com`) kullanılır (#312 KK7).

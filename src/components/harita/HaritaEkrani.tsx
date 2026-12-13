@@ -9,7 +9,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { AltSayfa, type SayfaHali } from './AltSayfa';
 
 import { t } from '@/i18n';
-import { baslikStili, bosluk, renk, yazi } from '@/theme';
+import { baslikStili, bosluk, dikeyDokunmaPayi, renk, yazi } from '@/theme';
 
 import { HaritaCekirdegi, type HaritaCekirdegiProps } from './HaritaCekirdegi';
 
@@ -281,12 +281,18 @@ export function EylemHapi({ metin, onPress, yukleniyor }: { metin: string; onPre
         accessibilityState={{ busy: !!yukleniyor, disabled: !!yukleniyor }}
         disabled={yukleniyor}
         onPress={onPress}
+        // #312 KK3: hap 34 pt görünür kalır, dokunma alanı 44 pt (pay satırın içinde; Android üst kabın dışını kesmez).
+        hitSlop={EYLEM_HAP_PAYI}
         style={({ pressed }) => [s.eylemHap, s.golge, pressed && { opacity: 0.85 }]}>
         <Text style={s.eylemMetin}>{yukleniyor ? t('genel.yukleniyor') : `⌕ ${metin}`}</Text>
       </Pressable>
     </View>
   );
 }
+
+/** "Bu bölgede ara" hapının görünen yüksekliği (kanvas) ve 44 pt'ye tamamlayan dokunma payı (#312 KK3). */
+const EYLEM_HAP_H = 34;
+const EYLEM_HAP_PAYI = dikeyDokunmaPayi(EYLEM_HAP_H);
 
 const s = StyleSheet.create({
   gizli: { opacity: 0 },
@@ -337,8 +343,9 @@ const s = StyleSheet.create({
   // Görünmez ama erişilebilir (opacity 0 iOS'ta ekran okuyucudan da gizler): 1 px kutu, saydam metin.
   gizliBaslik: { position: 'absolute', left: 0, top: 0, width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
   aramaV18: { borderRadius: 24, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 4, elevation: 3 },
-  eylemSatir: { alignItems: 'center' },
-  eylemHap: { height: 34, minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: renk.metin, justifyContent: 'center' },
+  // #312 KK3: satır hapın dokunma payı kadar yukarı ve aşağı uzar; üstte eşit negatif kenar, hap yerinde kalır.
+  eylemSatir: { alignItems: 'center', paddingVertical: EYLEM_HAP_PAYI.top, marginTop: -EYLEM_HAP_PAYI.top },
+  eylemHap: { height: EYLEM_HAP_H, minHeight: EYLEM_HAP_H, paddingHorizontal: 14, borderRadius: 999, backgroundColor: renk.metin, justifyContent: 'center' },
   eylemMetin: { fontFamily: yazi.kalin, fontSize: 12, color: renk.zemin },
   alt: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   altNot: { fontFamily: yazi.normal, fontSize: 10, color: renk.ikincil, textAlign: 'right', paddingHorizontal: bosluk.kenar, paddingBottom: 8 },
