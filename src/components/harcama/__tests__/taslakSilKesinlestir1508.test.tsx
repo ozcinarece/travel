@@ -311,3 +311,42 @@ describe('#1508 KK3 pasif Sil ekran okuyucu gerekçesi', () => {
     await waitFor(() => expect(silDugmesi(r).props.accessibilityHint).toBeUndefined());
   });
 });
+
+describe('#1515 KK1 aynı karede iki Sil basışı', () => {
+  it('ikisi de onayı geçse de yalnız bir silme başlar, tek "Taslak silindi"', async () => {
+    const { r, onBildirim } = ciz();
+    const birak = silKapisiKur();
+    await act(async () => {
+      fireEvent.press(silDugmesi(r));
+      fireEvent.press(silDugmesi(r));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockOnaySay).toBe(2);
+    await act(async () => birak());
+    await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.silindi')));
+    expect(mockSil).toBe(1);
+    expect(onBildirim).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#1515 KK2–KK3 bildirim metinleri', () => {
+  it('hatalı kesinleştirmede neyin silinmediği yazar', () => {
+    expect(t('harcama.taslak.kesinlesmediSilinmedi')).toBe('Kesinleştirilemedi; taslak silinmedi. Tekrar dene.');
+  });
+
+  it('kesinleşmeden önceki hal "taslak", kesinleşmiş hal "harcama" diye geçer', () => {
+    const oncesi = ['kesinlesmediSilinmedi', 'kesinlestirPasif', 'silPasif', 'silindi', 'silinemedi'] as const;
+    const sonrasi = ['kesinlesti', 'kesinlestiSilinmedi', 'kesinlestigiIcinSilinmedi'] as const;
+    for (const a of oncesi) {
+      const m = t(`harcama.taslak.${a}`).toLocaleLowerCase('tr');
+      expect(m).toContain('taslak');
+      expect(m).not.toContain('harcama');
+    }
+    for (const a of sonrasi) {
+      const m = t(`harcama.taslak.${a}`).toLocaleLowerCase('tr');
+      expect(m).toContain('harcama');
+      expect(m).not.toContain('taslak');
+    }
+  });
+});

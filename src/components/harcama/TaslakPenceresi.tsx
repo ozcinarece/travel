@@ -100,7 +100,9 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
         return;
       }
     }
-    if (kesinlesiyor.current || siliniyor.current) return;
+    // #1515 KK1: aynı karede iki Sil basışı (ikisi de onayı geçti) ikinci silmeyi başlatmasın. Kesinleştirme burada sürüyor
+    // olamaz: başta kontrol edildi, onay sırasında başladıysa sayaç dalı yukarıda döndü ya da hatayla bitmişti.
+    if (siliniyor.current) return;
     siliniyor.current = true;
     sil.mutate(
       { id: harcama.id, fisYolu: null },
