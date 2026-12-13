@@ -14,7 +14,7 @@ import { webMapId } from './haritaStili';
 import { dokunusuIletir } from './isaretciler';
 import { MAPS_JS_ANAHTARI, MAPS_JS_DILI, MAPS_JS_KUTUPHANELERI, yenidenDenemeVar, yenidenDenemeyiKullan } from './mapsJs';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
-import { bacakEtiketPinleri } from './rota';
+import { bacakEtiketPinleri, WEB_OK_DESENI } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import { altSigdirmaPayi, EN_AZ_SIGDIRMA_ALANI, yanPaylari } from './cekirdek/kamera';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
@@ -366,7 +366,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
         icons: secenek.noktali
           ? [nokta(renk, kalinlik / 2)]
           : secenek.oklar
-            ? [{ icon: { path: SymbolPath.FORWARD_OPEN_ARROW, strokeColor: '#ffffff', strokeWeight: 2, scale: 2.2 }, offset: '12px', repeat: '24px' }]
+            ? [{ icon: { path: SymbolPath.FORWARD_OPEN_ARROW, strokeColor: '#ffffff', strokeWeight: 2, scale: 2.2 }, ...WEB_OK_DESENI }]
             : undefined,
       });
     // #136: araba bacağı kuş uçuşu kesik 4,5 px rota tonunda (gölgesiz); kuş uçuşu ince 3 px.

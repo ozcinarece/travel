@@ -424,13 +424,17 @@ reset role;
 -- ---------------------------------------------------------------- #106: backoffice yöneticisi (is_admin) ve içerik yazma
 -- E = Ece (seed admin, doğrulanmış Google hesabı). S = aynı e-postayla doğrulanmamış kayıt. M = JWT'de Ece'nin
 -- e-postası ama auth kaydında başka e-posta (eski/sahte JWT). B = sıradan hesap.
+-- #312 KK7: testler gerçek adres yerine örnek adresle çalışır; seed yöneticinin (20261016000000, tek satır) adresi testte
+-- örnek adresle değiştirilir (repo herkese açık; eski migration'a dokunulmaz).
 reset role;
+update public.admin_kullanicilar set email = 'yonetici@example.com';
+do $$ begin assert (select count(*) from public.admin_kullanicilar) = 1, '#312 KK7: seed tek yönetici'; end $$;
 \set E '''eceeceec-0000-0000-0000-000000000005'''
 \set S '''55555555-0000-0000-0000-000000000006'''
 \set M '''66666666-0000-0000-0000-000000000007'''
 insert into auth.users (id, email, email_confirmed_at) values
-  (:E, 'Ozcinar.Ece@gmail.com', now()),
-  (:S, 'ozcinar.ece@gmail.com', null),
+  (:E, 'Yonetici@Example.com', now()),
+  (:S, 'yonetici@example.com', null),
   (:M, 'baska@ornek.com', now());
 update auth.users set email = 'b@ornek.com', email_confirmed_at = now() where id = :B;
 
@@ -442,9 +446,9 @@ grant execute on function pg_temp.as_email(uuid, text) to anon, authenticated;
 
 set role authenticated;
 -- Yönetici değiller: doğrulanmamış aynı e-posta, JWT/kayıt uyuşmazlığı, sıradan hesap, misafir.
-select pg_temp.as_email(:S, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:S, 'yonetici@example.com');
 do $$ begin assert not public.is_admin(), 'doğrulanmamış e-posta admin olamaz'; end $$;
-select pg_temp.as_email(:M, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:M, 'yonetici@example.com');
 do $$ begin assert not public.is_admin(), 'JWT e-postası auth kaydıyla uyuşmazsa admin değil'; end $$;
 select pg_temp.as_email(:B, 'b@ornek.com');
 do $$
@@ -464,7 +468,7 @@ select pg_temp.hata_bekle($$select count(*) from public.admin_kullanicilar$$, '4
 
 -- Ece: e-posta büyük/küçük harf duyarsız; taslak dahil okur; tüm içerik tablolarına yazar.
 set role authenticated;
-select pg_temp.as_email(:E, 'OZCINAR.ECE@gmail.com');
+select pg_temp.as_email(:E, 'YONETICI@example.com');
 do $$
 begin
   assert public.is_admin(), 'Ece admin';
@@ -497,7 +501,7 @@ begin
   assert (select count(*) from public.yerler where ad = 'Ulu Cami') = 0, 'taslak yer görünmez';
 end $$;
 delete from public.geziler where slug = 'bursa-uc-gun';
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert (select count(*) from public.geziler where slug = 'bursa-uc-gun') = 1, 'admin olmayan gezi silemez'; end $$;
 delete from public.sehirler where slug = 'bursa';
 delete from public.admin_kullanicilar where email = 'ikinci@ornek.com';
@@ -511,7 +515,7 @@ reset role;
 -- ---------------------------------------------------------------- #107: gezi editörü (planlı yayın, sayılar, sıralama, fotoğraflar)
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.geziler (id, sehir_id, baslik, slug) values ('88888888-8888-4888-8888-000000000001', '11111111-1111-4111-8111-000000000001', 'Editör gezisi', 'editor-gezisi');
 insert into public.gezi_gunleri (id, gezi_id, sira, baslik) values
   ('88888888-8888-4888-8888-0000000000d1', '88888888-8888-4888-8888-000000000001', 1, 'Bir'),
@@ -569,7 +573,7 @@ reset role;
 -- ---------------------------------------------------------------- #108: yer editörü (rehber kaydı, öne çıkan sırası, place_id)
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.yerler (id, sehir_id, ad, place_id, kategori, lat, lng) values
   ('99999999-9999-4999-8999-000000000001', '11111111-1111-4111-8111-000000000001', 'Editör Yeri', 'ChIJabcdefgh12345', 'park', 39.7, 30.5);
 update public.yerler set rehber_md = '## Ne zaman gidilir' || chr(10) || chr(10) || 'Sabah sakin.', ses_url = null where id = '99999999-9999-4999-8999-000000000001';
@@ -588,7 +592,7 @@ select pg_temp.hata_bekle($$update public.yerler set place_id = 'ChIJ abc def gh
 select pg_temp.as_email(:B, 'b@ornek.com');
 do $$ begin assert (select count(*) from public.yerler where id = '99999999-9999-4999-8999-000000000001') = 0, 'taslak yerin rehberi görünmez'; end $$;
 update public.yerler set rehber_md = 'sabote' where id = '99999999-9999-4999-8999-000000000001';
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 update public.yerler set yayin = true where id = '99999999-9999-4999-8999-000000000001';
 set role anon;
 do $$
@@ -625,7 +629,7 @@ insert into public.olaylar (tur, hedef_id) values ('gezi_alindi', '88888888-8888
 do $$ begin assert public.ana_sayfa_en_cok_alinan() = '88888888-8888-4888-8888-000000000001', 'son 30 günde en çok alınan gezi'; end $$;
 
 -- Admin: kapalı bölüm, gelecekte başlayan bölüm, şu an açık planlı bölüm; sıra çakışması; tek deyimde yer değiştirme.
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.ana_sayfa_bolumleri (tur, baslik, sira, acik) values ('serit', 'Kapalı', 4, false);
 insert into public.ana_sayfa_bolumleri (tur, baslik, sira, baslangic_at, bitis_at) values ('serit', 'Gelecek', 5, now() + interval '1 day', now() + interval '20 day');
 insert into public.ana_sayfa_bolumleri (tur, baslik, sira, baslangic_at, bitis_at, icerik) values ('sehir_seckisi', 'Şimdi', 6, now() - interval '1 hour', now() + interval '1 day', '{"sehir_idler": []}');
@@ -636,7 +640,7 @@ update public.ana_sayfa_bolumleri set sira = case sira when 1 then 2 else 1 end 
 set role anon;
 do $$ begin assert (select string_agg(baslik, ',' order by sira) from public.ana_sayfa_gorunen) = 'Öne çıkan gezi,Önerilen geziler', 'yayın öncesi eski düzen'; end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert public.ana_sayfa_yayinla() is not null, 'admin yayınlar'; end $$;
 set role anon;
 do $$
@@ -649,7 +653,7 @@ set role authenticated;
 select pg_temp.as_email(:B, 'b@ornek.com');
 select pg_temp.hata_bekle($$insert into public.ana_sayfa_bolumleri (tur, baslik, sira, icerik) values ('banner', 'x', 20, '{}')$$, '42501');
 select pg_temp.hata_bekle($$insert into public.ana_sayfa_bolumleri (tur, baslik, sira, icerik) values ('raf', 'x', 21, '{"raf_turu": "amac", "amac": "lezzet"}')$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.ana_sayfa_bolumleri (tur, baslik, sira, icerik) values
   ('banner', 'Kapadokya''da balon sabahı', 20, '{"ust_yazi": "Bu kış", "kapak_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/K.jpg", "kapak_atif": {"yazar": "Tripmate", "lisans": "CC BY 4.0"}, "hedef": {"tur": "raf", "id": "66666666-6666-4666-8666-000000000001"}}'),
   ('raf', 'Lezzet için', 21, '{"raf_turu": "amac", "amac": "lezzet"}'),
@@ -722,7 +726,7 @@ select pg_temp.hata_bekle($$update public.ana_sayfa_bolumleri set icerik = '{"ra
 set role anon;
 do $$ begin assert not exists (select 1 from public.ana_sayfa_gorunen where tur in ('banner', 'raf')), '#406: yayın öncesi banner/raf görünmez'; end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert public.ana_sayfa_yayinla() is not null, '#406: admin yayınlar'; end $$;
 set role anon;
 do $$
@@ -734,7 +738,7 @@ begin
 end $$;
 -- Sonraki testler eski düzeni beklemesin: #406 bölümleri temizlenir, yayın yenilenir.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 delete from public.ana_sayfa_bolumleri where sira between 20 and 24;
 select public.ana_sayfa_yayinla();
 reset role;
@@ -743,7 +747,7 @@ reset role;
 set role authenticated;
 select pg_temp.as_email(:B, 'b@ornek.com');
 select pg_temp.hata_bekle($$insert into public.ana_sayfa_bolumleri (tur, baslik, sira, icerik) values ('karsilama', 'x', 40, '{"kapaklar": []}')$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.ana_sayfa_bolumleri (tur, baslik, sira, icerik) values
   ('karsilama', 'Karşılama görselleri', 40, '{"kapaklar": [
     {"url": "https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/anasayfa/1a2b3c4d-kis.webp", "kaynak": "kendi"},
@@ -780,7 +784,7 @@ update public.ana_sayfa_bolumleri set icerik = '{"kapaklar": [
 set role anon;
 do $$ begin assert not exists (select 1 from public.ana_sayfa_gorunen where tur = 'karsilama'), '#586: yayın öncesi karşılama görünmez'; end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select public.ana_sayfa_yayinla();
 set role anon;
 do $$
@@ -790,13 +794,13 @@ begin
 end $$;
 -- Kapalı karşılama uygulamada görünmez.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 update public.ana_sayfa_bolumleri set acik = false where tur = 'karsilama';
 select public.ana_sayfa_yayinla();
 set role anon;
 do $$ begin assert not exists (select 1 from public.ana_sayfa_gorunen where tur = 'karsilama'), '#586: kapalı karşılama görünmez'; end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 delete from public.ana_sayfa_bolumleri where tur = 'karsilama';
 select public.ana_sayfa_yayinla();
 reset role;
@@ -837,7 +841,7 @@ set role anon;
 select pg_temp.hata_bekle($$select public.yonetim_ozet(30)$$, '42501');
 select pg_temp.hata_bekle($$select count(*) from public.yonetim_ayarlari$$, '42501');
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.yonetim_ozet(0)$$, '22023');
 do $$
 declare o jsonb := public.yonetim_ozet(30);
@@ -887,14 +891,14 @@ select pg_temp.hata_bekle($$select public.icerik_mekanlari_yaz('rehber', gen_ran
 set role anon;
 select pg_temp.hata_bekle($$select * from public.yonetim_kullanicilar()$$, '42501');
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare z record;
 begin
   select * into z from public.yonetim_kullanicilar('zeyn');
   assert z.ad = 'Zeynep' and z.eposta = 'zeynep@ornek.com' and z.seyahat_sayisi = 3 and not z.admin and z.son_gorulme is not null, 'arama: ad, e-posta, seyahat sayısı, son görülme';
   assert (select count(*) from public.yonetim_kullanicilar('ornek.com')) >= 3, 'e-postayla arama';
-  assert (select admin from public.yonetim_kullanicilar('ozcinar') where id = 'eceeceec-0000-0000-0000-000000000005'), 'admin işareti';
+  assert (select admin from public.yonetim_kullanicilar('yonetici') where id = 'eceeceec-0000-0000-0000-000000000005'), 'admin işareti';
   assert not exists (select 1 from public.yonetim_kullanicilar() where id = '99999999-0000-0000-0000-000000000003'), 'anonim hesap listede yok';
 end $$;
 -- Admin kendini ve başka admini silemez; son admin kaldırılamaz.
@@ -925,7 +929,7 @@ end $$;
 
 -- KK4 şehir rehberi sorgusu: admin yayınsız şehrin rehberini düzenler; uygulama yalnız yayınlı şehri okur; sıra tek deyimde.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 update public.sehir_rehberi set sira = case sira when 1 then 2 when 2 then 1 else sira end where sehir_id = '11111111-1111-4111-8111-000000000001';
 select pg_temp.hata_bekle($$update public.sehir_rehberi set sira = 1 where sehir_id = '11111111-1111-4111-8111-000000000001' and bolum = 'ipucu'$$, '23505');
 insert into public.sehir_rehberi (sehir_id, bolum, baslik, sira) values ('11111111-1111-4111-8111-000000000099', 'ulasim', 'Gizli ulaşım', 2);
@@ -1334,7 +1338,7 @@ begin
   assert (k ->> 'sinir')::int = 300, 'varsayılan sınır 300';
 end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert (public.yonetim_yorum_kotasi() ->> 'kullanilan')::int = 4, 'yönetici kotayı okur'; end $$;
 select pg_temp.as_email(:B, 'b@ornek.com');
 select pg_temp.hata_bekle($$select public.yonetim_yorum_kotasi()$$, '42501');
@@ -1450,7 +1454,7 @@ delete from public.api_sayac where gun = (now() at time zone 'Europe/Istanbul'):
 \set U5 '''15700000-0000-4000-8000-000000000005'''
 insert into auth.users (id, is_anonymous) values (:U1, false), (:U2, false), (:U3, false), (:U4, false), (:U5, false);
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare o jsonb := public.yonetim_genel(7);
 begin
@@ -1490,7 +1494,7 @@ create temp table beklenen_157 as select
   (select count(*) filter (where not coalesce((to_jsonb(r) ->> 'gizli')::boolean, false)) from public.sehir_rehberi r join public.sehirler s on s.id = r.sehir_id where s.slug = 'eskisehir') as esk_bolum;
 grant select on beklenen_157 to authenticated;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare
   o jsonb := public.yonetim_genel(7);
@@ -1532,7 +1536,7 @@ create temp table rehber_156 as
          '15600000-0000-4000-8000-000000000001'::uuid as aksam;
 grant select on rehber_156 to authenticated, anon;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare
   r rehber_156;
@@ -1666,7 +1670,7 @@ reset role;
 -- yazılmaz (yer koordinatsız açılır); taze damga korunur (now() olmaz); gelecek tarihli damga now()'a iner. Eski biçimdeki öğedeki
 -- Google adı kullanılmaz (yalnız place_id ile eşleşir; ad seçimden ya da bağlantı metninden). KK4: temizlik kuralı.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare
   v timestamptz := (select updated_at from public.sehir_rehberi_taslak where sehir_id = '22222222-2222-4222-8222-000000000002');
@@ -1690,7 +1694,7 @@ update public.sehir_rehberi_taslak
   set bilinen = bilinen || '{"ChIJ-642-eski-bicim4": {"ad": "Google Adı", "kategori": "store", "lat": 40.4, "lng": 30.4}}'
   where sehir_id = '22222222-2222-4222-8222-000000000002';
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 begin
   -- #664 KK1 · KK5: eski ve gelecek damgalı mekanlar adlı bağlantıyla geçer (yer açar); adsız kart (`p_adlar`'da Google adı
@@ -1747,7 +1751,7 @@ select pg_temp.hata_bekle($$select public.icerik_sehirler()$$, '42501');
 select pg_temp.hata_bekle($$select public.icerik_gezi_kontrol('eskisehir-iki-gun')$$, '42501');
 select pg_temp.hata_bekle($$select public.icerik_google_butcesi(1)$$, '42501');
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.icerik_ornek('hat-admin'))$$, '42501');
 select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.icerik_ornek('hat-admin'), true)$$, '42501');
 select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_sil('eskisehir-iki-gun')$$, '42501');
@@ -1911,7 +1915,7 @@ begin
 end $$;
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare o jsonb := public.yonetim_genel(1);
 begin
@@ -2618,7 +2622,7 @@ select pg_temp.as_email(:B, 'b@ornek.com');
 select pg_temp.hata_bekle($$insert into public.kesfet_gizli (place_id, neden) values ('ChIJ-kuafor-duzce', 'kuaför')$$, '42501');
 do $$ begin assert (select count(*) from public.kesfet_gizli) = 0, 'admin olmayan gizleme listesini görmez'; end $$;
 select pg_temp.hata_bekle($$select public.kesfet_suzgec_ayarlari()$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.kesfet_gizli (place_id, neden) values ('ChIJ-kuafor-duzce', 'kuaför, Müze tipiyle');
 select pg_temp.hata_bekle($$insert into public.kesfet_gizli (place_id) values ('kisa')$$, '23514');
 do $$
@@ -2639,7 +2643,7 @@ reset role;
 
 -- #192 Önerilen gezi rotası önbelleği: yayınlı gezide herkes okur, yayınlanmamışta yalnız admin; yazma yalnız service_role; durak
 -- değişince o günün bacakları silinir (süre değişikliği silmez); "Seyahatime al" bacakları fetched_at korunarak walk_cache'e
--- kopyalar (≤ 30 gün, üye, yayınlı gezi); günlük temizlik 31 günü aşanları siler.
+-- kopyalar (≤ 30 gün, üye, yayınlı gezi); günlük temizlik 30 günü aşanları siler.
 reset role;
 \set RU '''aaaaaaaa-1920-0000-0000-000000000001'''
 \set RN '''aaaaaaaa-1920-0000-0000-000000000002'''
@@ -2678,7 +2682,7 @@ select pg_temp.as_user(:RN);
 do $$ begin assert (select count(*) from public.gezi_rota_onbellek where gezi_gun_id = '19201920-0000-4000-8000-000000000021') = 0, 'admin olmayan taslağı göremez'; end $$;
 select pg_temp.hata_bekle($$insert into public.gezi_rota_onbellek (gezi_gun_id, kimden_durak_id, kime_durak_id, mod, polyline, saniye, metre) values ('19201920-0000-4000-8000-000000000011', '19201920-0000-4000-8000-0000000000a1', '19201920-0000-4000-8000-0000000000a3', 'WALK', 'x', 1, 1)$$, '42501');
 select pg_temp.hata_bekle($$delete from public.gezi_rota_onbellek$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert (select count(*) from public.gezi_rota_onbellek where gezi_gun_id = '19201920-0000-4000-8000-000000000021') = 1, 'admin taslağın rotasını görür (BO önizleme)'; end $$;
 reset role;
 
@@ -2740,7 +2744,7 @@ select pg_temp.as_user(:RN);
 select pg_temp.hata_bekle($$select public.gezi_rotasini_seyahate_kopyala('19201920-0000-4000-8000-0000000000f1', '[]'::jsonb)$$, '42501');
 select pg_temp.hata_bekle($$select public.rota_onbellegi_temizle()$$, '42501');
 
--- KK6: günlük temizlik (oturumsuz, cron) 31 günü aşan satırları siler: rota önbelleği ve walk_cache.
+-- KK6: günlük temizlik (oturumsuz, cron) 30 günü aşan satırları siler: rota önbelleği ve walk_cache.
 reset role;
 update public.walk_cache set fetched_at = now() - interval '32 days' where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-T1xx';
 select public.rota_onbellegi_temizle();
@@ -2751,6 +2755,32 @@ begin
   assert not exists (select 1 from public.walk_cache where from_key = 'ChIJ-durak-T1xx'), '32 günlük walk_cache satırı silindi';
   assert exists (select 1 from public.walk_cache where from_key = 'ChIJ-durak-Axxx'), 'kopyalanan (2 günlük) walk_cache satırı kalır';
 end $$;
+
+-- #312 KK6: eşik 31 değil 30 gün (Google 30 gün kuralı; tanım ertelenen 20261228220000'de). 30 gün + 1 saatlik satır silinir,
+-- 29 günlük kalır. Test satırları sonda kaldırılır.
+insert into public.gezi_rota_onbellek (gezi_gun_id, kimden_durak_id, kime_durak_id, mod, polyline, saniye, metre, fetched_at) values
+  ('19201920-0000-4000-8000-000000000011', '19201920-0000-4000-8000-0000000000a3', '19201920-0000-4000-8000-0000000000a1', 'WALK', 'otz', 300, 400, now() - interval '30 days 1 hour'),
+  ('19201920-0000-4000-8000-000000000011', '19201920-0000-4000-8000-0000000000a1', '19201920-0000-4000-8000-0000000000a3', 'WALK', 'ydk', 300, 400, now() - interval '29 days');
+insert into public.walk_cache (trip_id, from_key, to_key, seconds, meters, fetched_at) values
+  ('19201920-0000-4000-8000-0000000000f1', 'ChIJ-312-otuz', 'ChIJ-312-hedef', 300, 400, now() - interval '30 days 1 hour'),
+  ('19201920-0000-4000-8000-0000000000f1', 'ChIJ-312-yirmidokuz', 'ChIJ-312-hedef', 300, 400, now() - interval '29 days');
+-- #737 Ö2 · #312: `yol_mesafeleri` de aynı 30 günlük eşikle silinir (ertelenen 20261228220000).
+insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye, fetched_at) values
+  ('ChIJ-312-yol-a', 'ChIJ-312-yol-otuz', 1000, 60, now() - interval '30 days 1 hour'),
+  ('ChIJ-312-yol-a', 'ChIJ-312-yol-yirmidokuz', 1000, 60, now() - interval '29 days');
+select public.rota_onbellegi_temizle();
+do $$
+begin
+  assert not exists (select 1 from public.gezi_rota_onbellek where polyline = 'otz'), '#312 KK6: 30 günü aşan rota satırı silinir';
+  assert exists (select 1 from public.gezi_rota_onbellek where polyline = 'ydk'), '#312 KK6: 29 günlük rota satırı kalır';
+  assert not exists (select 1 from public.walk_cache where from_key = 'ChIJ-312-otuz'), '#312 KK6: 30 günü aşan walk_cache satırı silinir';
+  assert exists (select 1 from public.walk_cache where from_key = 'ChIJ-312-yirmidokuz'), '#312 KK6: 29 günlük walk_cache satırı kalır';
+  assert not exists (select 1 from public.yol_mesafeleri where yer_b = 'ChIJ-312-yol-otuz'), '#312 KK6: 30 gün 1 saat önceki yol_mesafeleri satırı gece temizliğinde silinir';
+  assert exists (select 1 from public.yol_mesafeleri where yer_b = 'ChIJ-312-yol-yirmidokuz'), '#312 KK6: 29 gün önceki yol_mesafeleri satırı kalır';
+end $$;
+delete from public.gezi_rota_onbellek where polyline = 'ydk';
+delete from public.walk_cache where from_key = 'ChIJ-312-yirmidokuz';
+delete from public.yol_mesafeleri where yer_a = 'ChIJ-312-yol-a';
 
 -- #926 KK1: route-legs "rota yok" bayrağı (walk_cache_rota_yok, yalnız service_role). Matris satırı varken seconds / meters /
 -- fetched_at korunur, yalnız bayrak; satır yoksa yalnız anahtar + bayrak (seconds -1, polyline null). Üye çağıramaz.
@@ -3298,7 +3328,7 @@ begin
   assert (select count(*) from public.places_gunluk_sayac where ozet = 'misafir-toplam') = 3, 'temizlik: bugünkü satırlar kalır (nearby, photo, rota)';
 end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert public.is_admin(), 'ön koşul: E yönetici'; end $$;
 select pg_temp.hata_bekle($$select count(*) from public.places_gunluk_sayac$$, '42501');
 select pg_temp.hata_bekle($$select public.places_sinir_artir(repeat('e', 64), 'details', 300)$$, '42501');
@@ -3382,7 +3412,7 @@ begin
   end;
 end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.icerik_konum_osm_esle('[]')$$, '42501');
 reset role;
 set role anon;
@@ -3599,7 +3629,7 @@ select pg_temp.hata_bekle($$update public.silinecek_klasorler set silindi = now(
 select pg_temp.hata_bekle($$delete from public.silinecek_klasorler$$, '42501');
 select pg_temp.hata_bekle($$select * from public.kova_temizle_listesi(50)$$, '42501');
 select pg_temp.hata_bekle($$select public.kova_temizle_bitir('sohbet', '23400000-0000-4000-8000-000000000010')$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select count(*) from public.silinecek_klasorler$$, '42501');
 select pg_temp.hata_bekle($$select * from public.kova_temizle_listesi(50)$$, '42501');
 reset role;
@@ -3761,7 +3791,7 @@ select pg_temp.as_user('23460000-0000-4000-8000-000000000001');
 select pg_temp.hata_bekle($$select * from public.yetim_klasorleri_kuyruga_al()$$, '42501');
 select pg_temp.hata_bekle($$select public.yetim_klasorleri_onayla(2)$$, '42501');
 select pg_temp.hata_bekle($$update public.silinecek_klasorler set onay_bekliyor = false$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select * from public.yetim_klasorleri_kuyruga_al()$$, '42501');
 select pg_temp.hata_bekle($$select public.yetim_klasorleri_onayla(2)$$, '42501');
 reset role;
@@ -3981,7 +4011,7 @@ select pg_temp.hata_bekle($$select public.places_yenileme_artir(1, 8000)$$, '425
 select pg_temp.hata_bekle($$select public.places_yenileme_durdu()$$, '42501');
 select pg_temp.hata_bekle($$select public.places_koordinat_yenile('ChIJ_262_esik', 40, 30)$$, '42501');
 select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt()$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select count(*) from public.places_yenileme_sayac$$, '42501');
 select pg_temp.hata_bekle($$select public.places_koordinat_yenile('ChIJ_262_esik', 40, 30)$$, '42501');
 select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt('ChIJ_262_esik')$$, '42501');
@@ -4067,7 +4097,7 @@ begin
 end $$;
 set role authenticated;
 select pg_temp.as_user('32900000-0000-4000-8000-000000000001');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.places_bulunamadi('ChIJ_329_bos')$$, '42501');
 reset role;
 set role anon;
@@ -4112,7 +4142,7 @@ begin
 end $$;
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.gece_temizligi()$$, '42501');
 select pg_temp.hata_bekle($$select count(*) from public.gece_temizligi_kayit$$, '42501');
 reset role;
@@ -4246,7 +4276,7 @@ begin
 end $$;
 -- Yetki: boşaltma ve kontrol yalnız postgres.
 select pg_temp.hata_bekle($$select * from public.icerik_koordinat_bosalt(30)$$, '42501');
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select * from public.icerik_koordinat_bosalt(30)$$, '42501');
 select pg_temp.hata_bekle($$select public.konum_kaynagi_kontrol()$$, '42501');
 reset role;
@@ -4530,7 +4560,7 @@ set role service_role;
 select pg_temp.hata_bekle($$select public.bilinen_koordinat_bosalt()$$, '42501');
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.bilinen_koordinat_bosalt()$$, '42501');
 reset role;
 delete from public.sehir_rehberi_taslak where sehir_id = '66300000-0000-4000-8000-000000000001';
@@ -4573,7 +4603,7 @@ set role authenticated;
 select pg_temp.as_user('26200000-0000-4000-8000-000000000001');
 update public.geziler set kapak_atif = '{"yazar": "Saldırgan"}' where slug = 'atif-gezi-acik';
 update public.sehirler set kapak_atif = null where slug = 'atif-acik';
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 update public.yerler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yerler-c.webp', kapak_atif = '{"yazar": "Tripmate"}' where id = '34500000-0000-4000-8000-000000000012';
 update public.geziler set kapak_atif = null where slug = 'atif-gezi-taslak';
 reset role;
@@ -4620,7 +4650,7 @@ begin
 end $$;
 select pg_temp.hata_bekle($$select public.icerik_kapak_yaz('{"sehir_slug": "yok-boyle"}')$$, '22023');
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.icerik_kapak_yaz('{"sehir_slug": "atif-acik"}')$$, '42501');
 reset role;
 set role anon;
@@ -4638,7 +4668,7 @@ delete from auth.users where id = '26200000-0000-4000-8000-000000000001';
 insert into public.sehirler (id, ad, slug, lat, lng, yayin) values
   ('31400000-0000-4000-8000-000000000020', 'Öteki Şehir', 'oteki-sehir-314', 40, 30, true);
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.yerler (id, sehir_id, place_id, ad, lat, lng, yayin) values
   ('31400000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-000000000001', 'ChIJ_314_yer_bir', 'Y1', 39.7, 30.5, false),
   ('31400000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-000000000001', 'ChIJ_314_yer_iki', 'Y2', 39.7, 30.5, false),
@@ -4670,7 +4700,7 @@ begin
 end $$;
 -- Admin olmayan geziyi yayınlayamaz (RLS), yerler değişmez.
 update public.geziler set yayin = true where id = '31400000-0000-4000-8000-000000000010';
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert (select count(*) from public.yerler where id::text like '31400000-%' and yayin) = 0, '#314: admin olmayan yayınlayamaz'; end $$;
 update public.geziler set yayin = true where id = '31400000-0000-4000-8000-000000000010';
 select pg_temp.as_email(:B, 'b@ornek.com');
@@ -4682,10 +4712,10 @@ begin
   assert (select count(*) from public.yerler where id = '31400000-0000-4000-8000-000000000004') = 0, '#314: durakta olmayan taslak yer gizli kalır';
   assert (select count(*) from public.yerler where id = '31400000-0000-4000-8000-000000000005') = 0, '#314: başka şehirdeki aynı place_id gizli kalır';
 end $$;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert not (select yayin from public.yerler where id = '31400000-0000-4000-8000-000000000005'), '#314: başka şehirdeki aynı place_id taslak kalır'; end $$;
 -- KK4: gezi yayından kalkınca yerler yayında kalır; yeniden yayında elle kaldırılan yine açılmaz.
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 update public.geziler set yayin = false where id = '31400000-0000-4000-8000-000000000010';
 do $$ begin assert (select count(*) from public.yerler where id::text like '31400000-%' and yayin) = 2, '#314 KK4: gezi kalkınca yerler yayında kalır'; end $$;
 update public.yerler set yayin = false where id = '31400000-0000-4000-8000-000000000002';
@@ -4756,7 +4786,7 @@ select pg_temp.hata_bekle($$select public.il_oneri_sirala('il-deneme', '{}')$$, 
 select pg_temp.hata_bekle($$select public.icerik_il_taslak_yukle('{}'::jsonb)$$, '42501');
 do $$ begin assert not exists (select 1 from public.il_oneriler where il_slug = 'il-deneme'), '#401 KK2: taslak satır sıradan hesaba görünmez'; end $$;
 -- Admin: okur, gizler, ekler, sıralar, yayınlar; her değişiklik "son değişiklik"i BO'ya çevirir.
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert (select count(*) from public.il_oneriler where il_slug = 'il-deneme' and ad <> 'Saldırgan') = 3, '#401 KK2: sıradan hesap yazamadı, admin taslağı okur'; end $$;
 update public.il_oneriler set gorunur = false where il_slug = 'il-deneme' and sira = 3;
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, primary_type) values ('il-deneme', 4, 'Yeni yer', 'manzara', 'ChIJ_401_d', 'park');
@@ -5022,7 +5052,7 @@ do $$ begin assert (select lat = 40.7 from public.il_oneriler where place_id = '
 reset role;
 -- KK5: BO'dan ("+ Yer ekle": yalnız place_id ve primary_type) sonradan eklenen OSM'siz satır da aynı fonksiyonla işaretlenir.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, primary_type) values ('il-984', 6, 'Yeni', 'yemek', 'ChIJ_984_bo', 'restaurant');
 reset role;
 set role service_role;
@@ -5089,7 +5119,7 @@ begin
     '#757 KK3: admin olmayan toplu yayınlayamaz';
 end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 -- KK1: N = taslakta olup en az 1 görünür yeri olan il (istemcideki il_oneriler!inner + gorunur süzgecinin karşılığı).
 do $$
 begin
@@ -6849,7 +6879,7 @@ insert into auth.users (id, is_anonymous) values (:H518, false), (:K518, false);
 insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz) values
   ('51800000-0000-4000-8000-000000000001', :H518, 'ChIJ-518', 'İzmir', 38.42, 27.14, 'Europe/Istanbul');
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 create temp table once_518 as select public.yonetim_paylasim_hunisi(7) as h7, public.yonetim_paylasim_hunisi(30) as h30;
 reset role;
 -- Kohort: 7 gün içinde iki link (biri kapalı); 10 gün önce bir link (önceki 7 gün ve 30 gün); 40 gün önce bir link (dışarıda).
@@ -6878,7 +6908,7 @@ insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
   (:K518, 'paylasimdan_alindi', null, null, now() - interval '1 hour');
 grant select on once_518 to authenticated;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare
   o once_518;
@@ -7035,7 +7065,7 @@ select pg_temp.as_user(null);
 select pg_temp.hata_bekle($$select count(*) from public.yol_ciftleri$$, '42501');
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.yol_ciftleri (ad_a, ad_b, kopru_otoyol_kurus) values ('Düzce', 'Bolu', 12000);
 do $$
 begin
@@ -7349,7 +7379,7 @@ select pg_temp.hata_bekle($$select * from public.yol_cifti_istatistikleri()$$, '
 reset role;
 -- KK4: N < 3 ise ortancalar boş; yönetici okur. Üye olmadığı seyahatin harcamasını yine göremez (yalnız toplam).
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
 begin
@@ -7360,7 +7390,7 @@ begin
 end $$;
 select pg_temp.as_user(:YD);
 select public.harcama_kesinlestir(:'y788c', 240000);
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
 begin
@@ -7378,7 +7408,7 @@ select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 
 select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 300000, :YD, array[:YU, :YD]::uuid[]) as y811c \gset
 select pg_temp.as_user(:YD);
 select public.harcama_kesinlestir(:'y811a', 400000);
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
 begin
@@ -7388,7 +7418,7 @@ end $$;
 select pg_temp.as_user(:YD);
 select public.harcama_kesinlestir(:'y811b', 200000);
 select public.harcama_kesinlestir(:'y811c', 150000);
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
 begin
@@ -7423,7 +7453,7 @@ select public.harcama_taslak_ekle(:'y_trip', 'Yol · Bolu → Eskişehir', 12000
 select public.harcama_taslak_ekle(:'y_trip', 'Yol · Bolu → Eskişehir', 120000, :YD, array[:YU, :YD]::uuid[]) as y788f \gset
 select set_config('test.y788e', :'y788e', false), set_config('test.y788f', :'y788f', false);
 delete from public.harcamalar where id = :'y788f';
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 delete from public.yol_ciftleri where sehir_a = 'bolu';
 reset role;
 do $$ begin
@@ -7453,7 +7483,7 @@ reset role;
 \set D795 '''79500000-0000-4000-8000-000000000002'''
 insert into auth.users (id, is_anonymous) values (:S795, false), (:D795, false);
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 create temp table once_795 as select public.yonetim_olcum_hunisi(7) as h7;
 -- KK2 + KK3: kendi adına geçerli meta ile yazılır; eski tür de yazılır (kısıt silmeden yeniden kuruldu).
 select pg_temp.as_user(:S795);
@@ -7488,7 +7518,7 @@ insert into public.olaylar (user_id, tur, meta, created_at) values
   (:D795, 'yol_oy', '{"tur": "ucak", "kisi": 2}', now() - interval '40 days');
 grant select on once_795 to authenticated;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare
   o once_795;
@@ -7992,7 +8022,7 @@ set role authenticated;
 select pg_temp.as_user(:O5);
 select public.join_trip(:'ortak_token', 'Selin');
 update public.canta_maddeleri set getiren_id = auth.uid() where ad = 'Kamp ocağı';
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin assert public.is_admin() and not public.is_owner(current_setting('test.ortak_trip')::uuid), '#968: admin gezinin sahibi değil'; end $$;
 select public.yonetim_hesap_sil(:O5);
 reset role;
@@ -8413,7 +8443,7 @@ do $$ begin
 end $$;
 -- Admin: görür, kovayı okur; yanlış adresle onaylanamaz; onaylayınca kapak + atıf yazılır, diğer bekleyen reddedilir.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin
   assert (select count(*) from public.kapak_onerileri where durum = 'bekliyor') = 3, '#882 KK2: admin önerileri görür';
   assert exists (select 1 from storage.objects where bucket_id = 'kapak-aday'), '#882 KK2: admin aday kovasını okur';
@@ -8857,7 +8887,7 @@ select pg_temp.hata_bekle($$select public.icerik_kapak_yaz(jsonb_build_object('s
   'gezi', jsonb_build_object('kapak_url', 'https://lh3.googleusercontent.com/p/x', 'kapak_atif', '{"yazar": "X"}'::jsonb)))$$, '23514');
 -- Admin (BO) de yazamaz; Commons ve kova adresi kabul edilir.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/x' where slug = 'sanliurfa-928'$$, '23514');
 update public.sehirler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/u/ur/Urfa.jpg/1920px-Urfa.jpg', kapak_atif = '{"yazar": "Tripmate"}' where slug = 'sanliurfa-928';
 update public.geziler set kapak_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/geziler/928/a.webp' where slug = 'urfa-928';
@@ -9264,7 +9294,7 @@ select pg_temp.hata_bekle($$select count(*) from public.sayim_seyahatleri$$, '42
 select pg_temp.hata_bekle($$select count(*) from public.sayim_paylasimlari$$, '42501');
 
 -- Metrikler: önce/sonra farkı (önceki testlerin satırları da sayılır).
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 create temp table once_995 as select public.yonetim_genel(7) as g, public.yonetim_paylasim_hunisi(7) as p, public.yonetim_olcum_hunisi(7) as o,
   public.gezi_alinma_sayisi('33333333-3333-4333-8333-000000000001') as alinma;
 reset role;
@@ -9297,7 +9327,7 @@ insert into public.trips (owner_id, city_place_id, city_label, lat, lng, tz) val
 select set_config('test.n995', :'n995', false);
 insert into public.olaylar (tur, hedef_id, meta) values ('plan_kuruldu', :'n995', '{"sure_sn": 50, "ilk_acilistan_sn": 70}');
 
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$
 declare
   o once_995;
@@ -9337,7 +9367,7 @@ do $$ begin
   assert (select count(*) from public.olaylar where tur = 'gezi_alindi' and meta ->> 'seyahat' like 'test-%')
     = current_setting('test.adet_1001')::int, '#1001 KK2: test hesabının alımları yazıldı';
 end $$;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin
   assert public.ana_sayfa_en_cok_alinan() = current_setting('test.ilk_1001')::uuid,
     format('#1001 KK2: test hesabının %s alımı "en çok alınan"ı değiştirmez', current_setting('test.adet_1001'));
@@ -9346,7 +9376,7 @@ select pg_temp.as_user(:N995);
 insert into public.olaylar (tur, hedef_id, meta)
   select 'gezi_alindi', current_setting('test.rakip_1001')::uuid, jsonb_build_object('seyahat', 'normal-' || i)
   from generate_series(1, current_setting('test.adet_1001')::int) i;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin
   assert public.ana_sayfa_en_cok_alinan() = current_setting('test.rakip_1001')::uuid,
     '#1001 KK2 denetim: aynı alımları normal hesap yapınca "en çok alınan" değişir';
@@ -9875,7 +9905,7 @@ do $$ begin
 end $$;
 -- Admin: görür; başka adresle onaylanamaz; onaylayınca fotoğraf + atıf öneri satırına yazılır, aynı yerin diğer adayı reddedilir.
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin
   assert (select count(*) from public.yer_foto_onerileri y join public.il_oneriler o on o.id = y.oneri_id where o.il_slug = 'foto-1318') = 3,
     '#1318 KK3: admin adayları görür';
@@ -9924,7 +9954,7 @@ select pg_temp.hata_bekle($$select count(*) from public.yer_foto_onerileri where
 reset role;
 -- #1331 KK6: kararı verilmiş adayı yeniden onaylamak P0002 (onaylanmış da reddedilmiş de).
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"iss": "https://xwqeobelyeuzoxyuvauw.supabase.co/auth/v1"}')::text, false);
 select pg_temp.hata_bekle($$select public.yer_foto_onayla((select y.id from public.yer_foto_onerileri y where y.yol = 'yer/foto-1318/0123456789abcdef01234567.webp'),
   'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp')$$, 'P0002');
@@ -9944,7 +9974,7 @@ do $$ begin
   assert (select foto_url is not null from public.il_oneriler where id = '13180000-0000-4000-8000-000000000011'), '#1331 KK2: yetkisiz kaldırma işlemez';
 end $$;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ declare v text; begin
   v := public.yer_foto_kaldir('13180000-0000-4000-8000-000000000011');
   assert v like '%/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp', '#1331 KK2: kaldırılan adres döner';
@@ -9957,7 +9987,7 @@ update public.il_oneriler set foto_url = 'https://xwqeobelyeuzoxyuvauw.supabase.
   foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:G.jpg"}'
   where id in ('13180000-0000-4000-8000-000000000011', '13180000-0000-4000-8000-000000000012');
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ begin
   assert public.yer_foto_kaldir('13180000-0000-4000-8000-000000000012') is null, '#1331 KK2: paylaşılan kopyanın adresi dönmez';
   assert public.yer_foto_kaldir('13180000-0000-4000-8000-000000000011') is not null, '#1331 KK2: son kullanan kaldırınca adres döner';
@@ -10006,7 +10036,7 @@ do $$ declare n integer; begin
 end $$;
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 do $$ declare n integer; begin
   delete from storage.objects where bucket_id = 'kapak-aday' and name in ('yer/foto-1318/silinecek.webp', 'gezi/foto-1318/kalir.webp');
   get diagnostics n = row_count;
@@ -10051,7 +10081,7 @@ set role anon;
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '42501');
 reset role;
 set role authenticated;
-select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.as_email(:E, 'yonetici@example.com');
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '42501');
 reset role;
 set role service_role;

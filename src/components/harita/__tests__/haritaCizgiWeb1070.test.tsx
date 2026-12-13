@@ -18,7 +18,7 @@ import type { HaritaCizgisi, HaritaProps } from '../tipler';
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
-type CizgiSecenegi = { strokeWeight: number; icons?: { icon: { path: unknown } }[] };
+type CizgiSecenegi = { strokeWeight: number; icons?: { icon: { path: unknown }; offset?: string; repeat?: string }[] };
 const mockCizilen: CizgiSecenegi[] = [];
 jest.mock('@vis.gl/react-google-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -127,6 +127,8 @@ describe('#1070 web gün haritası çizgileri', () => {
     const cizilen = cizdir([ciz({ id: 'y', opaklik: 0.9 })]);
     expect(cizilen.map((c) => c.strokeWeight)).toEqual([11, 9, 5.5]);
     expect(cizilen[2].icons?.[0].icon.path).toBe('ok');
+    // #312 KK3: oklar arası 64 px (native `OK_ARALIGI_PX` ile aynı), ilki 32 px'te.
+    expect(cizilen[2].icons?.[0]).toEqual(expect.objectContaining({ offset: '32px', repeat: '64px' }));
   });
 
   it('gün detayı: kuş uçuşu, araba ve konum çizgileri (noktalı) core SymbolPath ile', () => {

@@ -110,7 +110,7 @@ import { bacakModu, dakikaSaat, kestirimAracSn, kestirimYuruyusSn, saatDakika, t
 import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
-import { baslikStili, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
+import { baslikStili, dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
 import { listeDegisimiHazirla } from '@/ui/hareket';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
@@ -1209,7 +1209,8 @@ function ProgramSekmesi({
           </Text>
         </View>
       ) : gunAraligi ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('program.paneliAc')} onPress={() => setPanel('yari')} style={[s.saatCip, s.golge]}>
+        // #312 KK3: çip 32 pt görünür, dokunma alanı 44 pt (pay, grup yüzlerinin 44 pt satırının içinde kalır).
+        <Pressable testID="saat-cipi" accessibilityRole="button" accessibilityLabel={t('program.paneliAc')} onPress={() => setPanel('yari')} hitSlop={SAAT_CIPI_PAYI} style={[s.saatCip, s.golge]}>
           <Text style={s.saatCipMetin}>{gunAraligi}</Text>
         </Pressable>
       ) : null}
@@ -2036,7 +2037,8 @@ function ProgramSekmesi({
             <>
               {panel === 'katli' && bittiMi && puanlanmamis.length > 0 ? (
                 <View style={s.puanlaSatir} pointerEvents="box-none">
-                  <Pressable accessibilityRole="button" onPress={() => setPuanDurakId(puanlanmamis[0].durak.id)} style={[s.puanlaHap, s.golge]}>
+                  {/* #312 KK3: hap 30 pt görünür, dokunma alanı 44 pt (pay, satırın dolgusunun içinde). */}
+                  <Pressable testID="ilkini-puanla" accessibilityRole="button" onPress={() => setPuanDurakId(puanlanmamis[0].durak.id)} hitSlop={PUANLA_HAP_PAYI} style={[s.puanlaHap, s.golge]}>
                     <Text style={s.puanlaHapMetin}>{t('program.ilkiniPuanla')}</Text>
                   </Pressable>
                 </View>
@@ -2375,6 +2377,12 @@ function ProgramSekmesi({
 const GERI_DUGME_Y = 32;
 const GERI_DUGME_HIT_SLOP = { top: (44 - GERI_DUGME_Y) / 2, bottom: (44 - GERI_DUGME_Y) / 2 };
 
+/** #312 KK3: saat çipi ve "İlkini puanla" hapının görünen yüksekliği (kanvas) ve 44 pt'ye tamamlayan dokunma payı. */
+const SAAT_CIPI_H = 32;
+const SAAT_CIPI_PAYI = dikeyDokunmaPayi(SAAT_CIPI_H);
+const PUANLA_HAP_H = 30;
+const PUANLA_HAP_PAYI = dikeyDokunmaPayi(PUANLA_HAP_H);
+
 const s = StyleSheet.create({
   sagUst: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // #1088 KK1: sabit "+ Durak ekle" — yanlarda 16, listeyle arası 8, alt menüyle 12 (kanvas 84 + 12, `PlanV13` `altDugme`). KK5: boş
@@ -2387,7 +2395,7 @@ const s = StyleSheet.create({
   avatarlar: { flexDirection: 'row', minHeight: minDokunma, alignItems: 'center', paddingHorizontal: 6, borderRadius: 999, backgroundColor: renk.zemin },
   avatarCerceve: { borderWidth: 2, borderColor: renk.zemin, borderRadius: 15 },
   // #140 KK5 (kanvas 10 · 12): sağ üst çipler.
-  saatCip: { height: 32, paddingHorizontal: 10, borderRadius: 10, backgroundColor: renk.zemin, justifyContent: 'center' },
+  saatCip: { height: SAAT_CIPI_H, paddingHorizontal: 10, borderRadius: 10, backgroundColor: renk.zemin, justifyContent: 'center' },
   saatCipMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
   // #310 (kanvas `Harita_GeziGunu`): gün ilerleme hapı — 44 pt, köşe 22, gün rengi, beyaz 15/800, gölge 0 4 14 %14.
   gunIlerleme: { height: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', flexShrink: 1, shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 14, elevation: 4 },
@@ -2401,7 +2409,7 @@ const s = StyleSheet.create({
   geriDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.zemin },
   geriDugmePasif: { opacity: 0.4 },
   tutamakCizgi: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: renk.ayrac, marginTop: -6 },
-  puanlaHap: { alignSelf: 'flex-start', height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: renk.yuzey, justifyContent: 'center' },
+  puanlaHap: { alignSelf: 'flex-start', height: PUANLA_HAP_H, paddingHorizontal: 12, borderRadius: 999, backgroundColor: renk.yuzey, justifyContent: 'center' },
   puanlaHapMetin: { fontFamily: yazi.kalin, fontSize: 12, color: renk.ana },
   uyariMetin: { fontFamily: yazi.normal, fontSize: 11, color: renk.ikincil, paddingTop: 6 },
   gezidenBildirim: { position: 'absolute', left: 20, right: 20, top: 110, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: renk.ana, shadowColor: renk.metin, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8 },
@@ -2416,7 +2424,8 @@ const s = StyleSheet.create({
   ilerlemeIz: { height: 3, borderRadius: 1.5, backgroundColor: renk.ayrac, overflow: 'hidden' },
   ilerlemeDolu: { height: '100%', backgroundColor: renk.basari },
   katliMetin: { flex: 1, fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
-  puanlaSatir: { alignItems: 'flex-start', paddingHorizontal: 16, paddingBottom: 8 },
+  // #312 KK3: üst dolgu hapın dokunma payı kadar (satır alttan yaslı; hap yerinde kalır, pay Android'de kesilmez).
+  puanlaSatir: { alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: PUANLA_HAP_PAYI.top, paddingBottom: Math.max(8, PUANLA_HAP_PAYI.bottom) },
   // #310 KK4 (kanvas `Harita_GeziGunu`): Konumum sağdan 16.
   konumumSatir: { alignItems: 'flex-end', paddingHorizontal: 16, paddingBottom: 12 },
   // #140 (kanvas 11): liste başlığı.

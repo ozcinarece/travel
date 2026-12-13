@@ -463,6 +463,15 @@ export const bosluk = { kenar: 20, arasi: 12 } as const;
 // PRD §11: dokunma hedefleri ≥ 44 pt.
 export const minDokunma = 44;
 
+/**
+ * #312 KK3: görünüşü değişmeyen alçak bir düğmenin dokunma alanını dikeyde 44 pt'ye tamamlayan pay (`hitSlop`; yükseklik
+ * 44 ve üstüyse 0). Android `hitSlop`'u üst görünümün sınırında keser: pay, düğmenin kabında da yer almalı.
+ */
+export function dikeyDokunmaPayi(yukseklik: number): { top: number; bottom: number } {
+  const pay = Math.max(0, Math.ceil((minDokunma - yukseklik) / 2));
+  return { top: pay, bottom: pay };
+}
+
 /** #737 (UX önerileri kanvası `Yol_v15_Karsilastir` · `Yol_v15_Taslak`): "Nasıl gidelim?" ve harcama taslağı. */
 export const yolV15 = {
   /** İkincil metin (süre, alt satır, "N oy"). */
