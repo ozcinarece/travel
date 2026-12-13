@@ -7,7 +7,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import type { Harcama } from '../hesap';
-import { useHarcamaKaydet, useHarcamalar, type HarcamaKaydi } from '../sorgular';
+import { LISTE_BEKLEME_MS, useHarcamaKaydet, useHarcamalar, type HarcamaKaydi } from '../sorgular';
 
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: async () => ({ canceled: true }) }));
@@ -15,6 +15,8 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: async () => ({ 
 let mockSatirlar: Record<string, unknown>[] = [];
 let mockKaydetHatasi: { message: string } | null = null;
 let mockOkuma = 0;
+/** 'asili': ilk okumadan sonra okumalar hiç dönmez; 'hata': hata döner (uygulamada yeniden denenir). */
+let mockSonrakiOkuma: 'normal' | 'asili' | 'hata' = 'normal';
 jest.mock('@/lib/supabase', () => {
   const gecikme = () => new Promise((coz) => setTimeout(coz, 20));
   const zincir = (): Record<string, unknown> => {
@@ -25,6 +27,8 @@ jest.mock('@/lib/supabase', () => {
       then: (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => {
         mockOkuma += 1;
         const kopya = [...mockSatirlar];
+        if (mockOkuma > 1 && mockSonrakiOkuma === 'asili') return new Promise(() => undefined);
+        if (mockOkuma > 1 && mockSonrakiOkuma === 'hata') return Promise.resolve({ data: null, error: { message: 'ağ yok' } }).then(coz, red);
         return gecikme().then(() => ({ data: kopya, error: null })).then(coz, red);
       },
     };
@@ -57,13 +61,18 @@ const kayit: HarcamaKaydi = {
 };
 
 let qc: QueryClient;
-afterEach(() => qc?.clear());
+afterEach(() => {
+  qc?.clear();
+  jest.useRealTimers();
+});
 
-function kur() {
+/** sorguDeneme: liste sorgusunun yeniden deneme sayısı (uygulamada KokKabugu: 3; gecikmeler 1+2+4 sn). */
+function kur(sorguDeneme = 0) {
   mockSatirlar = [];
   mockKaydetHatasi = null;
   mockOkuma = 0;
-  qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
+  mockSonrakiOkuma = 'normal';
+  qc = new QueryClient({ defaultOptions: { queries: { retry: sorguDeneme, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const sarmal = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
   return renderHook(() => ({ liste: useHarcamalar('s1'), kaydet: useHarcamaKaydet('s1') }), { wrapper: sarmal });
 }
@@ -103,5 +112,33 @@ describe('#1494 Kaydet → bildirim anında liste dolu', () => {
     expect(bildirim).toBe(0);
     await waitFor(() => expect(mockOkuma).toBe(2));
     expect(result.current.liste.data).toEqual([]);
+  });
+
+  it.each<[string, 'asili' | 'hata', number]>([
+    ['asılı', 'asili', 0],
+    ['hatalı ve yeniden deneniyor', 'hata', 3],
+  ])('liste yeniden çekmesi %s olsa da mutasyon en çok ~3 sn sonra başarıyla biter', async (_ad, durum, deneme) => {
+    jest.useFakeTimers();
+    const { result } = kur(deneme);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(50);
+    });
+    expect(result.current.liste.isSuccess).toBe(true);
+    mockSonrakiOkuma = durum;
+    let bildirim = 0;
+    let hata = 0;
+    await act(async () => {
+      result.current.kaydet.mutate(kayit, { onSuccess: () => (bildirim += 1), onError: () => (hata += 1) });
+      await jest.advanceTimersByTimeAsync(LISTE_BEKLEME_MS - 100);
+    });
+    expect(bildirim).toBe(0);
+    expect(result.current.kaydet.isPending).toBe(true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(200);
+    });
+    expect(bildirim).toBe(1);
+    expect(hata).toBe(0);
+    expect(result.current.kaydet.isSuccess).toBe(true);
+    expect(LISTE_BEKLEME_MS).toBeLessThanOrEqual(3000);
   });
 });

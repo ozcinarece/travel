@@ -186,9 +186,18 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   // Bu açılışta yüklenen ama kaydedilmeyen fişler form kapanınca silinir (kovada sahipsiz dosya kalmasın).
   const yuklenenler = useRef<string[]>([]);
   const kaydedilen = useRef<string | null | undefined>(undefined);
+  // #1494: Kaydet sürerken form kapanabilir (X, arka plan, sürükleme, Android geri). Temizlik kaydın sonucunu bekler:
+  // kaydedilen harcamanın fişi silinmez; kayıt başarısızsa eski davranış (yüklenenler silinir).
+  const kayitSonucu = useRef<Promise<string | null | undefined> | null>(null);
+  const bagli = useRef(true);
   useEffect(
     () => () => {
-      for (const yol of yuklenenler.current) if (yol !== kaydedilen.current) void fisSil(yol);
+      bagli.current = false;
+      const temizle = (korunan: string | null | undefined) => {
+        for (const yol of yuklenenler.current) if (yol !== korunan) void fisSil(yol);
+      };
+      if (kayitSonucu.current) void kayitSonucu.current.then(temizle);
+      else temizle(kaydedilen.current);
     },
     [],
   );
@@ -248,7 +257,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const kaydetBas = () => {
     if (!hazir || !tutar || !tl || !tlPaylar) return;
     setHata(null);
-    kaydet.mutate(
+    // #1494: mutateAsync — sonucu form kapanmış (gözlemci gitmiş) olsa da gelir; çağrı başına onSuccess'e bağlı değil.
+    const kayitFisi = fis;
+    const soz = kaydet.mutateAsync(
       {
         id: harcama?.id ?? null,
         aciklama: aciklama.trim(),
@@ -263,15 +274,21 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         // #1199: Pay modunda kişinin pay sayısı da saklanır (yeniden açılınca "{n} pay").
         paylar: [...tlPaylar].map(([user_id, pay_kurus]) => (mod === 'pay' ? { user_id, pay_kurus, pay_sayisi: agirliklar[user_id] ?? 1 } : { user_id, pay_kurus })),
       },
-      {
-        onSuccess: () => {
-          kaydedilen.current = fis;
-          // Fiş değiştiyse ya da kaldırıldıysa eski dosya silinir.
-          if (harcama?.fis_yolu && harcama.fis_yolu !== fis) void fisSil(harcama.fis_yolu);
-          onBildirim?.(harcama ? t('harcama.form.guncellendi') : t('harcama.form.eklendi'));
-          onKapat();
-        },
-        onError: () => setHata(t('harcama.form.kaydedilemedi')),
+    );
+    kayitSonucu.current = soz.then(
+      () => kayitFisi,
+      () => kaydedilen.current,
+    );
+    soz.then(
+      () => {
+        kaydedilen.current = kayitFisi;
+        // Fiş değiştiyse ya da kaldırıldıysa eski dosya silinir.
+        if (harcama?.fis_yolu && harcama.fis_yolu !== kayitFisi) void fisSil(harcama.fis_yolu);
+        onBildirim?.(harcama ? t('harcama.form.guncellendi') : t('harcama.form.eklendi'));
+        if (bagli.current) onKapat();
+      },
+      () => {
+        if (bagli.current) setHata(t('harcama.form.kaydedilemedi'));
       },
     );
   };
