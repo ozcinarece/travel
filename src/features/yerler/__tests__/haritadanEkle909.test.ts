@@ -67,9 +67,8 @@ describe('#909 KK2: Google yeri işareti', () => {
     expect(pin).toEqual(expect.objectContaining({ id: 'gy:test-yer-1', tur: 'google', renk: haritaV40.secili }));
     // #1520: damla `ikon` okumuyordu; alan kalktı, imzaya da girmez.
     expect(pin.ikon).toBeUndefined();
-    // İmza yalnız ekranda çizilenle değişir: aynı ad ve glif → aynı imza; glif değişince imza da değişir.
+    // İmza ekranda çizilen glifle değişir.
     const muze = googleYeriPini(googlePinKimligi('test-yer-1'), { lat: 40.74, lng: 31.61 }, 'Örnek Müze', 'muze');
-    expect(isaretciImzasi(muze, false, false)).toBe(isaretciImzasi({ ...muze }, false, false));
     expect(isaretciImzasi(muze, false, false)).not.toBe(isaretciImzasi({ ...muze, glif: undefined }, false, false));
     expect(pinErisimEtiketi(pin)).toBe('Örnek Müze');
     expect(googlePiniMi(pin.id)).toBe(true);

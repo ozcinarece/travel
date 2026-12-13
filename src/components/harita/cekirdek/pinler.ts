@@ -243,7 +243,7 @@ export function googleYeriPini(id: string, konum: Konum, ad: string, glif?: V37G
 
 /**
  * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): Google yerine dokunulduğu an, `tam-yer` cevabını beklemeden — dokunuşun
- * koordinatında aynı 34 pt Lacivert işaret + sap; tür henüz bilinmediği için içinde konum ikonu (`ikon` yok), yanında dokunuş
+ * koordinatında aynı 34 pt Lacivert işaret + sap; tür henüz bilinmediği için içinde konum ikonu (`glif` yok), yanında dokunuş
  * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (glif kategoriye döner).
  */
 export function googleDokunusPini(id: string, konum: Konum, ad: string): HaritaPini {
