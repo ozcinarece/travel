@@ -43,7 +43,7 @@ import { PlanHazirV13 } from '@/components/plan/PlanHazirV13';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
 import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
-import { SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaListesi';
+import { LISTE_YATAY, SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaListesi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
@@ -1455,7 +1455,7 @@ function ProgramSekmesi({
   const govdeAcik = !(panel === 'katli' || !gun || !prog);
   // Boş günün gövdesi (otel satırı, "henüz boş" metni, Listende bekleyenler); düğmeli kapta ya da (bugün) kayan kapta çizilir.
   const bosGunGovdesi = gun ? (
-    <View style={{ gap: 10 }}>
+    <View testID="bosGunGovdesi" style={s.bosGunGovde}>
       {basOtelSatiri}
       <Text style={s.uyariMetin}>{t('program.ozetGunBos', { gun: gunEtiketKisa(gun) })}</Text>
       {/* #562 KK4: kabın `gap: 10`'u tek boşluk; satır kendi üst boşluğunu eklemez. */}
@@ -2380,6 +2380,8 @@ const s = StyleSheet.create({
   // #1088 KK1: sabit "+ Durak ekle" — yanlarda 16, listeyle arası 8, alt menüyle 12 (kanvas 84 + 12, `PlanV13` `altDugme`). KK5: boş
   // günde içerik kabın kalanını alır, düğmeyle arası yalnız bu 8 + `bosGunIcerik` 2 = 10 (kabın `gap`'i kadar) — çift boşluk yok.
   durakEkleKap: { paddingTop: 8, paddingBottom: 12, paddingHorizontal: 16 },
+  // #1447 KK3: boş günde de başlangıç satırı, metin ve "Listende bekliyor" listedeki gibi soldan ve sağdan 16 pt.
+  bosGunGovde: { gap: 10, paddingHorizontal: LISTE_YATAY },
   bosGunIcerik: { flex: 1, minHeight: 0, overflow: 'hidden', paddingBottom: 2 },
   golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 4 },
   avatarlar: { flexDirection: 'row', minHeight: minDokunma, alignItems: 'center', paddingHorizontal: 6, borderRadius: 999, backgroundColor: renk.zemin },

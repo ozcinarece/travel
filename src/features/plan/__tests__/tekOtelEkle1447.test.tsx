@@ -2,8 +2,9 @@
 // listedeki başlangıç satırı ("Başlangıç: otel yok · + Otel ekle"). Düzen listemGun539.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -155,5 +156,23 @@ describe('#1447 KK1: otelsiz günde tek "Otel ekle"', () => {
     await waitFor(() => r.getByText(t('gunOteli.baslangicYok')));
     expect(r.getAllByText(/Otel ekle/)).toHaveLength(1);
     expect(r.getByText(t('gunOteli.ekle'))).toBeTruthy();
+  });
+});
+
+describe('#1447 KK3: boş günde de yatay 16', () => {
+  it('durağı olmayan gün: başlangıç satırı, boş gün metni ve "Listende bekliyor" soldan ve sağdan 16 pt', async () => {
+    sahteSifirla(fikstur(bas(), true), {});
+    mockParametreler = { gun: '3', harita: '1' };
+    const r = ciz();
+    await paneliAc(r);
+    const govde = await r.findByTestId('bosGunGovdesi');
+    const stil = StyleSheet.flatten(govde.props.style);
+    expect(stil.paddingHorizontal).toBe(16);
+    expect(stil.paddingLeft ?? 16).toBe(16);
+    expect(stil.paddingRight ?? 16).toBe(16);
+    // Üç parça da bu kabın içinde.
+    expect(within(govde).getByText(t('gunOteli.baslangicYok'))).toBeTruthy();
+    expect(within(govde).getByText(/henüz durak yok$/)).toBeTruthy();
+    expect(within(govde).getByTestId('listemBekliyor')).toBeTruthy();
   });
 });
