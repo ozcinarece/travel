@@ -133,11 +133,13 @@ export function grupMetni(
 /**
  * Geri alınabilen gruplar: plan verisi (mekan, durak, gün alanları); varış/tamamlanma (otomatik) ve üyelik değil. #183: harcama
  * (ekleme · silme · düzenleme) ve ödeşme (işaretleme · geri alma) — sunucu yetkiyi ayrıca denetler (ekleyen ya da sahip; ödeşmede
- * iki taraf).
+ * iki taraf). #1531: taslağın kesinleştirilmesi harcama düzenlemesi sayılmaz, geri alınmaz.
  */
 export function geriAlinabilir(g: DegisiklikGrubu): boolean {
   const ilk = g.satirlar[0];
-  if (g.entity === 'harcamalar' || g.entity === 'odesmeler' || g.entity === 'dagit') return true;
+  // #1531: taslağın kesinleştirilmesi (grupta `taslak` alan satırı) kimse için geri alınmaz; sunucu 22023 verir (#737 Ö1).
+  if (g.entity === 'harcamalar') return !g.satirlar.some((d) => d.field === 'taslak');
+  if (g.entity === 'odesmeler' || g.entity === 'dagit') return true;
   if (g.entity === 'places' || g.entity === 'stops') {
     if (!ilk.field) return true;
     return g.satirlar.some((d) => d.field && !['arrived_at', 'arrived_by', 'completed_at', 'completed_by', 'auto_completed'].includes(d.field));

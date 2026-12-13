@@ -81,6 +81,37 @@ describe('#1522 taslak harcama satırı ve Geri al yetkisi', () => {
   });
 });
 
+describe('#1531 kesinleştirme kaydı geri alınmaz', () => {
+  // Sürücünün kesinleştirmesi (harcama_kesinlestir) tek işlemde alan kayıtları yazar; aralarında `taslak` satırı vardır.
+  const an = '2026-10-13T11:00:00Z';
+  const kesinlestirme = degisiklikGruplari([
+    d(1, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', at: an, field: 'tl_kurus', old: 120000, new: 135000 }),
+    d(2, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', at: an, field: 'taslak', old: true, new: false }),
+    d(3, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', at: an, field: 'updated_at', old: '2026-10-13T09:00:00Z', new: an }),
+  ]);
+
+  it('KK1: kesinleştirme grubu tek grup ve geri alınamaz; sürücü de sahip de düğmeyi görmez', () => {
+    expect(kesinlestirme).toHaveLength(1);
+    // Düzeltmeden önce burada true dönüyordu ve geriAlmaYetkisi sürücüye (g.kim) evet diyordu: düğme göründü, sunucu 22023 verdi.
+    expect(geriAlmaYetkisi(kesinlestirme[0], 'mert', false)).toBe(true);
+    expect(geriAlinabilir(kesinlestirme[0])).toBe(false);
+    const yalnizTaslak = degisiklikGruplari([d(3, { entity: 'harcamalar', entity_id: 'h2', user_id: 'mert', field: 'taslak', old: true, new: false })])[0];
+    expect(geriAlinabilir(yalnizTaslak)).toBe(false);
+  });
+
+  it('KK2: öteki harcama kayıtları (ekleme, silme, alan düzenleme) geri alınabilir kalır', () => {
+    const satir = { aciklama: 'Yemek', tl_kurus: 9000, olusturan: 'ayse', odeyen_id: 'ayse', taslak: false };
+    const ekleme = degisiklikGruplari([d(4, { entity: 'harcamalar', entity_id: 'h4', user_id: 'ayse', new: satir })])[0];
+    const silme = degisiklikGruplari([d(5, { entity: 'harcamalar', entity_id: 'h5', user_id: 'ayse', old: satir })])[0];
+    const taslakSilme = degisiklikGruplari([d(6, { entity: 'harcamalar', entity_id: 'h6', user_id: 'ayse', old: { ...satir, taslak: true } })])[0];
+    const duzenleme = degisiklikGruplari([
+      d(7, { entity: 'harcamalar', entity_id: 'h7', user_id: 'ayse', at: an, field: 'tl_kurus', old: 9000, new: 12000 }),
+      d(8, { entity: 'harcamalar', entity_id: 'h7', user_id: 'ayse', at: an, field: 'aciklama', old: 'Yemek', new: 'Akşam yemeği' }),
+    ])[0];
+    for (const g of [ekleme, silme, taslakSilme, duzenleme]) expect(geriAlinabilir(g)).toBe(true);
+  });
+});
+
 describe('#200 Günlere dağıt tek kayıt', () => {
   const k = { mekanAdi: () => '…', gunNo: () => null, durakMekani: () => null };
   it('cümle: kaç mekan, süre kısaltma ve gün uzatma; geri alınabilir, geri alması geri alınmaz', () => {
