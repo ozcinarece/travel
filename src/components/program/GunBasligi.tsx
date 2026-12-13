@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
+import { t } from '@/i18n';
 import type { Gun } from '@/lib/tipler';
 import { baslikStili, renk, yazi } from '@/theme';
 
@@ -31,6 +32,20 @@ export function olcumStili(os: string = Platform.OS): ViewStyle[] {
 }
 // `visibility` RN tiplerinde yok; react-native-web CSS'e olduğu gibi geçirir.
 const WEB_GIZLI = { visibility: 'hidden', userSelect: 'none' } as unknown as ViewStyle;
+
+/** Alt satırın değerleri (`program.liste.ozet*` metinleri için). */
+export type GunOzetiDegerleri = { bas: string; bit: string; n: number; yol: number };
+
+/**
+ * #1439 KK3 · #1463 KK2: başlığın alt satır adayları, uzundan kısaya. Duraklı günde saatli üç aday; bitiş hesaplanırken
+ * "09:00 – hesaplanıyor… · 3 durak" / "Hesaplanıyor…"; duraksız günde (ve `prog` yokken) boş gün metni. #1480 KK2: `prog` yalnız
+ * gün seçilemediğinde null (veri gelmeden ekran çizilmez); o halin metni Ürün kararını bekliyor.
+ */
+export function gunOzetAdaylari(degerler: GunOzetiDegerleri | null, bitisBekleniyor: boolean): string[] {
+  if (!degerler || degerler.n === 0) return [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];
+  if (bitisBekleniyor) return [t('program.liste.ozetHesaplaniyor', degerler), t('program.liste.ozetHesaplaniyorKisa')];
+  return [t('program.liste.ozet', degerler), t('program.liste.ozetKisa', degerler), t('program.liste.ozetSaat', degerler)];
+}
 
 /** #1439: adaylardan (uzundan kısaya) sütuna sığan ilkinin sırası; ölçülmemiş aday sığıyor sayılır, hiçbiri sığmazsa sonuncusu. */
 export function siganAday(adaySayisi: number, tekSatirH: number, olcumH: readonly (number | undefined)[]): number {
