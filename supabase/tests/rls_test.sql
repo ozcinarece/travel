@@ -10332,21 +10332,41 @@ set role authenticated;
 select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng) values
   ('il-1526', 11, 'Konumlu', 'doga', 'ChIJ_1526_konumlu', 40.0 - degrees(5.0 / 6371), 31.0),
+  ('il-1526', 12, 'Bin beş yüz km', 'doga', 'ChIJ_1526_bin', 40.0 + degrees(1500.0 / 6371), 31.0),
   ('il-1526m', 2, 'Merkezsiz', 'doga', 'ChIJ_1526_merkezsiz', 40.0, 31.0);
 do $$ begin
   assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_konumlu') = 5.0, '#1526 KK1: eklemede konum varsa merkeze_km hemen yazılır';
+  -- R = 6371 km (`mesafeM`): 1500 km'de 0,1 km hassasiyetle ayırt edilir (R = 6370 olsa 1499,8 çıkardı).
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_bin') = 1500.0,
+    '#1526 KK1: R = 6371 km: ' || coalesce((select merkeze_km::text from public.il_oneriler where place_id = 'ChIJ_1526_bin'), 'boş');
   assert (select merkeze_km is null from public.il_oneriler where place_id = 'ChIJ_1526_merkezsiz'), '#1526: il merkezi bilinmiyorsa merkeze_km boş';
 end $$;
 reset role;
--- İçerik hattının yüklemesi merkeze_km'yi dosyadan yazar: dosyada boşsa boş kalır (tetikleyici yüklemeye dokunmaz).
+-- İçerik hattının yüklemesi (INSERT) merkeze_km'yi dosyadan yazar: dosyada boşsa yüklemede boş kalır. Hattın google_30g satırının
+-- konumu sonradan yeniden yazılınca (places-yenile, UPDATE) boş değer aynı kuralla dolar; dosyadaki dolu değer değişmez.
 select public.icerik_il_taslak_yukle('{"il": "Hat", "slug": "il-1526h", "oneriler": [
   {"sira": 1, "ad": "Merkez", "kategori": "tarih", "amaclar": [], "merkeze_km": 0, "osm": "node/15269", "lat": 40.0, "lng": 31.0},
   {"sira": 2, "ad": "Dosyada boş", "kategori": "doga", "amaclar": [], "osm": "node/15270", "lat": 40.05, "lng": 31.0},
-  {"sira": 3, "ad": "Dosyada 7", "kategori": "doga", "amaclar": [], "merkeze_km": 7, "osm": "node/15271", "lat": 40.3, "lng": 31.0}]}'::jsonb);
+  {"sira": 3, "ad": "Dosyada 7", "kategori": "doga", "amaclar": [], "merkeze_km": 7, "osm": "node/15271", "lat": 40.3, "lng": 31.0},
+  {"sira": 4, "ad": "Google boş", "kategori": "doga", "amaclar": [], "place_id": "ChIJ_1526_hat_bos", "konum_kaynagi": "google_30g", "lat": 40.0, "lng": 31.0},
+  {"sira": 5, "ad": "Google 9", "kategori": "doga", "amaclar": [], "merkeze_km": 9, "place_id": "ChIJ_1526_hat_dolu", "konum_kaynagi": "google_30g", "lat": 40.0, "lng": 31.0}]}'::jsonb);
 do $$ begin
   assert (select merkeze_km is null from public.il_oneriler where osm = 'node/15270'), '#1526: hat yüklemesinde dosyadaki boş merkeze_km boş kalır';
   assert (select merkeze_km = 7 from public.il_oneriler where osm = 'node/15271'), '#1526: hat yüklemesinde dosyadaki değer kalır';
+  assert (select merkeze_km is null from public.il_oneriler where place_id = 'ChIJ_1526_hat_bos'), '#1526: hattın google_30g satırı da yüklemede boş kalır';
 end $$;
+-- 25. gün: places-yenile konumu yeniden yazar (UPDATE OF lat, lng; gezi.il_yukleme UPDATE'i korumaz).
+update public.il_listeleri set yayinda = true, yayinlandi_at = now() where il_slug = 'il-1526h';
+update public.il_oneriler set google_fetched_at = now() - interval '26 days' where place_id in ('ChIJ_1526_hat_bos', 'ChIJ_1526_hat_dolu');
+set role service_role;
+do $$ begin
+  assert public.places_koordinat_yenile('ChIJ_1526_hat_bos', 40.0 + degrees(4.0 / 6371), 31.0) = 1, '#1526: hattın boş satırının konumu yenilenir';
+  assert public.places_koordinat_yenile('ChIJ_1526_hat_dolu', 40.0 + degrees(4.0 / 6371), 31.0) = 1, '#1526: hattın dolu satırının konumu yenilenir';
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_hat_bos') = 4.0,
+    '#1526: yenilemede (UPDATE) dosyadaki boş merkeze_km aynı kuralla dolar';
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_hat_dolu') = 9, '#1526: yenileme dosyadaki dolu değeri değiştirmez';
+end $$;
+reset role;
 delete from public.places_yenileme_deneme where place_id like 'ChIJ_1526_%';
 delete from public.il_listeleri where il_slug like 'il-1526%';
 

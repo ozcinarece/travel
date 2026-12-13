@@ -15,7 +15,9 @@
 -- - Uzaklık: haversine, R = 6371 km.
 -- Dolu `merkeze_km`'ye dokunulmaz (Rehber'in dosyadaki değeri; aylık yenileme ve 30. günde boşalıp yeniden dolan konum aynı
 -- değeri yeniden hesaplamaz). İçerik hattının yüklemesindeki (`icerik_il_taslak_yukle`, `gezi.il_yukleme`) INSERT'e
--- dokunulmaz: hat `merkeze_km`'yi dosyadan yazar (`scripts/icerik/il.mjs`).
+-- dokunulmaz: hat `merkeze_km`'yi dosyadan yazar (`scripts/icerik/il.mjs`), dosyada boşsa yüklemede boş kalır. Böyle bir
+-- satırın konumu sonradan yeniden yazılırsa (UPDATE: `places_koordinat_yenile` ile google_30g yenilemesi) değer aynı kuralla
+-- dolar; UPDATE yolu `gezi.il_yukleme` ile korunmaz (değer zararsız, kural aynı).
 --
 -- Yeni Google isteği yok: yalnız zaten yazılan konum kullanılır. Yetki değişmez: il satırına yalnız admin (RLS
 -- `il_oneriler_admin`) ve sistem işleri (security definer) yazar; tetikleyici fonksiyonu kimse doğrudan çağıramaz.
