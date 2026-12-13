@@ -4977,6 +4977,8 @@ delete from public.trips where id = '97400000-0000-4000-8000-000000000010';
 -- places-yenile'nin `il_bos` grubu getirir (yayındaki listede de). Satır silinmez, metin/sıra/gorunur değişmez.
 insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values ('il-984', 'Konum', true, now()), ('il-984b', 'Öbür', true, now());
 insert into public.il_listeleri (il_slug, il) values ('il-984t', 'Taslak');
+-- #1535'ten önce yazılmış satırlar (BO eklemesi o zaman işaretsizdi): eklemede işaret konmasın diye sistem yazımı olarak.
+select set_config('gezi.il_yukleme', 'evet', false);
 insert into public.il_oneriler (il_slug, sira, ad, kategori, neden, osm, place_id, lat, lng, gorunur) values
   ('il-984', 1, 'Hedef', 'doga', 'Boş', null, 'ChIJ_984_hedef', null, null, true),
   ('il-984', 2, 'Göl', 'doga', 'OSM', 'node/984', 'ChIJ_984_osm', null, null, true),
@@ -4985,6 +4987,7 @@ insert into public.il_oneriler (il_slug, sira, ad, kategori, neden, osm, place_i
   ('il-984', 5, 'Kimliksiz', 'carsi', null, null, null, null, null, true),
   ('il-984b', 1, 'Öbür', 'doga', null, null, 'ChIJ_984_b', null, null, true),
   ('il-984t', 1, 'Taslakta', 'doga', null, null, 'ChIJ_984_taslak', null, null, true);
+select set_config('gezi.il_yukleme', '', false);
 update public.il_listeleri set degistiren = 'rehber' where il_slug in ('il-984', 'il-984b', 'il-984t');
 do $$ begin
   assert not has_function_privilege('anon', 'public.il_google_konum_isaretle(text)', 'execute')
@@ -5050,14 +5053,15 @@ reset role;
 set role anon;
 do $$ begin assert (select lat = 40.7 from public.il_oneriler where place_id = 'ChIJ_984_hedef'), '#984 KK2: yayındaki listede konum anon''a döner'; end $$;
 reset role;
--- KK5: BO'dan ("+ Yer ekle": yalnız place_id ve primary_type) sonradan eklenen OSM'siz satır da aynı fonksiyonla işaretlenir.
+-- KK5: BO'dan ("+ Yer ekle": yalnız place_id ve primary_type) sonradan eklenen OSM'siz satır google_30g alır. #1535: işareti
+-- eklemede DB koyar; #984 fonksiyonuna iş kalmaz.
 set role authenticated;
 select pg_temp.as_email(:E, 'yonetici@example.com');
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, primary_type) values ('il-984', 6, 'Yeni', 'yemek', 'ChIJ_984_bo', 'restaurant');
 reset role;
 set role service_role;
 do $$ begin
-  assert public.il_google_konum_isaretle('il-984') = 1, '#984 KK5: BO satırı işaretlenir';
+  assert public.il_google_konum_isaretle('il-984') = 0, '#1535 KK1: BO satırı eklemede işaretli';
   assert (select konum_kaynagi = 'google_30g' and sira = 6 from public.il_oneriler where place_id = 'ChIJ_984_bo'), '#984 KK5: BO satırı google_30g';
 end $$;
 reset role;
@@ -10256,6 +10260,10 @@ declare
   v_ozet integer;
 begin
   assert (select count(*) from public.il_oneriler where place_id like 'ChIJ_1526_%' and merkeze_km is null) = 3, '#1526 KK1: konumsuz BO satırının merkeze_km''si boş';
+  -- #1535 KK1: işareti istemci değil DB koyar (ilOneriEkle konum_kaynagi göndermez).
+  assert (select count(*) from public.il_oneriler where place_id like 'ChIJ_1526_%' and konum_kaynagi = 'google_30g'
+           and not merkeze_km_turetilmis and google_fetched_at is null) = 3,
+    '#1535 KK1: BO''dan place_id ile osm''siz eklenen satır google_30g alır';
   select count(*) into v_secici from public.il_oneriler
    where il_slug = 'il-1526' and merkeze_km <= 15 and gorunur and (osm is not null or place_id is not null);
   select count(*) filter (where gorunur and (osm is not null or place_id is not null) and merkeze_km is not null and merkeze_km <= 15)
@@ -10284,7 +10292,9 @@ do $$
 declare
   v_toplam bigint := (select count(*) from public.il_oneriler);
 begin
-  assert public.il_google_konum_isaretle('il-1526') = 3, '#1526: BO satırları #984 yoluyla işaretlenir';
+  assert public.il_google_konum_isaretle('il-1526') = 0, '#1535 KK1: BO satırları eklemede işaretli; #984 yolunda iş kalmaz';
+  assert (select count(*) from public.places_yenilenecekler(500) y where y.place_id like 'ChIJ_1526_%' and y.il) = 3,
+    '#1535 KK1: işaretli BO satırları bir sonraki places-yenile turuna girer';
   -- 3 km = 3 / 6371 rad enlem; 20 km aynı.
   assert public.places_koordinat_yenile('ChIJ_1526_yakin', 40.0 + degrees(3.0 / 6371), 31.0) = 1, '#1526: yakın yerin konumu yazılır';
   assert public.places_koordinat_yenile('ChIJ_1526_uzak', 40.0 + degrees(20.0 / 6371), 31.0) = 1, '#1526: 20 km''deki yerin konumu yazılır';
@@ -10315,16 +10325,66 @@ do $$ begin
   assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_dogu') = 8.5, '#1526 KK1: 0,1° boylam 40° enlemde 8,5 km';
 end $$;
 reset role;
--- Dolu merkeze_km'ye dokunulmaz: aylık yenileme ve 30. günde boşalıp yeniden dolan konum aynı değeri bırakır.
+-- #1535 KK2: türetilmiş (işaretli) değer konumla yaşar. Sıradan hesap işareti ya da değeri değiştiremez (RLS); admin de işareti
+-- doğrudan yazamaz (tetikleyici yok sayar).
+do $$ begin
+  assert (select merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_yakin'), '#1535 KK2: tetikleyicinin yazdığı değer işaretli';
+end $$;
+set role authenticated;
+select pg_temp.as_email(:B, 'b@ornek.com');
+update public.il_oneriler set merkeze_km_turetilmis = false where place_id = 'ChIJ_1526_yakin';
+update public.il_oneriler set merkeze_km = 1 where place_id = 'ChIJ_1526_yakin';
+update public.il_oneriler set merkeze_km_turetilmis = true where place_id = 'ChIJ_1526_uzak';
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+update public.il_oneriler set merkeze_km_turetilmis = false where place_id = 'ChIJ_1526_yakin';
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, primary_type, merkeze_km_turetilmis) values
+  ('il-1526', 13, 'İşaret denemesi', 'doga', 'ChIJ_1526_isaret', 'park', true);
+reset role;
+do $$ begin
+  assert (select merkeze_km = 3.0 and merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_yakin'),
+    '#1535 KK4: sıradan hesap ve istemci işareti ya da değeri değiştiremez';
+  assert (select merkeze_km = 20.0 and merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_uzak'), '#1535 KK4: işaret değişmez';
+  assert (select not merkeze_km_turetilmis and merkeze_km is null from public.il_oneriler where place_id = 'ChIJ_1526_isaret'),
+    '#1535 KK2: eklemede istemcinin işareti yok sayılır';
+end $$;
+-- 30. gün: konum boşalınca işaretli değer de boşalır; konum 10 km'ye yeniden yazılınca 10,0 olur.
 update public.il_oneriler set google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_1526_yakin';
 do $$ begin
   assert public.il_konum_bosalt(30) >= 1, '#1526: 30 günü geçen konum boşalır';
-  assert (select lat is null and merkeze_km = 3.0 from public.il_oneriler where place_id = 'ChIJ_1526_yakin'), '#1526: konum boşalınca merkeze_km kalır';
+  assert (select lat is null and merkeze_km is null and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_yakin'),
+    '#1535 KK2: konum boşalınca işaretli merkeze_km de boşalır';
+  assert (select merkeze_km = 0 from public.il_oneriler where osm = 'node/15261'), '#1535 KK2: OSM satırının değeri kalır';
 end $$;
 set role service_role;
 do $$ begin
   assert public.places_koordinat_yenile('ChIJ_1526_yakin', 40.0 + degrees(10.0 / 6371), 31.0) = 1, '#1526: boşalan konum yeniden dolar';
-  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_yakin') = 3.0, '#1526: dolu merkeze_km yeniden hesaplanmaz';
+  assert (select merkeze_km = 10.0 and merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_yakin'),
+    '#1535 KK2: konum 10 km''ye yeniden yazılınca işaretli değer 10,0: '
+      || coalesce((select merkeze_km::text from public.il_oneriler where place_id = 'ChIJ_1526_yakin'), 'boş');
+end $$;
+reset role;
+-- 25. gün yenilemesi (konum dolu, yeniden yazılır): işaretli değer yeni konumdan yeniden hesaplanır.
+update public.il_oneriler set google_fetched_at = now() - interval '26 days' where place_id = 'ChIJ_1526_uzak';
+set role service_role;
+do $$ begin
+  assert public.places_koordinat_yenile('ChIJ_1526_uzak', 40.0 + degrees(12.0 / 6371), 31.0) = 1, '#1535: dolu konum yenilenir';
+  assert (select merkeze_km = 12.0 and merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_uzak'),
+    '#1535 KK2: yenilemede işaretli değer yeniden hesaplanır';
+end $$;
+reset role;
+-- Admin değeri elle yazarsa işaret kalkar; değer artık konum yenilemesiyle değişmez.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+update public.il_oneriler set merkeze_km = 11 where place_id = 'ChIJ_1526_uzak';
+reset role;
+update public.il_oneriler set google_fetched_at = now() - interval '26 days' where place_id = 'ChIJ_1526_uzak';
+set role service_role;
+do $$ begin
+  assert public.places_koordinat_yenile('ChIJ_1526_uzak', 40.0 + degrees(20.0 / 6371), 31.0) = 1, '#1535: konum yenilenir';
+  assert (select merkeze_km = 11 and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_uzak'),
+    '#1535 KK2: elle yazılan değer işaretsiz, yenilemede kalır';
 end $$;
 reset role;
 -- Konum ekleme anında biliniyorsa (admin konumla yazar) aynı hesap; merkezi bilinmeyen ilde (merkeze_km ≤ 2 konumlu yer yok) boş.
@@ -10349,11 +10409,17 @@ select public.icerik_il_taslak_yukle('{"il": "Hat", "slug": "il-1526h", "onerile
   {"sira": 2, "ad": "Dosyada boş", "kategori": "doga", "amaclar": [], "osm": "node/15270", "lat": 40.05, "lng": 31.0},
   {"sira": 3, "ad": "Dosyada 7", "kategori": "doga", "amaclar": [], "merkeze_km": 7, "osm": "node/15271", "lat": 40.3, "lng": 31.0},
   {"sira": 4, "ad": "Google boş", "kategori": "doga", "amaclar": [], "place_id": "ChIJ_1526_hat_bos", "konum_kaynagi": "google_30g", "lat": 40.0, "lng": 31.0},
-  {"sira": 5, "ad": "Google 9", "kategori": "doga", "amaclar": [], "merkeze_km": 9, "place_id": "ChIJ_1526_hat_dolu", "konum_kaynagi": "google_30g", "lat": 40.0, "lng": 31.0}]}'::jsonb);
+  {"sira": 5, "ad": "Google 9", "kategori": "doga", "amaclar": [], "merkeze_km": 9, "place_id": "ChIJ_1526_hat_dolu", "konum_kaynagi": "google_30g", "lat": 40.0, "lng": 31.0},
+  {"sira": 6, "ad": "Hat konumsuz", "kategori": "doga", "amaclar": [], "place_id": "ChIJ_1535_hat_konumsuz"}]}'::jsonb);
 do $$ begin
   assert (select merkeze_km is null from public.il_oneriler where osm = 'node/15270'), '#1526: hat yüklemesinde dosyadaki boş merkeze_km boş kalır';
   assert (select merkeze_km = 7 from public.il_oneriler where osm = 'node/15271'), '#1526: hat yüklemesinde dosyadaki değer kalır';
   assert (select merkeze_km is null from public.il_oneriler where place_id = 'ChIJ_1526_hat_bos'), '#1526: hattın google_30g satırı da yüklemede boş kalır';
+  assert (select konum_kaynagi is null from public.il_oneriler where place_id = 'ChIJ_1535_hat_konumsuz'),
+    '#1535 KK1: hat yüklemesindeki osm''siz, place_id''li konumsuz satır google_30g almaz';
+  assert (select count(*) from public.il_oneriler where il_slug = 'il-1526h' and osm is not null and konum_kaynagi = 'osm') = 3,
+    '#1535 KK1: hattın osm''li satırları değişmez';
+  assert (select count(*) from public.il_oneriler where il_slug = 'il-1526h' and merkeze_km_turetilmis) = 0, '#1535 KK2: hat değeri işaretsiz';
 end $$;
 -- 25. gün: places-yenile konumu yeniden yazar (UPDATE OF lat, lng; gezi.il_yukleme UPDATE'i korumaz).
 update public.il_listeleri set yayinda = true, yayinlandi_at = now() where il_slug = 'il-1526h';
@@ -10367,7 +10433,32 @@ do $$ begin
   assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_hat_dolu') = 9, '#1526: yenileme dosyadaki dolu değeri değiştirmez';
 end $$;
 reset role;
-delete from public.places_yenileme_deneme where place_id like 'ChIJ_1526_%';
-delete from public.il_listeleri where il_slug like 'il-1526%';
+-- #1535 KK2: 30. günde boşaltma işaretli (yenilemede türetilen) değeri boşaltır, hattın dosyadan getirdiği değeri bırakır.
+update public.il_oneriler set google_fetched_at = now() - interval '31 days' where place_id in ('ChIJ_1526_hat_bos', 'ChIJ_1526_hat_dolu');
+do $$ begin
+  assert public.il_konum_bosalt(30) >= 2, '#1535: 30 günü geçen hat konumları boşalır';
+  assert (select lat is null and merkeze_km is null and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_hat_bos'),
+    '#1535 KK2: boşaltmada işaretli değer boşalır';
+  assert (select lat is null and merkeze_km = 9 and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_hat_dolu'),
+    '#1535 KK2: boşaltmada hattın değeri kalır';
+end $$;
+-- #1535 KK3: haversine h kayan nokta hatasıyla 1'i aşınca (merkez 8°K 0°, yer 8°G 180°: h = 1 + 2,2e-16) asin hata vermez.
+-- Bu örnekte sqrt(h) yine 1'e yuvarlanır (asin(sqrt(h)) da çalışır); sınırın kendisi tanımda denetlenir.
+do $$ begin
+  assert (select pg_get_functiondef('public.il_oneri_merkeze_km()'::regprocedure) like '%asin(least(1, sqrt(h)))%'),
+    '#1535 KK3: asin(least(1, sqrt(h)))';
+end $$;
+insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values ('il-1535a', 'Karşı', true, now());
+insert into public.il_oneriler (il_slug, sira, ad, kategori, merkeze_km, osm, lat, lng, konum_kaynagi) values
+  ('il-1535a', 1, 'Merkez', 'tarih', 0, 'node/15351', 8.0, 0.0, 'osm');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id) values ('il-1535a', 2, 'Karşı uç', 'doga', 'ChIJ_1535_karsi');
+set role service_role;
+do $$ begin
+  assert public.places_koordinat_yenile('ChIJ_1535_karsi', -8.0, -180.0) = 1, '#1535 KK3: h > 1 olunca konum yazımı düşmez';
+  assert (select merkeze_km = 20015.1 from public.il_oneriler where place_id = 'ChIJ_1535_karsi'), '#1535 KK3: karşı uç π·R = 20015,1 km';
+end $$;
+reset role;
+delete from public.places_yenileme_deneme where place_id like 'ChIJ_1526_%' or place_id like 'ChIJ_1535_%';
+delete from public.il_listeleri where il_slug like 'il-1526%' or il_slug = 'il-1535a';
 
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
