@@ -38,8 +38,9 @@ export type GunOzetiDegerleri = { bas: string; bit: string; n: number; yol: numb
 
 /**
  * #1439 KK3 · #1463 KK2: başlığın alt satır adayları, uzundan kısaya. Duraklı günde saatli üç aday; bitiş hesaplanırken
- * "09:00 – hesaplanıyor… · 3 durak" / "Hesaplanıyor…"; duraksız günde (ve `prog` yokken) boş gün metni. #1480 KK2: `prog` yalnız
- * gün seçilemediğinde null (veri gelmeden ekran çizilmez); o halin metni Ürün kararını bekliyor.
+ * "09:00 – hesaplanıyor… · 3 durak" / "Hesaplanıyor…"; duraksız günde (ve `prog` yokken) boş gün metni. #1480 KK2 Ürün kararı (a):
+ * `prog` null (seyahatin hiç günü yok) iken de boş gün metni ("Bu güne henüz durak eklenmedi", dar sütunda "Henüz durak yok");
+ * yüklenme anı bu ekranda yok (veri gelmeden ekran çizilmez).
  */
 export function gunOzetAdaylari(degerler: GunOzetiDegerleri | null, bitisBekleniyor: boolean): string[] {
   if (!degerler || degerler.n === 0) return [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];

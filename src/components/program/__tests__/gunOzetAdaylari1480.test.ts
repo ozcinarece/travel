@@ -19,7 +19,7 @@ describe('#1480 · gün başlığı alt satır adayları', () => {
     expect(gunOzetAdaylari(degerler, false)).toEqual(['09:30 – 13:28 · 2 durak · 25 dk yol', '09:30 – 13:28 · 2 durak', '09:30 – 13:28']);
   });
 
-  it('program yokken (gün seçilemiyor) bugünkü gibi boş gün metni — #1480 KK2 Ürün kararını bekliyor', () => {
+  it('program yokken (seyahatin hiç günü yok) boş gün metni; yüklenme anı bu ekranda yok — #1480 KK2 Ürün kararı (a)', () => {
     expect(gunOzetAdaylari(null, false)).toEqual(['Bu güne henüz durak eklenmedi', 'Henüz durak yok']);
   });
 });
