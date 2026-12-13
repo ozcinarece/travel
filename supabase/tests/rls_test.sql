@@ -10442,19 +10442,19 @@ do $$ begin
   assert (select lat is null and merkeze_km = 9 and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1526_hat_dolu'),
     '#1535 KK2: boşaltmada hattın değeri kalır';
 end $$;
--- #1535 KK3: haversine h kayan nokta hatasıyla 1'i aşınca (merkez 8°K 0°, yer 8°G 180°: h = 1 + 2,2e-16) asin hata vermez.
--- Bu örnekte sqrt(h) yine 1'e yuvarlanır (asin(sqrt(h)) da çalışır); sınırın kendisi tanımda denetlenir.
+-- #1535 KK3: haversine h kayan nokta hatasıyla 1'i aşınca asin hata vermez. Neredeyse karşı uçtaki bu çiftte h = 1 + 4,4e-16
+-- ve sqrt(h) > 1: sınırsız `asin(sqrt(h))` "input is out of range" verir ve konum yazımı bütünüyle düşerdi. Tanım da denetlenir.
 do $$ begin
   assert (select pg_get_functiondef('public.il_oneri_merkeze_km()'::regprocedure) like '%asin(least(1, sqrt(h)))%'),
     '#1535 KK3: asin(least(1, sqrt(h)))';
 end $$;
 insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values ('il-1535a', 'Karşı', true, now());
 insert into public.il_oneriler (il_slug, sira, ad, kategori, merkeze_km, osm, lat, lng, konum_kaynagi) values
-  ('il-1535a', 1, 'Merkez', 'tarih', 0, 'node/15351', 8.0, 0.0, 'osm');
+  ('il-1535a', 1, 'Merkez', 'tarih', 0, 'node/15351', -64.90090710524076, -158.73771078229984, 'osm');
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id) values ('il-1535a', 2, 'Karşı uç', 'doga', 'ChIJ_1535_karsi');
 set role service_role;
 do $$ begin
-  assert public.places_koordinat_yenile('ChIJ_1535_karsi', -8.0, -180.0) = 1, '#1535 KK3: h > 1 olunca konum yazımı düşmez';
+  assert public.places_koordinat_yenile('ChIJ_1535_karsi', 64.90090745377267, 21.262288714761908) = 1, '#1535 KK3: h > 1 olunca konum yazımı düşmez';
   assert (select merkeze_km = 20015.1 from public.il_oneriler where place_id = 'ChIJ_1535_karsi'), '#1535 KK3: karşı uç π·R = 20015,1 km';
 end $$;
 reset role;

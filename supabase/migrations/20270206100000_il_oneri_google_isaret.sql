@@ -15,7 +15,8 @@
 --    - İşaretsiz dolu değer (hattın dosyadan getirdiği ya da admin'in elle yazdığı) bugünkü gibi değişmez. Hat INSERT'i işareti
 --      hep false yazar.
 --    - İşareti yalnız tetikleyici koyar: INSERT'te ve UPDATE'te istemcinin yazdığı `merkeze_km_turetilmis` yok sayılır.
---      `merkeze_km`'yi değiştiren yazım (admin) işareti kaldırır (değer artık konumdan türetilmiş değil). Admin olmayan hesap
+--      `merkeze_km`'yi değiştiren yazım (admin) işareti kaldırır (değer artık konumdan türetilmiş değil); admin `null` yazarsa
+--      ve konum doluysa değer aynı yazımda yeniden hesaplanıp işaretlenir. Admin olmayan hesap
 --      il satırına hiç yazamaz (RLS `il_oneriler_admin`, değişmedi).
 --    Tetikleyici artık `merkeze_km` ve `merkeze_km_turetilmis` yazımında da çalışır (işaret korunması için).
 -- 3. `asin(least(1, sqrt(h)))` (KK3): kayan nokta hatasıyla h > 1 olunca `asin` hata verip `places_koordinat_yenile`
