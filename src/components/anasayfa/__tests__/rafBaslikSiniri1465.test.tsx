@@ -24,6 +24,14 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 const ODUNPAZARI = "Odunpazarı'ndan Sazova'ya üç gün";
 const KISA = "Safranbolu'da bir gün";
 const kelimeler = (b: string) => b.trim().split(/\s+/).filter(Boolean);
+/** #1487: "…"dan önce atılan noktalama; modülden bağımsız yazılır. */
+const SON_NOKTALAMA = /[:,;—–]+$/u;
+/** Kesik metin ("…" hariç) başlığın baş kelimeleri mi; son kelime yalnız sondaki noktalaması atılmış olabilir (#1487). */
+function kelimeSinirinda(kesik: string, baslik: string): boolean {
+  const kalan = kelimeler(kesik);
+  const tam = kelimeler(baslik);
+  return kalan.length > 0 && kalan.every((k, i) => k === tam[i] || (i === kalan.length - 1 && k === tam[i]?.replace(SON_NOKTALAMA, '')));
+}
 
 /** `icerik/geziler`deki bütün gezi başlıkları (`gezi.baslik`); gün başlıkları raf kartında görünmez. */
 const geziBasliklari: string[] = readdirSync(join(__dirname, '../../../../icerik/geziler'))
@@ -88,10 +96,8 @@ describe('#1465 KK2 içerik koruması (icerik/geziler)', () => {
     const bozuk = geziBasliklari.filter((b) => {
       const { metin } = rafBasligiDuzeni(b, olcek);
       if (!metin.endsWith('…')) return metin !== b;
-      const kalan = kelimeler(metin.slice(0, -1));
-      const tam = kelimeler(b);
-      const kelimeSinirinda = kalan.every((k, i) => k === tam[i]);
-      return !kelimeSinirinda || kalan.length < 2;
+      const kesik = metin.slice(0, -1);
+      return !kelimeSinirinda(kesik, b) || kelimeler(kesik).length < 2;
     });
     expect(bozuk).toEqual([]);
   });
@@ -158,11 +164,49 @@ describe('#1473 satır sınırı', () => {
       for (const satir of dizi) if (ekstraGenislik(satir, pt) > RAF_BASLIK_ALANI) hatalar.push(`${b} @${olcek}: "${satir}" satırdan geniş`);
       if (d.satirSayisi !== n) hatalar.push(`${b} @${olcek}: satirSayisi ${d.satirSayisi} ≠ ${n}`);
       if (d.metin.endsWith('…')) {
-        const kalan = kelimeler(d.metin.slice(0, -1));
-        if (!kalan.every((k, i) => k === kelimeler(b)[i])) hatalar.push(`${b} @${olcek}: kelime ortasında "…"`);
+        if (!kelimeSinirinda(d.metin.slice(0, -1), b)) hatalar.push(`${b} @${olcek}: kelime ortasında "…"`);
+        // #1487 KK2: "…"dan hemen önce noktalama (ya da boşluk) kalmaz.
+        if (/[\s:,;—–]…$/u.test(d.metin)) hatalar.push(`${b} @${olcek}: "…"dan önce noktalama: ${d.metin}`);
       } else if (d.metin !== b) hatalar.push(`${b} @${olcek}: metin değişti`);
       return hatalar;
     });
     expect(bozuk).toEqual([]);
+  });
+});
+
+// #1487: "…"dan önce kesilen son kelimenin sonundaki `: , ; — –` atılır; ölçü atılmış hâliyle yapılır.
+describe('#1487 "…"dan önce noktalama', () => {
+  it('KK1 · KK2: 1,2\'de Konya "gün:…" değil "gün…" ile biter; Edirne değişmez', () => {
+    expect(rafBasligiDuzeni(KONYA, 1.2)).toMatchObject({ metin: "Konya'da iki gün…", boyut: 14 });
+    expect(rafBasligiDuzeni(EDIRNE, 1.2).metin).toBe("Edirne'de ikinci gün: Kaleiçi'nden…");
+  });
+
+  it('KK1: kart da atılmış metni çizer', () => {
+    mockOlcek.deger = 1.2;
+    try {
+      expect(kart(KONYA).metin).toBe("Konya'da iki gün…");
+    } finally {
+      mockOlcek.deger = 1;
+    }
+  });
+
+  it.each([':', ',', ';', ' —', ' –'])('KK1: kesilen son kelimeden sonra "%s" "…"dan önce atılır', (isaret) => {
+    // Son kelime 14 pt'de tek başına satırdan geniş (sınır 1), başlık ondan önce kesilir.
+    const b = `Bir iki üç dört beş altı yedi sekiz${isaret} Afyonkarahisar'ındakiler`;
+    const d = rafBasligiDuzeni(b, 1);
+    expect(d.metin).toBe('Bir iki üç dört beş altı yedi sekiz…');
+    expect(d.metin).not.toMatch(/[\s:,;—–]…$/u);
+    expect(kelimeSinirinda(d.metin.slice(0, -1), b)).toBe(true);
+  });
+
+  it('KK3: ilk kelime tek başına sığıp "…" ile sığmıyorsa harf yedeğine düşülür (gerçek veride yok)', () => {
+    const ilk = "Kapadokya'dakiler";
+    const b = `${ilk} Afyonkarahisar'ındakiler`;
+    expect(rafBasligiYaziCarpani(b)).toBe(1);
+    expect(ekstraGenislik(ilk, RAF_BASLIK_KUCUK)).toBeLessThanOrEqual(RAF_BASLIK_ALANI);
+    expect(ekstraGenislik(`${ilk}…`, RAF_BASLIK_KUCUK)).toBeGreaterThan(RAF_BASLIK_ALANI);
+    const d = rafBasligiDuzeni(b, 1);
+    expect(d.metin).toBe("Kapadokya'dakil…");
+    expect(ekstraGenislik(d.metin, RAF_BASLIK_KUCUK)).toBeLessThanOrEqual(RAF_BASLIK_ALANI);
   });
 });
