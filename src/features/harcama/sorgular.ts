@@ -89,9 +89,13 @@ export function useHarcamaKaydet(seyahatId: string) {
       if (error) throw error;
       return data as string;
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) });
-      qc.invalidateQueries({ queryKey: ['degisiklikler', seyahatId] });
+    // #1494: liste yeniden çekilmeden mutasyon bitmez. Söz döndürülünce formun onSuccess'i ("Harcama eklendi" + kapanma)
+    // yeni satır önbelleğe yazıldıktan sonra çalışır; bildirim boş listeyle çelişmez. Bu sırada isPending sürer, Kaydet
+    // kapalı kalır (çift ekleme yok). Yeniden çekme hatası kaydı başarısız saymaz (invalidateQueries reddetmez).
+    onSuccess: () => qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) }),
+    onSettled: (_veri, hata) => {
+      if (hata) void qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) });
+      void qc.invalidateQueries({ queryKey: ['degisiklikler', seyahatId] });
     },
   });
 }
