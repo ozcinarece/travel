@@ -45,20 +45,29 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
     },
     [],
   );
+  // #1502 KK1: aynı karede iki basış (isPending henüz yansımadan) RPC'yi iki kez çağırmasın; HarcamaFormu'ndaki desen.
+  const kesinlesiyor = useRef(false);
   const kesinlestirBas = () => {
+    if (kesinlesiyor.current) return;
     if (!harcama || !kurus) return;
+    kesinlesiyor.current = true;
     kesinlestir.mutateAsync({ id: harcama.id, tl_kurus: kurus }).then(
       () => {
+        kesinlesiyor.current = false;
         if (bagli.current) onKapat();
         onBildirim(t('harcama.taslak.kesinlesti'));
       },
-      () => onBildirim(t('harcama.taslak.kesinlesmedi')),
+      () => {
+        kesinlesiyor.current = false;
+        onBildirim(t('harcama.taslak.kesinlesmedi'));
+      },
     );
   };
   const silBas = async () => {
-    if (!harcama) return;
+    // #1502 KK2: Sil, Kesinleştir ile aynı karede basılırsa (pasif henüz yansımadan) ya da onay sürerken kesinleştirme başlarsa silinmez.
+    if (!harcama || kesinlesiyor.current) return;
     const onay = await onayIste(t('harcama.form.silBaslik'), t('harcama.form.silMetin'), t('harcama.taslak.sil'), t('genel.vazgec'));
-    if (!onay) return;
+    if (!onay || kesinlesiyor.current) return;
     sil.mutate(
       { id: harcama.id, fisYolu: null },
       {
@@ -97,7 +106,10 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
           ) : (
             <Text style={s.alt}>{t('harcama.taslak.surucuYazar', { ad: k.ad(harcama.odeyen_id) })}</Text>
           )}
-          {yetki.siler ? <Buton baslik={t('harcama.taslak.sil')} tur="cerceveli" yukleniyor={sil.isPending} onPress={() => void silBas()} /> : null}
+          {/* #1502 KK2: kesinleştirme sürerken Sil pasif (kesinleşmekte olan harcama silinmesin). */}
+          {yetki.siler ? (
+            <Buton baslik={t('harcama.taslak.sil')} tur="cerceveli" pasif={kesinlestir.isPending} yukleniyor={sil.isPending} onPress={() => void silBas()} />
+          ) : null}
         </View>
       ) : null}
     </AltPencere>
