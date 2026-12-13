@@ -10218,4 +10218,136 @@ reset role;
 delete from public.sehirler where slug like 'il-1504%';
 delete from public.il_listeleri where il_slug like 'il-1504%';
 
+-- ---------------------------------------------------------------- #1526: BO'dan eklenen yerin merkeze_km'si
+-- BO "+ Yer ekle" satırı konumsuz yazar; konum `places_koordinat_yenile` ile yazılınca `il_oneri_merkeze_km` tetikleyicisi
+-- `merkeze_km`'yi il merkezine (merkeze_km ≤ 2 görünür konumlu satırların ortancası; #1011 `ilMerkezi`) haversine km, 0,1 ile
+-- doldurur. Merkez (40.0, 31.0). Sayım #966 KK4 `merkezSayisi`: görünür, konumlu (osm ya da place_id), merkeze_km ≤ 15.
+-- Seçici (`useIlMerkezSatirlari`: gömülü satırlar merkeze_km ≤ 15 ve görünür, sonra `merkezSayisi`) ve özet satırı (ilin bütün
+-- satırları, `merkezSayisi`) aynı süzgeçle sayılır; ikisi de burada ayrı sorgularla sınanır.
+insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values ('il-1526', 'Merkezli', true, now()), ('il-1526m', 'Merkezsiz', true, now());
+insert into public.il_oneriler (il_slug, sira, ad, kategori, merkeze_km, osm, lat, lng, konum_kaynagi, gorunur) values
+  ('il-1526', 1, 'Merkez 1', 'tarih', 0, 'node/15261', 40.0, 31.0, 'osm', true),
+  ('il-1526', 2, 'Merkez 2', 'tarih', 1, 'node/15262', 40.002, 31.002, 'osm', true),
+  ('il-1526', 3, 'Merkez 3', 'tarih', 2, 'node/15263', 39.998, 30.998, 'osm', true),
+  ('il-1526', 4, 'Merkez 4', 'tarih', 0, 'node/15264', 40.0, 31.0, 'osm', true),
+  -- Yanlış konumlu tek yer ortancayı kaydırmaz; gizli satır merkeze girmez (girseydi ortanca 40.001 olurdu).
+  ('il-1526', 5, 'Yanlış konumlu', 'yemek', 1, 'node/15265', 41.45, 31.79, 'osm', true),
+  ('il-1526', 6, 'Gizli', 'yemek', 0, 'node/15266', 45.0, 35.0, 'osm', false),
+  ('il-1526', 7, 'Uzak', 'doga', 40, 'node/15267', 40.36, 31.0, 'osm', true),
+  ('il-1526m', 1, 'İlçede', 'doga', 30, 'node/15268', 40.3, 31.3, 'osm', true);
+do $$ begin
+  assert not has_function_privilege('anon', 'public.il_oneri_merkeze_km()', 'execute')
+     and not has_function_privilege('authenticated', 'public.il_oneri_merkeze_km()', 'execute')
+     and not has_function_privilege('service_role', 'public.il_oneri_merkeze_km()', 'execute'),
+    '#1526 KK4: tetikleyici fonksiyonunu kimse doğrudan çağıramaz';
+  assert (select p.prosecdef and p.proconfig @> array['search_path=""'] from pg_proc p
+           where p.oid = 'public.il_oneri_merkeze_km()'::regprocedure), '#1526: security definer, search_path boş';
+end $$;
+-- BO "+ Yer ekle" (`ilOneriEkle`: yalnız place_id ve primary_type), admin olarak. Konum yok: merkeze_km boş, sayım değişmez.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, primary_type) values
+  ('il-1526', 8, 'Yakın', 'yemek', 'ChIJ_1526_yakin', 'restaurant'),
+  ('il-1526', 9, 'Yirmi km', 'doga', 'ChIJ_1526_uzak', 'park'),
+  ('il-1526', 10, 'Doğuda', 'doga', 'ChIJ_1526_dogu', 'park');
+do $$
+declare
+  v_secici integer;
+  v_ozet integer;
+begin
+  assert (select count(*) from public.il_oneriler where place_id like 'ChIJ_1526_%' and merkeze_km is null) = 3, '#1526 KK1: konumsuz BO satırının merkeze_km''si boş';
+  select count(*) into v_secici from public.il_oneriler
+   where il_slug = 'il-1526' and merkeze_km <= 15 and gorunur and (osm is not null or place_id is not null);
+  select count(*) filter (where gorunur and (osm is not null or place_id is not null) and merkeze_km is not null and merkeze_km <= 15)
+    into v_ozet from public.il_oneriler where il_slug = 'il-1526';
+  assert v_secici = 5 and v_ozet = 5, format('#1526 KK3: başta Merkez 5 (seçici %s, özet %s)', v_secici, v_ozet);
+end $$;
+reset role;
+-- KK4: admin olmayan konum ve merkeze_km yazamaz (sıradan hesap ve anon).
+set role authenticated;
+select pg_temp.as_email(:B, 'b@ornek.com');
+select pg_temp.hata_bekle($$insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng) values ('il-1526', 20, 'X', 'doga', 'ChIJ_1526_x', 40.01, 31.0)$$, '42501');
+update public.il_oneriler set lat = 40.01, lng = 31.0 where place_id = 'ChIJ_1526_yakin';
+update public.il_oneriler set merkeze_km = 1 where place_id = 'ChIJ_1526_uzak';
+reset role;
+set role anon;
+select pg_temp.hata_bekle($$insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng) values ('il-1526', 20, 'X', 'doga', 'ChIJ_1526_x', 40.01, 31.0)$$, '42501');
+update public.il_oneriler set lat = 40.01, lng = 31.0 where place_id = 'ChIJ_1526_yakin';
+reset role;
+do $$ begin
+  assert (select count(*) from public.il_oneriler where place_id like 'ChIJ_1526_%' and lat is null and merkeze_km is null) = 3,
+    '#1526 KK4: admin olmayan konum ya da merkeze_km yazamaz';
+end $$;
+-- Konum Google'dan yazılır (#984 işaret + #974 places-yenile; yeni istek yok, aynı yol). 3 km kuzey: Merkez bir artar.
+set role service_role;
+do $$
+declare
+  v_toplam bigint := (select count(*) from public.il_oneriler);
+begin
+  assert public.il_google_konum_isaretle('il-1526') = 3, '#1526: BO satırları #984 yoluyla işaretlenir';
+  -- 3 km = 3 / 6371 rad enlem; 20 km aynı.
+  assert public.places_koordinat_yenile('ChIJ_1526_yakin', 40.0 + degrees(3.0 / 6371), 31.0) = 1, '#1526: yakın yerin konumu yazılır';
+  assert public.places_koordinat_yenile('ChIJ_1526_uzak', 40.0 + degrees(20.0 / 6371), 31.0) = 1, '#1526: 20 km''deki yerin konumu yazılır';
+  assert (select count(*) from public.il_oneriler) = v_toplam, '#1526 KK4: satır silinmez';
+end $$;
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$
+declare
+  v_secici integer;
+  v_ozet integer;
+begin
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_yakin') = 3.0,
+    '#1526 KK1: 3 km''deki yerin merkeze_km''si 3,0: ' || coalesce((select merkeze_km::text from public.il_oneriler where place_id = 'ChIJ_1526_yakin'), 'boş');
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_uzak') = 20.0, '#1526 KK1: 20 km''deki yerin merkeze_km''si 20,0';
+  select count(*) into v_secici from public.il_oneriler
+   where il_slug = 'il-1526' and merkeze_km <= 15 and gorunur and (osm is not null or place_id is not null);
+  select count(*) filter (where gorunur and (osm is not null or place_id is not null) and merkeze_km is not null and merkeze_km <= 15)
+    into v_ozet from public.il_oneriler where il_slug = 'il-1526';
+  assert v_secici = 6 and v_ozet = 6, format('#1526 KK3: 3 km''deki yer Merkez''i bir artırır, 20 km''deki sayılmaz (seçici %s, özet %s)', v_secici, v_ozet);
+end $$;
+reset role;
+set role service_role;
+do $$ begin
+  -- Haversine (düz enlem-boylam farkı değil): 40° enleminde 0,1° boylam ≈ 8,5 km.
+  assert public.places_koordinat_yenile('ChIJ_1526_dogu', 40.0, 31.1) = 1, '#1526: doğudaki yerin konumu yazılır';
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_dogu') = 8.5, '#1526 KK1: 0,1° boylam 40° enlemde 8,5 km';
+end $$;
+reset role;
+-- Dolu merkeze_km'ye dokunulmaz: aylık yenileme ve 30. günde boşalıp yeniden dolan konum aynı değeri bırakır.
+update public.il_oneriler set google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_1526_yakin';
+do $$ begin
+  assert public.il_konum_bosalt(30) >= 1, '#1526: 30 günü geçen konum boşalır';
+  assert (select lat is null and merkeze_km = 3.0 from public.il_oneriler where place_id = 'ChIJ_1526_yakin'), '#1526: konum boşalınca merkeze_km kalır';
+end $$;
+set role service_role;
+do $$ begin
+  assert public.places_koordinat_yenile('ChIJ_1526_yakin', 40.0 + degrees(10.0 / 6371), 31.0) = 1, '#1526: boşalan konum yeniden dolar';
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_yakin') = 3.0, '#1526: dolu merkeze_km yeniden hesaplanmaz';
+end $$;
+reset role;
+-- Konum ekleme anında biliniyorsa (admin konumla yazar) aynı hesap; merkezi bilinmeyen ilde (merkeze_km ≤ 2 konumlu yer yok) boş.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng) values
+  ('il-1526', 11, 'Konumlu', 'doga', 'ChIJ_1526_konumlu', 40.0 - degrees(5.0 / 6371), 31.0),
+  ('il-1526m', 2, 'Merkezsiz', 'doga', 'ChIJ_1526_merkezsiz', 40.0, 31.0);
+do $$ begin
+  assert (select merkeze_km from public.il_oneriler where place_id = 'ChIJ_1526_konumlu') = 5.0, '#1526 KK1: eklemede konum varsa merkeze_km hemen yazılır';
+  assert (select merkeze_km is null from public.il_oneriler where place_id = 'ChIJ_1526_merkezsiz'), '#1526: il merkezi bilinmiyorsa merkeze_km boş';
+end $$;
+reset role;
+-- İçerik hattının yüklemesi merkeze_km'yi dosyadan yazar: dosyada boşsa boş kalır (tetikleyici yüklemeye dokunmaz).
+select public.icerik_il_taslak_yukle('{"il": "Hat", "slug": "il-1526h", "oneriler": [
+  {"sira": 1, "ad": "Merkez", "kategori": "tarih", "amaclar": [], "merkeze_km": 0, "osm": "node/15269", "lat": 40.0, "lng": 31.0},
+  {"sira": 2, "ad": "Dosyada boş", "kategori": "doga", "amaclar": [], "osm": "node/15270", "lat": 40.05, "lng": 31.0},
+  {"sira": 3, "ad": "Dosyada 7", "kategori": "doga", "amaclar": [], "merkeze_km": 7, "osm": "node/15271", "lat": 40.3, "lng": 31.0}]}'::jsonb);
+do $$ begin
+  assert (select merkeze_km is null from public.il_oneriler where osm = 'node/15270'), '#1526: hat yüklemesinde dosyadaki boş merkeze_km boş kalır';
+  assert (select merkeze_km = 7 from public.il_oneriler where osm = 'node/15271'), '#1526: hat yüklemesinde dosyadaki değer kalır';
+end $$;
+delete from public.places_yenileme_deneme where place_id like 'ChIJ_1526_%';
+delete from public.il_listeleri where il_slug like 'il-1526%';
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
