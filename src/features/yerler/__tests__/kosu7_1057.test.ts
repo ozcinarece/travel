@@ -95,7 +95,7 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
     }
   });
 
-  it('ilçesi bütünüyle ince grup hap olmaz (Mengen 4, Seben, Kıbrıscık, Gerede, Yeniçağa); yerleri "Tüm Bolu"da', () => {
+  it('ilçesi bütünüyle ince grup hap olmaz (Mengen 3, Seben, Kıbrıscık, Gerede, Yeniçağa); yerleri "Tüm Bolu"da', () => {
     const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     const ilcesi = (id: string) => BOLU.find((y) => y.place_id === id)!.ilce;
     for (const ince of ['Mengen', 'Seben', 'Kıbrıscık', 'Gerede', 'Yeniçağa']) expect(bolgeler.some((b) => b.yerler.every((id) => ilcesi(id) === ince))).toBe(false);
