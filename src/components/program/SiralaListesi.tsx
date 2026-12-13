@@ -46,6 +46,8 @@ export const TASI_EYLEMI = 'baskaGuneTasi';
 /** #55 §C8: durak satırı en az 50 px (ad 2 satıra kadar); üstündeki bacak satırı 38 px (30 px hap). */
 export const DURAK_EN_AZ = 50;
 export const ARA_YUKSEKLIK = 38;
+/** #1447 KK3 (kanvas `Plan_v13_Gun` liste `padding: 10px 16px 0`): liste, otel satırları ve "Listende bekliyor" soldan ve sağdan 16 pt. */
+export const LISTE_YATAY = 16;
 /** Kenara bu kadar yaklaşınca liste kendiliğinden kayar. */
 const KENAR_PAYI = 48;
 const AYRAC = ' · ';
@@ -78,14 +80,16 @@ export function hedefSira(baslangic: number, kayma: number, yuvalar: Yuva[]): nu
   return en;
 }
 
-/** Bırakma çizgisinin y'si: yukarı taşırken hedefin üstündeki yürüyüş satırında, aşağı taşırken hedefin altında. */
-export function birakmaCizgisiY(baslangic: number, hedef: number, yuvalar: Yuva[]): number {
+/** Bırakma çizgisinin y'si: yukarı taşırken hedefin üstündeki yürüyüş satırında, aşağı taşırken hedefin altında.
+ * #1447 KK2: ilk durağın bacağı yoksa önünde aralık yok (`ilkAraVar` false); ilk sıraya taşırken çizgi satırın üst kenarında. */
+export function birakmaCizgisiY(baslangic: number, hedef: number, yuvalar: Yuva[], ilkAraVar = true): number {
   const y = yuvalar[hedef];
   if (!y) return 0;
   if (hedef > baslangic) {
     const sonraki = yuvalar[hedef + 1];
     return (sonraki ? sonraki.y : y.y + y.h) + ARA_YUKSEKLIK / 2 - 1.5;
   }
+  if (hedef === 0 && !ilkAraVar) return y.y - 1.5;
   return y.y + ARA_YUKSEKLIK / 2 - 1.5;
 }
 
@@ -201,6 +205,8 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
     islem.current = { basla, hareket, birak };
   });
   const adet = satirlar.length;
+  // #1447 KK2: bacağı olmayan ilk durağın önünde boş aralık yok (otelsiz gün: başlangıç satırından sonra doğrudan ilk durak).
+  const ilkAraVar = !!satirlar[0]?.bacak;
   // Ref yalnız jest işleyicilerinin içinde okunur (render sırasında değil); lint kapanışı ayırt edemiyor.
   const tutamaclar = useMemo(
     () =>
@@ -235,7 +241,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
           onContentSizeChange={(_w, h) => {
             durum.current.icerikH = h;
           }}
-          contentContainerStyle={{ paddingBottom: 8 }}>
+          contentContainerStyle={s.icerik}>
           {bas}
           {satirlar.map((x, i) => {
             const tutulan = surukle?.index === i;
@@ -268,7 +274,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
                     </View>
                     {x.bacak.id && acikBacakId === x.bacak.id && bacakSecici ? <View style={s.araAcik}>{bacakSecici}</View> : null}
                   </View>
-                ) : (
+                ) : i === 0 && !ilkAraVar ? null : (
                   <View style={s.ara} />
                 )}
                 {x.bosluk && !tutulan ? (
@@ -290,7 +296,7 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
           })}
           {son ? <View style={{ marginTop: 6 }}>{son}</View> : null}
           {alt ? <View style={{ marginTop: 10 }}>{alt}</View> : null}
-          {surukle && surukle.hedef !== surukle.index ? <View pointerEvents="none" style={[s.birakmaCizgisi, { top: birakmaCizgisiY(surukle.index, surukle.hedef, yuvalar) }]} /> : null}
+          {surukle && surukle.hedef !== surukle.index ? <View pointerEvents="none" style={[s.birakmaCizgisi, { top: birakmaCizgisiY(surukle.index, surukle.hedef, yuvalar, ilkAraVar) }]} /> : null}
         </ScrollView>
       </SayfaKaydirmasi>
     </View>
@@ -403,6 +409,7 @@ function SiraSatiri({
 }
 
 const s = StyleSheet.create({
+  icerik: { paddingBottom: 8, paddingHorizontal: LISTE_YATAY },
   // #140 (kanvas 11): bacak hapı saat sütununun sağında (56 px), 30 px; yürüme beyaz + Çizgi kenar, araba Gece dolu.
   ara: { height: ARA_YUKSEKLIK, flexDirection: 'row', alignItems: 'center', paddingLeft: 56 },
   araHap: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingLeft: 6, paddingRight: 10, borderRadius: 999, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin },
@@ -445,5 +452,6 @@ const s = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  birakmaCizgisi: { position: 'absolute', left: 0, right: 0, height: 3, borderRadius: 1.5, backgroundColor: renk.vurgu },
+  // #1447 KK3: listenin 16 pt dolgusuyla hizalı (mutlak konum dolguyu saymaz).
+  birakmaCizgisi: { position: 'absolute', left: LISTE_YATAY, right: LISTE_YATAY, height: 3, borderRadius: 1.5, backgroundColor: renk.vurgu },
 });

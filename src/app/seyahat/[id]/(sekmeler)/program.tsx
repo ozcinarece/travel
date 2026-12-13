@@ -19,7 +19,7 @@ import { GunBasligi, gunOzetAdaylari } from '@/components/program/GunBasligi';
 import { GunKartlari, gunEtiketKisa, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { HaritaUyariSatiri } from '@/components/program/HaritaUyariSatiri';
-import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
+import { OtelSayfasi } from '@/components/program/OtelSayfasi';
 import { OtelUcSatiri } from '@/components/program/OtelUcSatiri';
 import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
@@ -43,7 +43,7 @@ import { PlanHazirV13 } from '@/components/plan/PlanHazirV13';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
 import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
-import { SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaListesi';
+import { LISTE_YATAY, SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaListesi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
@@ -64,6 +64,7 @@ import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
+import { ilkAd } from '@/features/paylasim/baslik';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -274,16 +275,11 @@ function ProgramSekmesi({
     const z = setTimeout(() => setHazirBildirim(null), 2800);
     return () => clearTimeout(z);
   }, [hazirBildirim]);
-  const [otelSeritGizli, setOtelSeritGizli] = useState<boolean | null>(null);
   const [nereKaliyorAcik, setNereKaliyorAcik] = useState(!!otelAcik);
   const tumGunlereOtel = useTumGunlereOtel(seyahat.id);
-  useEffect(() => {
-    AsyncStorage.getItem(OTEL_SERIT_ONEKI + seyahat.id)
-      .then((v) => setOtelSeritGizli(v === '1'))
-      .catch(() => setOtelSeritGizli(false));
-  }, [seyahat.id]);
+  // #1447 KK1: haritanın üstündeki otel şeridi kalktı (tek giriş listedeki başlangıç satırı); "Şimdi değil" kaydı Gezi sayfasının
+  // Sıradaki adımı için cihazda kalır (#181, `OTEL_SERIT_ONEKI`).
   const otelSeridiniGizle = () => {
-    setOtelSeritGizli(true);
     AsyncStorage.setItem(OTEL_SERIT_ONEKI + seyahat.id, '1').catch(() => {});
   };
   const durakGuncelle = useDurakGuncelle(seyahat.id);
@@ -500,7 +496,6 @@ function ProgramSekmesi({
     const m = d ? mekanIle.get(d.place_ref) : undefined;
     return m ? adGoster(m) : '…';
   };
-  const otelSeridi = konaklamalar.length === 0 && otelSeritGizli === false && gunler.length > 0;
   const uyeAdi = (uid: string | null) => {
     if (!uid) return '';
     if (uid === session?.user.id) return t('seyahatler.sen');
@@ -1460,7 +1455,7 @@ function ProgramSekmesi({
   const govdeAcik = !(panel === 'katli' || !gun || !prog);
   // Boş günün gövdesi (otel satırı, "henüz boş" metni, Listende bekleyenler); düğmeli kapta ya da (bugün) kayan kapta çizilir.
   const bosGunGovdesi = gun ? (
-    <View style={{ gap: 10 }}>
+    <View testID="bosGunGovdesi" style={s.bosGunGovde}>
       {basOtelSatiri}
       <Text style={s.uyariMetin}>{t('program.ozetGunBos', { gun: gunEtiketKisa(gun) })}</Text>
       {/* #562 KK4: kabın `gap: 10`'u tek boşluk; satır kendi üst boşluğunu eklemez. */}
@@ -1917,7 +1912,9 @@ function ProgramSekmesi({
   // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.
   const benSira = uyeListesi.findIndex((u) => u.user_id === session?.user.id);
   const ben = benSira >= 0 ? uyeListesi[benSira] : undefined;
-  const davetEden = ben?.display_name ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(ben.display_name, seyahat.city_label) } : null;
+  // #1447 KK4: kartta yalnız ilk ad (#530, kanvas `Plan_v13_Hazir` "Ece seni İzmir'e çağırıyor"); avatar harfi tam addan.
+  const benIlkAd = ilkAd(ben?.display_name);
+  const davetEden = ben?.display_name && benIlkAd ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(benIlkAd, seyahat.city_label) } : null;
   // Ekran göründü (Modal `onShow`; iOS'ta kayma animasyonu bitti): paylaşım ancak bundan sonra açılır.
   const [hazirGorundu, setHazirGorundu] = useState(false);
   // X ve "Plana geç" (Android geri dahil): Plan genel bakış.
@@ -2076,7 +2073,6 @@ function ProgramSekmesi({
               />
             )}
             {geriBandi}
-            {otelSeridi ? <OtelSeridi onPress={() => setNereKaliyorAcik(true)} /> : null}
           </View>
         }
         altSayfaGizli={!!seciliMekan || (geziModu ? geziKartiAcik : !!acikKart)}
@@ -2384,6 +2380,8 @@ const s = StyleSheet.create({
   // #1088 KK1: sabit "+ Durak ekle" — yanlarda 16, listeyle arası 8, alt menüyle 12 (kanvas 84 + 12, `PlanV13` `altDugme`). KK5: boş
   // günde içerik kabın kalanını alır, düğmeyle arası yalnız bu 8 + `bosGunIcerik` 2 = 10 (kabın `gap`'i kadar) — çift boşluk yok.
   durakEkleKap: { paddingTop: 8, paddingBottom: 12, paddingHorizontal: 16 },
+  // #1447 KK3: boş günde de başlangıç satırı, metin ve "Listende bekliyor" listedeki gibi soldan ve sağdan 16 pt.
+  bosGunGovde: { gap: 10, paddingHorizontal: LISTE_YATAY },
   bosGunIcerik: { flex: 1, minHeight: 0, overflow: 'hidden', paddingBottom: 2 },
   golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 4 },
   avatarlar: { flexDirection: 'row', minHeight: minDokunma, alignItems: 'center', paddingHorizontal: 6, borderRadius: 999, backgroundColor: renk.zemin },
