@@ -10,6 +10,8 @@
 // - #1448 KK1 · KK4: "Kur" adımında `zemin_ms` (başlık göründükten haritanın ilk `tilesloaded` olayına kadar, #1466 KK3; `zeminBekle`) ve
 //   `zemin` (`zamaninda` / `gec`). Görüntü zeminden sonra ya da en çok 1,5 sn beklendikten sonra alınır; zemin geç gelirse süre
 //   görüntüden sonra (en çok 10 sn'ye kadar) yine yazılır, gelmezse boş kalır.
+// - #1504 KK1: "Şehri seç" adımında `tamam_ms`in yanında `cozum_ms` (dokunuştan sihirbazın açılma çağrısına; uygulamanın
+//   `src/features/geziKur/olcum.ts` işaretinden, sayfa saatiyle). `tamam_ms - cozum_ms` sihirbazın ilk çizimidir.
 //
 // Gizlilik (KK5): konsol hataları ve hata metinleri yazılmadan önce `gizle` ile temizlenir (JWT, anahtar, token parametresi,
 // davet / paylaşım bağlantısı). Adres (URL) kaydedilmez.
@@ -37,6 +39,8 @@ export type Adim = {
   /** #1448 KK1: yalnız zemin beklenen adımda ("Kur"). */
   zemin_ms?: number | null;
   zemin?: 'zamaninda' | 'gec';
+  /** #1504 KK1: yalnız "Şehri seç" adımında; dokunuştan sihirbazın açılma çağrısına (`tamam_ms` de yazılır). */
+  cozum_ms?: number | null;
   hata: string | null;
   not: string | null;
   konsol_hatalari: string[];
@@ -327,6 +331,11 @@ export class Kayit {
         if (await bekle(10_000 - (simdi - baslik), null)) a.zemin_ms = zeminSonucu({ once, baslik, isaret: (await oku())?.isaret, sinirMs }).zemin_ms;
       };
     }
+  }
+
+  /** #1504 KK1: adıma ek süre yazar (`olc`un yazdıklarına dokunmaz). */
+  ekSure(alanlar: Pick<Adim, 'cozum_ms'>) {
+    if (this.gecerli) Object.assign(this.gecerli, alanlar);
   }
 
   /** Ölçüm başka bir sayfada yapıldıysa (ör. oturumsuz önizleme) süreyi adıma elle yazar. */

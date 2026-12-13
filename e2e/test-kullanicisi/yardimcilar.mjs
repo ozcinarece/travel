@@ -241,3 +241,32 @@ export function zeminSonucu({ once, baslik, isaret, sinirMs = ZEMIN_SINIRI_MS })
   const zemin_ms = Math.max(0, Math.round(an - baslik));
   return { zemin_ms, zemin: zemin_ms <= sinirMs ? 'zamaninda' : 'gec' };
 }
+
+/** #1504 KK1: sihirbazın açılma çağrısının `window` işareti; `src/features/geziKur/olcum.ts` `SIHIRBAZ_ISARETI` ile aynı. */
+export const SIHIRBAZ_ISARETI = '__sihirbazAcilis';
+
+/**
+ * #1504 KK1: "Şehri seç" adımında dokunuştan sihirbazın açılma çağrısına (`onKendiRota`) kadar süre (`cozum_ms`). `once`:
+ * dokunuştan önceki işaret sayısı; `t0`: dokunuştan hemen önceki sayfa saati (`performance.now()`). Dokunuştan sonra yeni işaret
+ * yoksa (sihirbaz açılmadı) süre yok; süre uydurulmaz.
+ * @param {{ once: number; t0: number; isaret: { sayi: number; son: number } | null | undefined }} o
+ * @returns {number | null}
+ */
+export function cozumSuresi({ once, t0, isaret }) {
+  if (!isaret || isaret.sayi <= once) return null;
+  return Math.max(0, Math.round(isaret.son - t0));
+}
+
+/**
+ * #1504 KK3: adım boyunca Google'a giden isteklerin sayısı (`Kayit.google`'ın adım öncesi ve sonrası farkı); not metni, yalnız sayı.
+ * Fark yoksa "Google isteği yok".
+ * @param {Record<string, number>} once
+ * @param {Record<string, number>} sonra
+ * @returns {string}
+ */
+export function googleFarki(once, sonra) {
+  const fark = Object.keys(sonra)
+    .map((k) => [k, (sonra[k] ?? 0) - (once[k] ?? 0)])
+    .filter(([, n]) => n > 0);
+  return fark.length ? `Google isteği: ${fark.map(([k, n]) => `${k} ${n}`).join(', ')}` : 'Google isteği yok';
+}

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, TEST_ESYALARI, testEpostasiMi, testEsyalariniSil } from './test-kullanicisi.mjs';
-import { birakmaUst, eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi, zeminSonucu } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { birakmaUst, cozumSuresi, eklemeSonucu, googleFarki, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi, zeminSonucu } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -358,4 +358,19 @@ test('iki olaylı zeminde süre ilk olaydan hesaplanır', () => {
   assert.deepEqual(zeminSonucu({ once: 3, baslik: 1000, isaret: { sayi: 5, ilk: 1200, son: 2600 } }), { zemin_ms: 200, zemin: 'zamaninda' });
   // İlk olay da geçse geç.
   assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, ilk: 2600, son: 3000 } }), { zemin_ms: 1600, zemin: 'gec' });
+});
+
+// #1504 KK1: dokunuştan sihirbazın açılma çağrısına; işaret dokunuştan sonra artmadıysa süre yok (uydurulmaz).
+test('#1504 cozum_ms sihirbaz işaretinden; yeni işaret yoksa boş', () => {
+  assert.equal(cozumSuresi({ once: 0, t0: 1000, isaret: { sayi: 1, son: 1042.6 } }), 43);
+  assert.equal(cozumSuresi({ once: 2, t0: 1000, isaret: { sayi: 3, son: 5369 } }), 4369);
+  assert.equal(cozumSuresi({ once: 1, t0: 1000, isaret: { sayi: 1, son: 900 } }), null);
+  assert.equal(cozumSuresi({ once: 0, t0: 1000, isaret: null }), null);
+});
+
+// #1504 KK3: adımdaki Google isteği yalnız sayı olarak nota.
+test('#1504 adımın Google isteği farkı yalnız sayı taşır', () => {
+  const once = { maps_js: 1, places: 0, rota: 0, otomatik_tamamlama: 0, diger_fonksiyon: 0 };
+  assert.equal(googleFarki(once, { ...once, places: 1, otomatik_tamamlama: 1 }), 'Google isteği: places 1, otomatik_tamamlama 1');
+  assert.equal(googleFarki(once, { ...once }), 'Google isteği yok');
 });
