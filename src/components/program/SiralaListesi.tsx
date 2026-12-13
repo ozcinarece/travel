@@ -130,7 +130,8 @@ type Props = {
   /** #140: listenin en altı ("Listede, güne atanmamış · N" kutusu). */
   alt?: ReactNode;
   yukseklik: number;
-  onTasi: (from: number, to: number) => void;
+  /** #1519 KK1: `false` dönerse sıra değişmeyecek demektir (ör. erken dönüş); satır beklemeden yerine döner. */
+  onTasi: (from: number, to: number) => boolean | void;
   onSatirBas: (id: string) => void;
   /** #55 §C10: satıra (≡ dışında) uzun basma. */
   onUzunBas?: (id: string) => void;
@@ -239,8 +240,15 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
       // #1511 KK3: satır yerinde durur (dönüşüm kalır); ebeveyn yeni sırayı çizince dönüşüm aynı boyamadan önce kalkar
       // (`useLayoutEffect`, aşağıda). Ebeveynin önbelleği gözlemcilere sonraki görevde haber verir; o ana kadar eski sıra
       // dönüşümle hedefte görünür, satır eski yerine dönmez.
+      // #1519 KK1: ebeveyn sıranın değişmeyeceğini biliyorsa (erken dönüş) satır hemen yerine döner; 1 sn kilit yalnız sonucu
+      // bilinmeyen kayıtta.
+      if (onTasi(index, hedef) === false) {
+        d.oturuyor = false;
+        kayma.setValue(0);
+        setSurukle(null);
+        return;
+      }
       setSurukle((o) => (o ? { ...o, oturuyor: true } : o));
-      onTasi(index, hedef);
     };
     // #1511 KK3: satır önce bırakılacağı yere kayar (200 ms, hareketi azaltta anında), sonra sıra değişir.
     const hedefKayma = index >= 0 && hedef >= 0 ? birakmaKaymasi(index, hedef, d.yuvalar, d.ilkAraVar) : null;
@@ -261,16 +269,18 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
   // #1511 KK3: bırakılan satır yeni sırasında görününce dönüşüm aynı işlemede kalkar (türetilir; ara karede satır eski yerine
   // dönmez). Durum sonra temizlenir; sıra hiç değişmezse (ör. kayıt hatası) en geç 1 sn sonra.
   const yerlesti = !!surukle?.oturuyor && satirlar[surukle.hedef]?.id === surukle.id;
-  const etkin = yerlesti ? null : surukle;
+  // #1519 KK1: bırakılan satır listede artık yoksa (ör. bu sırada gün değişti) beklenecek bir sıra yok; kilit hemen kalkar.
+  const gitti = !!surukle?.oturuyor && !satirlar.some((x) => x.id === surukle.id);
+  const etkin = yerlesti || gitti ? null : surukle;
   useEffect(() => {
     if (!surukle?.oturuyor) return;
     const z = setTimeout(() => {
       durum.current.oturuyor = false;
       if (!yerlesti) kayma.setValue(0);
       setSurukle(null);
-    }, yerlesti ? 0 : 1000);
+    }, yerlesti || gitti ? 0 : 1000);
     return () => clearTimeout(z);
-  }, [surukle?.oturuyor, yerlesti, kayma]);
+  }, [surukle?.oturuyor, yerlesti, gitti, kayma]);
 
   // Satır başına tutamaç; işleyiciler en son basla/hareket/birak'ı ref üzerinden çağırır (sürükleme sürerken
   // yeniden kurulmaz — kurulursa jest durumu sıfırlanırdı).

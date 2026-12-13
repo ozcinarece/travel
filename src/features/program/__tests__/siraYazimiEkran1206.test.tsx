@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, AppState, type AppStateStatus, StyleSheet } from 'react-native';
 
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import { PlanGenel, PlanGunDetayi, PlanHaritasi } from '@/components/plan/PlanV13';
@@ -72,6 +72,8 @@ jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 // Sürükle-bırak: listenin `onTasi`'si yakalanır (KK4).
 const mockSirala: { onTasi: ((from: number, to: number) => void) | null; onSatirBas: ((durakId: string) => void) | null } = { onTasi: null, onSatirBas: null };
 jest.mock('@/components/program/SiralaListesi', () => ({
+  // #1519 KK3: panel üstündeki satırların yatay payı gerçek değerle (hata satırı testi).
+  LISTE_YATAY: jest.requireActual<{ LISTE_YATAY: number }>('@/components/program/SiralaListesi').LISTE_YATAY,
   SiralaListesi: (p: { onTasi: (from: number, to: number) => void; onSatirBas: (durakId: string) => void }) => {
     mockSirala.onTasi = p.onTasi;
     mockSirala.onSatirBas = p.onSatirBas;
@@ -887,5 +889,19 @@ describe('#1297: Plan haritasının uyarı satırı ekran okuyucuya duyurulur', 
     } finally {
       duyur.mockRestore();
     }
+  });
+});
+
+describe('#1519 KK3: hata satırı da panel üstündeki öteki satırlar gibi yatay 16', () => {
+  it('sıra kaydedilemedi bandı (`programHataSatiri`) soldan ve sağdan 16 pt', async () => {
+    sahteSifirla(fikstur(false), {});
+    gerekceYaz();
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    const satir = await r.findByTestId('programHataSatiri');
+    const stil = StyleSheet.flatten(satir.props.style) as { paddingHorizontal?: number; paddingLeft?: number; paddingRight?: number };
+    expect([stil.paddingLeft ?? stil.paddingHorizontal, stil.paddingRight ?? stil.paddingHorizontal]).toEqual([16, 16]);
   });
 });
