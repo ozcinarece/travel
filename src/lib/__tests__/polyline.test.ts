@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { cizgiOrtasi, polylineCoz } from '../polyline';
-import { pinIkonu, yorumKisa } from '../pinIkonu';
+import { yorumKisa } from '../pinIkonu';
 
 describe('polylineCoz', () => {
   it('Google örneğini çözer', () => {
@@ -27,19 +27,7 @@ describe('polylineCoz', () => {
   });
 });
 
-describe('pinIkonu / yorumKisa', () => {
-  it('primaryType eşlemesi', () => {
-    expect(pinIkonu('park')).toBe('agac');
-    expect(pinIkonu('italian_restaurant')).toBe('catal');
-    expect(pinIkonu('coffee_shop')).toBe('fincan');
-    expect(pinIkonu('art_museum')).toBe('muze');
-    expect(pinIkonu('tourist_attraction')).toBe('anit');
-    expect(pinIkonu('historical_landmark')).toBe('anit');
-    expect(pinIkonu('observation_deck')).toBe('goz');
-    expect(pinIkonu('neighborhood')).toBe('kare');
-    expect(pinIkonu(null)).toBe('pin');
-    expect(pinIkonu('shoe_store')).toBe('pin');
-  });
+describe('yorumKisa', () => {
   it('yorum sayısı kısaltması', () => {
     expect(yorumKisa(812)).toBe('812');
     expect(yorumKisa(1234)).toBe('1,2K');

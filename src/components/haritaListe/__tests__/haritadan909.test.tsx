@@ -96,7 +96,7 @@ describe('#909 haritadan ekle', () => {
     expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Müze$/);
     expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/otele .+ · ~\d+ dk$/);
     expect(screen.getByText(t('kesfet.v33.ekle'))).toBeTruthy();
-    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, ikon: 'muze' }));
+    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, glif: 'muze' }));
     expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, yalnizKaydir: true }));
     // İşaretin kendisine dokunmak kartı kapatmaz.
     act(() => mockHarita.son.onPinBas?.('gy:test-google-1'));
@@ -229,12 +229,12 @@ describe('#964 KK6–KK7: Google yerine dokunuş — cevap beklenmeden işaret v
     kur();
     act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
     expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum, hapMetin: 'Örnek Park' }));
-    expect(googlePini()?.ikon).toBeUndefined();
+    expect(googlePini()?.glif).toBeUndefined();
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Park');
     expect(screen.getByTestId('v33-kart-iskelet')).toBeTruthy();
     expect(screen.getByTestId('v33-kart-ekle')).toBeEnabled();
     expect(screen.getByTestId('v33-kart-ayrinti')).toBeEnabled();
-    // Cevap gelince çizgiler metne, ikon kategoriye, konum yerin kendi konumuna döner.
+    // Cevap gelince çizgiler metne, glif kategoriye, konum yerin kendi konumuna döner.
     hazir = true;
     yeniden();
     expect(screen.queryByTestId('v33-kart-iskelet')).toBeNull();
@@ -243,7 +243,7 @@ describe('#964 KK6–KK7: Google yerine dokunuş — cevap beklenmeden işaret v
     expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/otele .+ · ~\d+ dk$/);
     // #985 KK-ek1: konum sıçramaz, kamera süresinde (300 ms) kayar.
     act(() => jest.advanceTimersByTime(SURE.kamera + 50));
-    expect(googlePini()).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, ikon: 'muze' }));
+    expect(googlePini()).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, glif: 'muze' }));
   });
 
   it('açık satır kartı dokunuşta hemen Google kartına döner', () => {

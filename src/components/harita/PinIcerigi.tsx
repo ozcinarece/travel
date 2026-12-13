@@ -788,7 +788,7 @@ function Kuyruk({ pin }: { pin: HaritaPini }) {
 /**
  * #909 KK2 (UX önerileri kanvası `Harita_v32_Haritadan`): haritada dokunulan Google yeri — 34 pt Lacivert daire, 3 pt beyaz kenar,
  * 17 pt beyaz kategori glifi (2,2 çizgi), gölge 0 2 8 %35; altında 3 × 8 Lacivert sap (çapa sapın ucu, `v18Capasi`).
- * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): tür henüz bilinmiyorsa (`ikon` yok) konum ikonu; yanında ad (`hapMetin`)
+ * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): tür henüz bilinmiyorsa (`glif` yok) konum ikonu; yanında ad (`hapMetin`)
  * 12/800 Gece, beyaz hale, daireden 5 pt sağda, dairenin ortasıyla aynı hizada.
  */
 function GoogleYeriPini({ pin }: { pin: HaritaPini }) {

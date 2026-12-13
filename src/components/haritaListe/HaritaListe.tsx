@@ -560,7 +560,7 @@ export function HaritaListe(p: Props) {
   const googlePin = useMemo(
     () =>
       googleYer && googleVeri && googlePinKonumu
-        ? googleYeriPini(googlePinKimligi(googleYer.place_id), googlePinKonumu, googleVeri.primary_type, googleVeri.ad, v40Gorunumu(null, googleVeri.primary_type).glif)
+        ? googleYeriPini(googlePinKimligi(googleYer.place_id), googlePinKonumu, googleVeri.ad, v40Gorunumu(null, googleVeri.primary_type).glif)
         : googleBekleyen && googleDokunus && googlePinKonumu
           ? googleDokunusPini(googlePinKimligi(googleDokunus.id), googlePinKonumu, googleDokunus.ad)
           : null,

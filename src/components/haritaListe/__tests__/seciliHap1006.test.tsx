@@ -167,8 +167,8 @@ describe('#1006 KK3: Google kimliği dokunuştakinden farklıysa da işaret kaya
     expect(googlePini()?.konum).toEqual(DOKUNUS.konum);
     hazir = true;
     bolgeVer();
-    // Cevabın karesinde ikon kategoriye döner (yeni kimlik), konum sıçramaz.
-    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum, ikon: 'muze' }));
+    // Cevabın karesinde glif kategoriye döner (yeni kimlik), konum sıçramaz.
+    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum, glif: 'muze' }));
     ilerlet(150);
     const ara = googlePini()!.konum;
     expect(ara).not.toEqual(DOKUNUS.konum);

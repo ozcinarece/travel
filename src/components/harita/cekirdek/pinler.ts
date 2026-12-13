@@ -4,7 +4,6 @@
 // Gün rengi tek kaynaktan (`gunRengi`, #310 KK7). Saf hesap; Google isteği yok.
 import type { V37Glif } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
-import { pinIkonu } from '@/lib/pinIkonu';
 import { gunRengi, haritaV39, haritaV40, renk } from '@/theme';
 
 import { KONUM_RENGI, KUYRUK_NOKTA_PIN_ON, KUYRUK_PIN_ON } from '../geo';
@@ -236,15 +235,16 @@ export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
  * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): yanında ad 12/800 beyaz haleli (`hapMetin`; ad etiketi değil, çakışma
  * hesabına girmez).
  */
-export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string, glif?: V37Glif): HaritaPini {
-  // #1285 KK7: seçili kırmızı damlanın beyaz kategori glifi (`glif`; yoksa konum ikonu).
-  return { id, konum, renk: haritaV40.secili, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad, ...(glif ? { glif } : {}) };
+export function googleYeriPini(id: string, konum: Konum, ad: string, glif?: V37Glif): HaritaPini {
+  // #1285 KK7: seçili kırmızı damlanın beyaz kategori glifi (`glif`; yoksa konum ikonu). #1520: `ikon` alanı yok; damla onu
+  // okumuyordu (`PinIcerigi` GoogleYeriPini yalnız `glif` çizer).
+  return { id, konum, renk: haritaV40.secili, tur: 'google', erisim: ad, hapMetin: ad, ...(glif ? { glif } : {}) };
 }
 
 /**
  * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): Google yerine dokunulduğu an, `tam-yer` cevabını beklemeden — dokunuşun
- * koordinatında aynı 34 pt Lacivert işaret + sap; tür henüz bilinmediği için içinde konum ikonu (`ikon` yok), yanında dokunuş
- * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (ikon kategoriye döner).
+ * koordinatında aynı 34 pt Lacivert işaret + sap; tür henüz bilinmediği için içinde konum ikonu (`glif` yok), yanında dokunuş
+ * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (glif kategoriye döner).
  */
 export function googleDokunusPini(id: string, konum: Konum, ad: string): HaritaPini {
   return { id, konum, renk: haritaV40.secili, tur: 'google', erisim: ad, hapMetin: ad };
