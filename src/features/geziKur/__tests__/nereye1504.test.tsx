@@ -24,8 +24,10 @@ jest.mock('@/features/icerik/kesfetAkisi', () => ({
   useKesfetAkisi: () => ({ data: [], isLoading: false, isError: false }),
 }));
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: [] }), useArkadaslarim: () => ({ data: [] }) }));
-// Bolu rehberli (yayındaki `sehirler` satırı); Kars ve Mudurnu yalnız il / ilçe tablosunda.
-const mockSehirler = [{ id: 's-bolu', ad: 'Bolu', slug: 'bolu' }];
+// Varsayılan: Bolu rehberli (yayındaki `sehirler` satırı); Kars ve Mudurnu yalnız il / ilçe tablosunda. Üretimdeki Bolu (il listesi
+// yayında, `sehirler` satırı görünmüyor) için `mockSehirler = []` ("#1504 KK2 açık" testi).
+const REHBERLI_BOLU = [{ id: 's-bolu', ad: 'Bolu', slug: 'bolu' }];
+let mockSehirler: { id: string; ad: string; slug: string }[] = REHBERLI_BOLU;
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: mockSehirler, isLoading: false }) }));
 
 const mockSecim = { place_id: 'p-x', ad: 'Kars', ikincil: 'Türkiye', lat: 40.6, lng: 43.1, tz: 'Europe/Istanbul', country_code: 'TR' };
@@ -54,6 +56,7 @@ const isaret = () => (globalThis as unknown as Record<string, { sayi: number; so
 const asilOS = Platform.OS;
 
 beforeEach(() => {
+  mockSehirler = REHBERLI_BOLU;
   jest.clearAllMocks();
   delete (globalThis as unknown as Record<string, unknown>)[SIHIRBAZ_ISARETI];
 });
@@ -61,20 +64,34 @@ afterEach(() => {
   Platform.OS = asilOS;
 });
 
-describe('#1504 KK2 · KK5 rehberli il satırı Google çözümüne gitmez', () => {
-  it('Bolu satırı: sihirbaz şehir kimliğiyle hemen açılır, adlaSehirSecimi hiç çağrılmaz, çark yok', () => {
+describe('#1504 KK5 rehberli (yayındaki sehirler satırı olan) il', () => {
+  it('rehberli il satırı: sihirbaz aynı dokunuşta açılır, adlaSehirSecimi hiç çağrılmaz, çark yok', () => {
     const onKendi = jest.fn();
     render(<GeziKurEkrani onKendiRota={onKendi} />);
     yaz('Bolu');
     const satir = screen.getByTestId('nereye-satir-0');
     fireEvent.press(satir);
-    // Aynı dokunuşta (beklemeden) açılır.
+    // Açılma çağrısının biçimi nereye1058.test.tsx'te; burada yalnız beklemeden açıldığı ve Google'a gidilmediği.
     expect(onKendi).toHaveBeenCalledTimes(1);
-    expect(onKendi).toHaveBeenLastCalledWith({ sehirId: 's-bolu' }, undefined);
     expect(mockAdla).not.toHaveBeenCalled();
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
     // Yazarken de Google'a gidilmedi (kendi verimizde eşleşme var).
     expect(mockGoogleIstegi).not.toHaveBeenCalledWith(expect.stringMatching(/./));
+  });
+});
+
+describe('#1504 KK2 açık: üretimdeki durum', () => {
+  it('#1504 KK2 açık: il listesi yayında ama sehirler satırı görünmüyor → bugün adlaSehirSecimi bir kez çağrılır (Google)', async () => {
+    // Üretimdeki Bolu (koşu 29): satır yalnız il tablosundan, `sehir` yok. KK2 karşılanınca bu test değişmeli.
+    mockSehirler = [];
+    const onKendi = jest.fn();
+    render(<GeziKurEkrani onKendiRota={onKendi} />);
+    yaz('Bolu');
+    fireEvent.press(screen.getByTestId('nereye-satir-0'));
+    expect(onKendi).not.toHaveBeenCalled();
+    expect(mockAdla).toHaveBeenCalledTimes(1);
+    expect(mockAdla).toHaveBeenCalledWith('Bolu', 'Bolu');
+    await waitFor(() => expect(onKendi).toHaveBeenLastCalledWith({ secim: mockSecim }, undefined));
   });
 });
 

@@ -162,8 +162,9 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   };
   const satirSec = (x: NereyeSatiri) => {
     if (mesgul || sehirlerBekleniyor) return;
-    // #1504: rehberli şehir (yayındaki `sehirler` satırı) Google'a gitmez; kimliği tablodan (`icerikSehirSecimi`). Satırında `sehir`
-    // olmayan il ya da ilçe (yalnız `ilTablosu`ndan) adıyla Google'da çözülür (Autocomplete + hafif yer, çözülürken satırda çark).
+    // #1504: rehberli şehir (yayındaki `sehirler` satırı) burada Google'a gitmez; sihirbaz hemen açılır ve kimliği orada
+    // `icerikSehirSecimi` çözer (tabloda place_id ve tz yoksa o da Google'a gider). Satırında `sehir` olmayan il ya da ilçe (yalnız
+    // `ilTablosu`ndan; il listesi yayında olsa da) burada adıyla Google'da çözülür (Autocomplete + hafif yer, çözülürken satırda çark).
     if (x.sehir) {
       sihirbazAcilisIsaretle();
       return onKendiRota({ sehirId: x.sehir.id }, yolArkadaslari());
