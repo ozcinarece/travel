@@ -111,7 +111,6 @@ import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { baslikStili, dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
-import { listeDegisimiHazirla } from '@/ui/hareket';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
@@ -813,9 +812,10 @@ function ProgramSekmesi({
     const [eleman] = liste.splice(from, 1);
     liste.splice(to, 0, eleman);
     const order_key = arasindaAnahtar(liste[to - 1]?.order_key, liste[to + 1]?.order_key);
-    // #53 §5 / #140 KK2: bırakınca numaralar, rota, saatler cihazda anında yeniden hesaplanır, satırlar animasyonla yer
-    // değiştirir (iyimser önbellek); kayıt arka planda — Kaydet yok, başarıda başlıkta "Kaydedildi ✓".
-    listeDegisimiHazirla();
+    // #53 §5 / #140 KK2: bırakınca numaralar, rota, saatler cihazda anında yeniden hesaplanır (iyimser önbellek); kayıt arka
+    // planda — Kaydet yok, başarıda başlıkta "Kaydedildi ✓".
+    // #1511 KK3: satır bırakılacağı yere zaten kaydı (`SiralaListesi`); liste yeni sırada tek karede oturur. LayoutAnimation
+    // (`listeDegisimiHazirla`) burada bırakılan satırı eski yuvasından yeniden canlandırırdı.
     setKaydedildi(0);
     qc.setQueryData<Durak[]>(['duraklar', seyahat.id], (eski) => eski?.map((d) => (d.id === eleman.id ? { ...d, order_key } : d)));
     if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: true } : g)));
@@ -1472,18 +1472,19 @@ function ProgramSekmesi({
       <>
         {haritaUyarisi ? (
           // #1025 KK4 / #1032 KK9: büyük yazıda birden çok satıra inebilir, kesilmez; liste payı ölçülen yükseklik (en az 20 pt).
-          <HaritaUyariSatiri metin={haritaUyarisi} onLayout={uyariSatiriOlc} />
+          // #1511 KK1: panel üstündeki satırlar listeyle aynı yatay 16'da (kanvas `Plan_v13_Gun`).
+          <HaritaUyariSatiri metin={haritaUyarisi} onLayout={uyariSatiriOlc} style={s.ustSatir} />
         ) : null}
         {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
         {izinUyarisiGorunur ? (
-          <View style={{ paddingTop: 6 }} onLayout={izinUyarisiOlc}>
+          <View testID="konumIzniSatiri" style={[s.ustSatir, { paddingTop: 6 }]} onLayout={izinUyarisiOlc}>
             <KonumIzniUyarisi onAyarlar={konumAyarlari} />
           </View>
         ) : null}
         {hata ? (
           // #1241 KK2: bant ekran okuyucuya duyurulur. #403 kalıbı: native'de `useOlayDuyurusu` (iOS'ta canlı bölge yok, Android'de
           // yeni açılan görünümün canlı bölgesi okunmuyor, #387), web'de `aria-live="polite"`.
-          <Text style={s.hata} onLayout={hataSatiriOlc} {...webCanliBolge}>
+          <Text testID="programHataSatiri" style={[s.hata, s.ustSatir]} onLayout={hataSatiriOlc} {...webCanliBolge}>
             {hata}
           </Text>
         ) : null}
@@ -2390,6 +2391,8 @@ const s = StyleSheet.create({
   durakEkleKap: { paddingTop: 8, paddingBottom: 12, paddingHorizontal: 16 },
   // #1447 KK3: boş günde de başlangıç satırı, metin ve "Listende bekliyor" listedeki gibi soldan ve sağdan 16 pt.
   bosGunGovde: { gap: 10, paddingHorizontal: LISTE_YATAY },
+  // #1511 KK1: harita uyarısı, konum izni ve hata satırı listeyle hizalı.
+  ustSatir: { paddingHorizontal: LISTE_YATAY },
   bosGunIcerik: { flex: 1, minHeight: 0, overflow: 'hidden', paddingBottom: 2 },
   golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 4 },
   avatarlar: { flexDirection: 'row', minHeight: minDokunma, alignItems: 'center', paddingHorizontal: 6, borderRadius: 999, backgroundColor: renk.zemin },

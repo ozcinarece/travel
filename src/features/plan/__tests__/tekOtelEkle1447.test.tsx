@@ -29,7 +29,8 @@ jest.mock('@/components/harita/Harita', () => {
   return { Harita: ({ onHaritaBas }: { onHaritaBas?: () => void }) => <Pressable testID="harita-bas" onPress={onHaritaBas} /> };
 });
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
-jest.mock('@/features/konum/useKonum', () => ({ useKonum: () => ({ konum: null, izin: 'yok' }), yakinDurakId: () => null }));
+let mockIzin = 'yok';
+jest.mock('@/features/konum/useKonum', () => ({ useKonum: () => ({ konum: null, izin: mockIzin }), yakinDurakId: () => null }));
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => mockParametreler,
@@ -122,6 +123,7 @@ afterEach(async () => {
   }
   globalThis.fetch = eskiFetch;
   mockParametreler = {};
+  mockIzin = 'yok';
 });
 
 function ciz() {
@@ -154,8 +156,9 @@ describe('#1447 KK1: otelsiz günde tek "Otel ekle"', () => {
     const r = ciz();
     await paneliAc(r);
     await waitFor(() => r.getByText(t('gunOteli.baslangicYok')));
-    expect(r.getAllByText(/Otel ekle/)).toHaveLength(1);
-    expect(r.getByText(t('gunOteli.ekle'))).toBeTruthy();
+    // #1511 KK4: giriş metinle değil kimlikle sayılır (metin değişse de test anlamını korur).
+    expect(r.getAllByTestId('otelEkle')).toHaveLength(1);
+    expect(within(r.getByTestId('otelEkle')).getByText(t('gunOteli.ekle'))).toBeTruthy();
   });
 });
 
@@ -174,5 +177,30 @@ describe('#1447 KK3: boş günde de yatay 16', () => {
     expect(within(govde).getByText(t('gunOteli.baslangicYok'))).toBeTruthy();
     expect(within(govde).getByText(/henüz durak yok$/)).toBeTruthy();
     expect(within(govde).getByTestId('listemBekliyor')).toBeTruthy();
+  });
+});
+
+describe('#1511 KK1: panel üstündeki satırlar listeyle aynı yatay 16', () => {
+  const yatay = (el: { props: Record<string, unknown> }) => {
+    const stil = StyleSheet.flatten(el.props.style as never) as { paddingHorizontal?: number; paddingLeft?: number; paddingRight?: number };
+    return [stil.paddingLeft ?? stil.paddingHorizontal, stil.paddingRight ?? stil.paddingHorizontal];
+  };
+  it('harita uyarısı satırı (yürüyüş süreleri alınamadı) soldan ve sağdan 16 pt', async () => {
+    // İki duraklı gün: ağ isteği düşer (beforeEach), matris hatası uyarısı çıkar.
+    sahteSifirla(fikstur(bas(), true), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await paneliAc(r);
+    const uyari = await r.findByTestId('harita-uyari-satiri');
+    expect(yatay(uyari)).toEqual([16, 16]);
+  });
+  it('konum izni uyarısı (bugün, izin reddedildi) soldan ve sağdan 16 pt', async () => {
+    mockIzin = 'reddedildi';
+    sahteSifirla(fikstur(yerelTarih(new Date(), IST)), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await paneliAc(r);
+    const izin = await r.findByTestId('konumIzniSatiri');
+    expect(yatay(izin)).toEqual([16, 16]);
   });
 });
