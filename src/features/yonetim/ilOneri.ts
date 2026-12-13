@@ -93,8 +93,19 @@ export function kategoriTahmini(tip: string | null | undefined, secili: IlKatego
 export const MERKEZ_ESIGI = 15;
 /** #966 (#1011 kuralı, Rehber'in sayımı): merkeze bu kadar (km) içindeki yer il merkezi bölgesindedir (`BOLGE_AYRIM_M`). */
 export const MERKEZ_KM = 15;
-/** #966 Ürün 13 Aralık 15:18: bu illerde eşik o ilin onaylı Merkez sayısıdır (iki kaynaklı yeni yer yok). */
-export const MERKEZ_ISTISNALARI: Readonly<Record<string, number>> = { kirikkale: 11, rize: 14 };
+/**
+ * #966 onaylı Merkez eşikleri: Kırıkkale 11, Rize 14 (Ürün 13 Aralık 15:18; iki kaynaklı yeni yer yok); asıl yerleri ilçede
+ * olan iller 8 ("#966 A", Ürün 3 Aralık); Şırnak 2 (#1091).
+ */
+export const MERKEZ_ISTISNALARI: Readonly<Record<string, number>> = {
+  kirikkale: 11,
+  rize: 14,
+  mugla: 8,
+  aydin: 8,
+  agri: 8,
+  duzce: 8,
+  sirnak: 2,
+};
 
 export type MerkezSatiri = Pick<IlOneri, 'merkeze_km' | 'place_id' | 'gorunur'> & { osm?: string | null };
 
@@ -106,7 +117,7 @@ export function merkezSayisi(satirlar: readonly MerkezSatiri[]): number {
   return satirlar.filter((o) => o.gorunur && (!!o.osm || !!o.place_id) && o.merkeze_km !== null && Number(o.merkeze_km) <= MERKEZ_KM).length;
 }
 
-/** #966 KK4: Merkez sayısı ilin eşiğinin (15; Kırıkkale 11, Rize 14) altındaysa uyarı değerleri, değilse null. */
+/** #966 KK4: Merkez sayısı ilin eşiğinin (15; istisnalar `MERKEZ_ISTISNALARI`) altındaysa uyarı değerleri, değilse null. */
 export function merkezUyarisi(slug: string, satirlar: readonly MerkezSatiri[]): { n: number; esik: number } | null {
   const esik = MERKEZ_ISTISNALARI[slug] ?? MERKEZ_ESIGI;
   const n = merkezSayisi(satirlar);

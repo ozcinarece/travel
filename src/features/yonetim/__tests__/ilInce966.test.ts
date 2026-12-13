@@ -34,12 +34,21 @@ describe('#966 KK4 merkezUyarisi', () => {
   });
 
   it('eşiği yalnız ilçedeki yerlerle geçen ilde uyarı var (bölge sayılmaz, Merkez sayılır)', () => {
-    expect(merkezUyarisi('mugla', [...merkezde(2), ...merkezde(40, { merkeze_km: 60 })])).toEqual({ n: 2, esik: 15 });
+    expect(merkezUyarisi('sinop', [...merkezde(2), ...merkezde(40, { merkeze_km: 60 })])).toEqual({ n: 2, esik: 15 });
   });
 
   it('istisna illerde eşik onaylı sayı: Rize 14 ve Kırıkkale 11 uyarısız', () => {
     expect(merkezUyarisi('rize', merkezde(14))).toBeNull();
     expect(merkezUyarisi('kirikkale', merkezde(11))).toBeNull();
+  });
+
+  it('#966 A illerinde eşik 8, Şırnak\'ta 2 (#1091)', () => {
+    for (const il of ['mugla', 'aydin', 'agri', 'duzce']) {
+      expect(merkezUyarisi(il, merkezde(8))).toBeNull();
+      expect(merkezUyarisi(il, merkezde(7))).toEqual({ n: 7, esik: 8 });
+    }
+    expect(merkezUyarisi('sirnak', merkezde(2))).toBeNull();
+    expect(merkezUyarisi('sirnak', merkezde(1))).toEqual({ n: 1, esik: 2 });
   });
 
   it('istisna ilde onaylı sayının altına düşerse uyarı o ilin eşiğiyle', () => {
