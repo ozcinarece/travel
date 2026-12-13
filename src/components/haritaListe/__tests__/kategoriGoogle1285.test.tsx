@@ -180,13 +180,14 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
     expect(g.filter((p) => p.v40Bicim === 'googleNokta').length).toBeGreaterThan(0);
   });
 
-  it('Google isteği yok: gri pinler yalnız listede zaten çekilen sonuçtan (bölüm görünmeden pin de istek de yok)', async () => {
+  it('Ek Google isteği yok: gri pinler listedekiyle aynı tek sorgudan; #1285 KK6a: kategori seçiliyken bölüm görünmeden gelir', async () => {
     kur({ kategori: 'yemek' });
     bolgeye(2);
     await bekle();
-    expect(placesCagrilari()).toHaveLength(0);
-    expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
-    // Bölüm görününce tek çağrı (#1020'nin mevcut çağrısı); haritaya çizmek ikinci bir çağrı yapmaz.
+    // KK6a: gri kipte sorgu hemen (sürüklemeden gri pin); #1020'nin aynı çağrısı (bölge + sekme başına bir).
+    expect(placesCagrilari()).toHaveLength(1);
+    expect(v40GoogleIsaretleri(pinler()).length).toBe(3);
+    // Bölüm görününce ikinci çağrı yok; haritaya çizmek de çağrı yapmaz.
     fireEvent.press(screen.getByTestId('v33-tutamak'));
     ayracOlc();
     await bekle();

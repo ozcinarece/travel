@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSource } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta, zoomTavaniNoktalari } from './geo';
+import { bolgeAdiAdaylari, bolgeAdiAdayBolgesi, bolgeAdiDokunusu, bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta, zoomTavaniNoktalari } from './geo';
 import { yanPaylari } from './cekirdek/kamera';
 import { googleYerleriAcik, haritaStili } from './haritaStili';
 
@@ -193,6 +193,21 @@ export function Harita({
     // #1057 D1: kuyruk işaretçisine (çizgi dahil) dokunuş sahibi pine gider.
     if (kimlik?.startsWith(KUYRUK_PIN_ON)) {
       pinBas(kuyrukSahibiId(kimlik));
+      return;
+    }
+    // #1285 KK6c: bölge adı noktaların üstünde; Android'de (tappable yok) adın altındaki noktaya dokunuş adın kimliğiyle gelir.
+    // Hedef adın kutusuna değen işaretlerden (`bolgeAdiDokunusu`). #1506 Ürün madde 1: hangisine dokunulduğu bilinmiyorsa (birden
+    // çok aday) seçim yok, kamera adayların kutusuna yakınlaşır (#921 kamera süresi; hareketi azaltta anında).
+    if (kimlik && gorunen.some((p) => p.id === kimlik && p.v40Bicim === 'bolgeAdi')) {
+      const hedef = bolgeAdiDokunusu(gorunen, kimlik, bolge, olcu, konum, ekran.fontScale);
+      if (hedef) {
+        pinBas(hedef);
+        return;
+      }
+      const yakin = bolge ? bolgeAdiAdayBolgesi(bolgeAdiAdaylari(gorunen, kimlik, bolge, olcu, ekran.fontScale).map((a) => a.p.konum), bolge) : null;
+      if (yakin) {
+        ref.current?.animateToRegion({ latitude: yakin.merkez.lat, longitude: yakin.merkez.lng, latitudeDelta: yakin.latDelta, longitudeDelta: yakin.lngDelta }, kameraSuresi(hareketiAzaltMi()));
+      }
       return;
     }
     // #1118 KK3: gerçek konum noktası dokunulmaz; Android'de dokunuşu (koordinat = nokta) altındaki hapa, hap yoksa iOS'taki gibi

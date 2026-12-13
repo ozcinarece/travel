@@ -20,7 +20,12 @@ jest.mock('@/features/yerler/haritaV24', () => {
 });
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 // #920: pine dokununca açılan yer kartının açık / kapalı sorgusu (Google) testte istek atmaz.
-jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: () => ({ data: undefined }) }));
+// #1285 KK6a: bölge ya da kategori seçiliyken "Yakındaki diğer yerler" sorgusu hemen kurulur; burada QueryClient yok, sonuç boş.
+jest.mock('@/features/yerler/api', () => ({
+  ...jest.requireActual<object>('@/features/yerler/api'),
+  useTamYer: () => ({ data: undefined }),
+  useDigerYerler: () => ({ data: undefined, isError: false, isFetching: false }),
+}));
 // Harita: pinler kimlik + tür + rozet + numara; dokunulabilir.
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');

@@ -209,29 +209,29 @@ describe('#1285 v40 başlık satırı · HaritaListe', () => {
     expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
   });
 
-  it('Kategori panosu: "Yemek · 2 öneri" · "+ yakındaki her yer", bölüm gelince "+ yakındaki 3 yer"; açıklama satırı yok; tek istek', async () => {
+  it('Kategori panosu: "Yemek · 2 öneri" · "+ yakındaki 3 yer" (sürüklemeden); açıklama satırı yok; bölge + sekme başına tek istek', async () => {
     kur({ listede: (id) => id === 'p1' });
     bolgeSec('Bolu Merkez');
     fireEvent.press(screen.getByTestId('v40-cip-yemek'));
     baslikVar('Yemek · 2 öneri');
     expect(screen.queryByTestId('v40-aciklama')).toBeNull();
     expect(screen.queryByTestId('v40-uzak-aciklama')).toBeNull();
-    // Bölüm tembel (#1020 KK7): görünmeden istek yok, sayı yok.
-    expect(bilgi()).toBe(t('kesfet.v38.yakindakiHerYer'));
-    expect(digerCagrilari()).toHaveLength(0);
+    // #1285 KK6a: gri kipte (bölge ya da kategori seçili) sorgu bölüm görünmeden kurulur; sayı sürüklemeden gelir.
+    await bekle();
+    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi', 'yemek']);
+    expect(bilgi()).toBe('+ yakındaki 3 yer');
     fireEvent.press(tutamak());
     act(() => {
       screen.queryByTestId('diger-bolum')?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
       fireEvent(screen.getByTestId('v33-liste'), 'contentSizeChange', 390, 120 + 300 + 16);
     });
     await bekle();
-    expect(digerCagrilari()).toHaveLength(1);
-    expect(digerCagrilari()[0][1].body.diger).toBe('yemek');
     expect(bilgi()).toBe('+ yakındaki 3 yer');
     expect(tutamak().props.accessibilityLabel).toContain('Yemek, 2 öneri, aşağıda yakındaki 3 yer daha var');
     // Başlık sayısı satır sayısı kadar (Yemek: p2, p3), bilgi sayısı "Yakındaki diğer yerler" satırları kadar.
     expect(screen.getAllByTestId(/^diger-g\d$/).filter((n) => !/-(ad|ekle)-/.test(n.props.testID as string))).toHaveLength(3);
-    expect(digerCagrilari()).toHaveLength(1);
+    // KK6b: bölümün görünmesi ikinci bir istek yapmaz (bölge + sekme başına bir).
+    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi', 'yemek']);
   });
 
   it('sihirbaz (v40 üst alanı yok): bugünkü başlık ve "Listendekiler haritada ✓ ile"; açıklama cümlesi yok', () => {

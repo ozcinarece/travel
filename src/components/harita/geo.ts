@@ -837,7 +837,11 @@ export function v40SeciliMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapM
   return { lat: konum.lat + (k.ust / 2) * derecePx * Math.cos((konum.lat * Math.PI) / 180), lng: konum.lng + ((k.sag - k.sol) / 2) * derecePx };
 }
 
-/** v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > en sevilen > öneri > nokta > Google yeri > bölge adı. */
+/**
+ * v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > en sevilen > öneri > bölge adı > nokta > Google yeri.
+ * #1285 KK6c (kanvas `Harita_v40_Uzak`): uzakta bölge adı (beyaz haleli) noktaların üstünde, pinlerin altında (100 < z < 500); ada
+ * değen nokta gizlenmez, altında kalır (dokunuşu `bolgeAdiDokunusu`).
+ */
 export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
   switch (p.v40Bicim) {
     case 'otel':
@@ -852,7 +856,7 @@ export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
     case 'googleNokta':
       return 70;
     case 'bolgeAdi':
-      return 50;
+      return 400;
     default:
       return p.enSevilen ? 600 : 500;
   }
@@ -998,6 +1002,97 @@ export function noktaninAltindakiHap(pinler: readonly HaritaPini[], bolge: Harit
       return k.x1 <= 0 && k.x2 >= 0 && k.y1 <= 0 && k.y2 >= 0;
     });
   return altta.sort((a, b) => pinZ(b) - pinZ(a))[0]?.id ?? null;
+}
+
+/**
+ * #1285 KK6c: bölge adının kutusuna değen ve adın ALTINDA çizilen v40 işaretleri (nokta, gri Google yeri). Adın üstündeki pinler
+ * (otel, listende, adlı öneri, seçili; #1506 Ürün madde 2: `pinZ(p) < v40Z(ad)`) dokunuşu zaten kendileri alır, aday sayılmaz.
+ * Bölge bilinmiyorsa ya da kimlik bölge adı değilse boş.
+ */
+export function bolgeAdiAdaylari(
+  pinler: readonly HaritaPini[],
+  adId: string,
+  bolge: HaritaBolgesi | null,
+  ekran: { genislik: number; yukseklik: number },
+  fontScale = 1,
+): { p: HaritaPini; n: { x: number; y: number } }[] {
+  const ad = pinler.find((p) => p.id === adId && p.v40Bicim === 'bolgeAdi');
+  if (!ad || !bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return [];
+  const pxLat = ekran.yukseklik / bolge.latDelta;
+  const pxLng = ekran.genislik / bolge.lngDelta;
+  const adZ = v40Z(ad);
+  // Adın merkezine göre ekran noktası (px; y aşağı).
+  const xy = (k: Konum) => ({ x: (k.lng - ad.konum.lng) * pxLng, y: -(k.lat - ad.konum.lat) * pxLat });
+  const kutu = v40GovdeKutusu(ad, 0, 0, fontScale);
+  return pinler.flatMap((p) => {
+    if (p.tur !== 'v40' || p.v40Bicim === 'bolgeAdi' || p.id === adId || pinZ(p) >= adZ) return [];
+    const n = xy(p.konum);
+    const r = v40Yaricap(p);
+    return n.x + r > kutu.x1 && n.x - r < kutu.x2 && n.y + r > kutu.y1 && n.y - r < kutu.y2 ? [{ p, n }] : [];
+  });
+}
+
+/**
+ * #1506 Ürün madde 1: Android'de adın altında birden çok aday varken dokunuş hangisine olduğunu söylemez; kamera adayların
+ * kutusuna yakınlaşır (Google Haritalar gibi), noktalar ayrışınca tek dokunuşla seçilir. Açıklık: adayların kutusu her yanda kendi
+ * boyu kadar payla (adaylar ekranın ortasındaki üçte birde), en az zoom 18 açıklığı ve en az şimdiki açıklığın 1/8'i (tek
+ * dokunuşta en çok 3 zoom seviyesi; uzaktan zoom 18'e sıçramaz); sonra en çok şimdiki açıklığın yarısı (en az 1 seviye: hep
+ * yakınlaşır, son sınır bu). Zoom 18'de bile ayrışmayan adaylar burada değil, `bolgeAdiDokunusu`nda doğrudan seçilir.
+ */
+export function bolgeAdiAdayBolgesi(adaylar: readonly Konum[], simdi: HaritaBolgesi): { merkez: Konum; latDelta: number; lngDelta: number } | null {
+  if (adaylar.length < 2) return null;
+  const lat = adaylar.map((k) => k.lat);
+  const lng = adaylar.map((k) => k.lng);
+  const [lat1, lat2, lng1, lng2] = [Math.min(...lat), Math.max(...lat), Math.min(...lng), Math.max(...lng)];
+  const enAz = zoomDelta(18);
+  const delta = (aralik: number, simdiki: number) => Math.min(simdiki / 2, Math.max(enAz, simdiki / 8, aralik * 3));
+  return { merkez: { lat: (lat1 + lat2) / 2, lng: (lng1 + lng2) / 2 }, latDelta: delta(lat2 - lat1, simdi.latDelta), lngDelta: delta(lng2 - lng1, simdi.lngDelta) };
+}
+
+/**
+ * #1285 KK6c: bölge adı noktaların üstünde. Android'de işaretçinin `tappable`'ı yok: adın altındaki noktaya dokunuş adın
+ * işaretçisine (`identifier` = adın kimliği) düşer. Hedef, adın kutusuna değen v40 işaretlerinden (nokta, pin, gri Google yeri)
+ * seçilir:
+ * - dokunuşun gerçek koordinatı varsa (adın konumundan farklı) ona en yakın olan (eşitlikte pinZ yüksek olan);
+ * - koordinat adın konumuysa (Android onMarkerClick işaretçinin konumunu verir, dokunuş noktasını değil) yalnız tek aday varsa o;
+ *   birden çok aday varsa hangisine dokunulduğu bilinemez: seçim yok (`Harita.native` kamerayı adayların kutusuna yakınlaştırır,
+ *   `bolgeAdiAdayBolgesi`). Adaylar zoom 18'de bile 1 px'ten az ayrışıyorsa (aynı / çok yakın koordinat) yakınlaşma işe yaramaz:
+ *   pinZ'si en yüksek aday seçilir.
+ * Ada değen işaret yoksa ya da bölge bilinmiyorsa seçim yok (`null`).
+ */
+export function bolgeAdiDokunusu(
+  pinler: readonly HaritaPini[],
+  adId: string,
+  bolge: HaritaBolgesi | null,
+  ekran: { genislik: number; yukseklik: number },
+  dokunus: Konum | null,
+  fontScale = 1,
+): string | null {
+  const ad = pinler.find((p) => p.id === adId && p.v40Bicim === 'bolgeAdi');
+  if (!ad || !bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;
+  const adaylar = bolgeAdiAdaylari(pinler, adId, bolge, ekran, fontScale);
+  if (adaylar.length === 0) return null;
+  const gercek = !!dokunus && (Math.abs(dokunus.lat - ad.konum.lat) > 1e-9 || Math.abs(dokunus.lng - ad.konum.lng) > 1e-9);
+  if (!gercek || !dokunus) {
+    if (adaylar.length === 1) return adaylar[0].p.id;
+    // Şimdiki px aralığı zoom 18 ölçeğine çevrilir (açıklık oranı kadar büyür).
+    const olcek = bolge.latDelta / zoomDelta(18);
+    const xs = adaylar.map((a) => a.n.x);
+    const ys = adaylar.map((a) => a.n.y);
+    const aralik = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * olcek;
+    if (aralik >= 1) return null;
+    return adaylar.reduce((a, b) => (pinZ(b.p) > pinZ(a.p) ? b : a)).p.id;
+  }
+  const pxLat = ekran.yukseklik / bolge.latDelta;
+  const pxLng = ekran.genislik / bolge.lngDelta;
+  const t = { x: (dokunus.lng - ad.konum.lng) * pxLng, y: -(dokunus.lat - ad.konum.lat) * pxLat };
+  let enYakin: { id: string; d: number; z: number } | null = null;
+  for (const { p, n } of adaylar) {
+    const d = Math.hypot(n.x - t.x, n.y - t.y);
+    const z = pinZ(p);
+    if (!enYakin || d < enYakin.d - 1e-6 || (Math.abs(d - enYakin.d) <= 1e-6 && z > enYakin.z)) enYakin = { id: p.id, d, z };
+  }
+  return enYakin?.id ?? null;
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */
