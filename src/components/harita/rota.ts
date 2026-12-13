@@ -31,13 +31,15 @@ export function hapGlifAnahtari(p: Pick<HaritaPini, 'etiketIkon' | 'renk'>): str
 /** #59 §C: rota üstünde yön oku — konum + saat yönünde derece (0 = kuzey; ok görseli doğuya bakar, Harita -90 uygular). */
 export type YonOku = { id: string; konum: Konum; aci: number };
 
-/** Ok aralığı (ekran px), toplam üst sınır, pin merkezine en az uzaklık (px). */
-export const OK_ARALIGI_PX = 24;
+/** Ok aralığı (ekran px), toplam üst sınır, pin merkezine en az uzaklık (px). #312 KK3: aralık 24 → 64 px (native ve web aynı). */
+export const OK_ARALIGI_PX = 64;
 export const OK_EN_FAZLA = 80;
 export const OK_PIN_PAYI_PX = 20;
+/** #312 KK3: web çizgisindeki ok deseni (Google Maps `IconSequence`): ilk ok aralığın yarısında, sonra her `OK_ARALIGI_PX`'te. */
+export const WEB_OK_DESENI = { offset: `${OK_ARALIGI_PX / 2}px`, repeat: `${OK_ARALIGI_PX}px` } as const;
 
 /**
- * Seçili günün yürüyüş bacaklarına (kesik/ince/araba olmayan, soluk olmayan çizgiler) ~24 px aralıkla ok yerleştirir (#65).
+ * Seçili günün yürüyüş bacaklarına (kesik/ince/araba olmayan, soluk olmayan çizgiler) `OK_ARALIGI_PX` aralıkla ok yerleştirir (#65).
  * Hesap ekran pikselinde (bölge yalnız ölçek verir; merkez önemsiz → kaydırmada sonuç değişmez, yalnız zoom adımında
  * yeniden hesaplanır). Pinlerin 20 px yakınına ok konmaz. Toplam 80'i (OK_EN_FAZLA) aşarsa seyreltilir.
  */

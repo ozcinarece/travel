@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { bolgeHesapla } from '../geo';
-import { bacakEtiketPinleri, cizgiAnahtari, hapGlifAnahtari, OK_EN_FAZLA, rotaYuvaKatmanlari, SAYDAM, yonOklari, yuvaSayisi } from '../rota';
+import { bacakEtiketPinleri, cizgiAnahtari, hapGlifAnahtari, OK_ARALIGI_PX, OK_EN_FAZLA, rotaYuvaKatmanlari, SAYDAM, WEB_OK_DESENI, yonOklari, yuvaSayisi } from '../rota';
 import type { HaritaCizgisi, HaritaPini } from '../tipler';
 
 const roma = { lat: 41.9028, lng: 12.4964 };
@@ -10,11 +10,21 @@ const bolge = bolgeHesapla(roma, 0.02, 0.01);
 const ekran = { genislik: 400, yukseklik: 800 };
 const px = 0.000025;
 
+describe('#312 KK3: web ok deseni native aralıkla aynı', () => {
+  it('ilk ok 32 px, sonra her 64 px', () => {
+    expect(WEB_OK_DESENI).toEqual({ offset: '32px', repeat: '64px' });
+  });
+});
+
 describe('yonOklari (#59 §C)', () => {
-  it('doğuya giden 456 px bacakta ~24 px aralıkla oklar, açı 90°', () => {
+  it('doğuya giden 456 px bacakta 64 px aralıkla oklar (#312 KK3), açı 90°', () => {
     const c: HaritaCizgisi = { id: 'a', noktalar: [roma, { lat: roma.lat, lng: roma.lng + 456 * px }], renk: '#1f4fc2', opaklik: 0.9 };
     const oklar = yonOklari([c], [], bolge, ekran);
-    expect(oklar).toHaveLength(19);
+    // 32, 96, 160 … 416 px: 7 ok; ardışık iki ok arası 64 px.
+    expect(OK_ARALIGI_PX).toBe(64);
+    expect(oklar).toHaveLength(7);
+    expect((oklar[1].konum.lng - oklar[0].konum.lng) / px).toBeCloseTo(64, 3);
+    expect((oklar[0].konum.lng - roma.lng) / px).toBeCloseTo(32, 3);
     expect(oklar.every((o) => Math.abs(o.aci - 90) < 0.01)).toBe(true);
     // Kuzeye giden bacak 0°, güneye 180°.
     const kuzey: HaritaCizgisi = { ...c, id: 'k', noktalar: [roma, { lat: roma.lat + 100 * px, lng: roma.lng }] };
@@ -25,9 +35,10 @@ describe('yonOklari (#59 §C)', () => {
 
   it('pinlerin 20 px yakınına ok konmaz; kesik / ince / soluk çizgide ok yok', () => {
     const c: HaritaCizgisi = { id: 'a', noktalar: [roma, { lat: roma.lat, lng: roma.lng + 450 * px }], renk: '#1f4fc2', opaklik: 0.9 };
-    // #65: oklar 12, 36, 60… px'te (19 ok); 12 px'e pin koyunca 20 px içindeki ilk ok düşer (36 px'teki 24 px uzakta, kalır).
-    const pin: HaritaPini = { id: 'p', konum: { lat: roma.lat, lng: roma.lng + 12 * px }, renk: '#000', tur: 'durak' };
-    expect(yonOklari([c], [pin], bolge, ekran)).toHaveLength(18);
+    // #65 · #312 KK3: oklar 32, 96, 160… px'te (7 ok); 32 px'e pin koyunca 20 px içindeki ilk ok düşer (96 px'teki 64 px uzakta, kalır).
+    const pin: HaritaPini = { id: 'p', konum: { lat: roma.lat, lng: roma.lng + 32 * px }, renk: '#000', tur: 'durak' };
+    expect(yonOklari([c], [], bolge, ekran)).toHaveLength(7);
+    expect(yonOklari([c], [pin], bolge, ekran)).toHaveLength(6);
     expect(yonOklari([{ ...c, kesik: true }], [], bolge, ekran)).toHaveLength(0);
     // #65: araba bacağında ok yok.
     expect(yonOklari([{ ...c, arac: true }], [], bolge, ekran)).toHaveLength(0);

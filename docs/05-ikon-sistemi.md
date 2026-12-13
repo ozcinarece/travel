@@ -69,7 +69,7 @@ Listede, durak, otel ve seçili pinler her zoom'da tam boyutta çizilir.
 
 | Tür | Katmanlar |
 |---|---|
-| Yürüme (seçili gün) | gölge 11 dp `#0f0f0f` %12 · beyaz 9 dp · rota tonu 5,5 dp; yuvarlak uç ve köşe; **~24 px aralıkla** beyaz yön oku (sık, Google'ın yürüme görünümüne yakın) |
+| Yürüme (seçili gün) | gölge 11 dp `#0f0f0f` %12 · beyaz 9 dp · rota tonu 5,5 dp; yuvarlak uç ve köşe; **64 px aralıkla** beyaz yön oku (#312 KK3; önceden ~24 px) |
 | Araba (uzun bacak, >40 dk yürüme) | **v2.2 (#923 / #926):** Araba bacağı: kesik çizgi, rota tonu, 4,5 dp, oksuz; geometri araba yolunu izler (`drive_polyline`; hazır gezide `arac_polyline`), yoksa kuş uçuşu ve gün notu ("Yol çizgisi alınamadı; tahmini gösteriliyor."). Gölgesiz (#136: logodaki gibi kesik). Süre `drive_seconds`. Adı "araba"; taksi mi kendi aracı mı kullanıcı karar verir |
 | Diğer günler | **çizilmez.** Yalnız durakları soluk nokta olarak kalır (§2). v1.7'deki "3 dp %32" kalktı: boş gün planlarken başka günün rotası ekranı dolduruyordu (11 Eki cihaz incelemesi) |
 | Rota gelene kadar | gün rengi 3 dp, kesikli (kuş uçuşu); rota yüklenirken süre hapı olan yüzeylerde yürüme ve araba bacağında aynı (araba bacağının hapında araba glifi kalır). Hazır gezi haritasında (hap ve glif yok, satır gelmeyebilir) araba bacağı bu kurala girmez: rota tonunda 4,5 dp kesik kuş uçuşu (tahmini, #311 KK3). **Yalnız seçili gün için**; diğer günler için hiçbir zaman çizilmez |
