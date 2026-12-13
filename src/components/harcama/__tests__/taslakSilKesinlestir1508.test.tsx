@@ -23,10 +23,12 @@ jest.mock('@/lib/oturum', () => ({
 jest.mock('@/features/yol/olay', () => ({ yolOlayiYaz: () => undefined }));
 /** Sil onayı: varsayılan hemen "evet"; bir testte elle bırakılır. */
 let mockOnaySay = 0;
+let mockOnayBasligi = '';
 let mockOnayCevabi: () => Promise<boolean> = async () => true;
 jest.mock('@/lib/onay', () => ({
-  onayIste: () => {
+  onayIste: (baslik: string) => {
     mockOnaySay += 1;
+    mockOnayBasligi = baslik;
     return mockOnayCevabi();
   },
 }));
@@ -323,6 +325,7 @@ describe('#1515 KK1 aynı karede iki Sil basışı', () => {
       await Promise.resolve();
     });
     expect(mockOnaySay).toBe(2);
+    expect(mockOnayBasligi).toBe(t('harcama.taslak.silBaslik'));
     await act(async () => birak());
     await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.silindi')));
     expect(mockSil).toBe(1);
@@ -336,7 +339,7 @@ describe('#1515 KK2–KK3 bildirim metinleri', () => {
   });
 
   it('kesinleşmeden önceki hal "taslak", kesinleşmiş hal "harcama" diye geçer', () => {
-    const oncesi = ['kesinlesmediSilinmedi', 'kesinlestirPasif', 'silPasif', 'silindi', 'silinemedi'] as const;
+    const oncesi = ['silBaslik', 'kesinlesmediSilinmedi', 'kesinlestirPasif', 'silPasif', 'silindi', 'silinemedi'] as const;
     const sonrasi = ['kesinlesti', 'kesinlestiSilinmedi', 'kesinlestigiIcinSilinmedi'] as const;
     for (const a of oncesi) {
       const m = t(`harcama.taslak.${a}`).toLocaleLowerCase('tr');

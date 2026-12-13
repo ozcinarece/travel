@@ -84,7 +84,8 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
     // #1508 KK2: o durumda onaydaki Sil sessiz kalmaz; aşağıdaki bildirimler.
     if (!harcama || kesinlesiyor.current || siliniyor.current) return;
     const sayac = kesinlesmeSayaci.current;
-    const onay = await onayIste(t('harcama.form.silBaslik'), t('harcama.form.silMetin'), t('harcama.taslak.sil'), t('genel.vazgec'));
+    // #1515 KK3: onay başlığı da "taslak" der (HarcamaFormu'nun ortak "Harcama silinsin mi?" başlığı değil).
+    const onay = await onayIste(t('harcama.taslak.silBaslik'), t('harcama.form.silMetin'), t('harcama.taslak.sil'), t('genel.vazgec'));
     if (!onay) return;
     if (kesinlesmeSayaci.current !== sayac) {
       // #1508 KK2: onay açıkken kesinleştirme başladı; Sil sessizce kaybolmasın.
