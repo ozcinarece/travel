@@ -239,38 +239,7 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
   );
 }
 
-/** #139 KK7: konaklama yokken Program'da gün kartlarının altında kesik çizgili şerit — "Otel ekle · gün otelden başlasın". */
-export function OtelSeridi({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.serit, pressed && { opacity: 0.8 }]}>
-      <View style={s.seritIkon}>
-        <Ikon ad="ev" boyut={16} renk={renk.zemin} kalinlik={2.4} />
-      </View>
-      <Text style={s.seritMetin} numberOfLines={1}>
-        {t('program.otelSerit')}
-      </Text>
-      <Ikon ad="yeni" boyut={18} renk={renk.ana} kalinlik={2.6} />
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
-  serit: {
-    marginBottom: 8,
-    minHeight: 44,
-    paddingLeft: 7,
-    paddingRight: 14,
-    borderRadius: kose.cip,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#b4bbd3',
-    backgroundColor: renk.zemin,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  seritIkon: { width: 30, height: 30, borderRadius: 10, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
-  seritMetin: { flex: 1, fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
   baslik: { ...baslikStili(olcek.kart + 1), lineHeight: 28, color: renk.metin },
   metin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 22, color: renk.ikincil },
   arama: { height: 52, paddingHorizontal: 16, borderRadius: kose.dugme, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 10 },

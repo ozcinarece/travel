@@ -1165,6 +1165,18 @@ describe('#667 KK1: Planın hazır tam ekranı', () => {
     expect(ekran.queryByText(/seni .*çağırıyor$/)).toBeNull();
     expect(ekran.getByText('3. günü birlikte dolduralım')).toBeTruthy();
   });
+
+  // #1447 KK4 (#530, `Plan_v13_Hazir`): kart yalnız ilk adla yazar; avatar harfi değişmez.
+  it('#1447 KK4: davet eden ilk adla ("Test seni Bolu\'ya çağırıyor"); avatar harfi aynı', async () => {
+    const r = await hazirCiz(undefined, (f) => {
+      f.trips = (f.trips as { city_label: string }[]).map((x) => ({ ...x, city_label: 'Bolu' }));
+      f.members = (f.members as { user_id: string; display_name: string }[]).map((u) => (u.user_id === 'ben' ? { ...u, display_name: 'Test Kullanıcı' } : u));
+    });
+    const ekran = within(r.getByTestId('plan-hazir'));
+    expect(ekran.getByText("Test seni Bolu'ya çağırıyor")).toBeTruthy();
+    expect(ekran.queryByText(/Test Kullanıcı seni/)).toBeNull();
+    expect(within(ekran.getByLabelText('Test Kullanıcı')).getByText('T')).toBeTruthy();
+  });
 });
 
 // #1122 KK2: gezi modu (bugün) haritası rota isteklerini sürdürür; dosyanın sonunda, diğer testlerin zamanlamasını etkilemesin.

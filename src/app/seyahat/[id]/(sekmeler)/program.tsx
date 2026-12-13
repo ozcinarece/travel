@@ -19,7 +19,7 @@ import { GunBasligi, gunOzetAdaylari } from '@/components/program/GunBasligi';
 import { GunKartlari, gunEtiketKisa, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { HaritaUyariSatiri } from '@/components/program/HaritaUyariSatiri';
-import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
+import { OtelSayfasi } from '@/components/program/OtelSayfasi';
 import { OtelUcSatiri } from '@/components/program/OtelUcSatiri';
 import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
@@ -64,6 +64,7 @@ import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
+import { ilkAd } from '@/features/paylasim/baslik';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -274,16 +275,11 @@ function ProgramSekmesi({
     const z = setTimeout(() => setHazirBildirim(null), 2800);
     return () => clearTimeout(z);
   }, [hazirBildirim]);
-  const [otelSeritGizli, setOtelSeritGizli] = useState<boolean | null>(null);
   const [nereKaliyorAcik, setNereKaliyorAcik] = useState(!!otelAcik);
   const tumGunlereOtel = useTumGunlereOtel(seyahat.id);
-  useEffect(() => {
-    AsyncStorage.getItem(OTEL_SERIT_ONEKI + seyahat.id)
-      .then((v) => setOtelSeritGizli(v === '1'))
-      .catch(() => setOtelSeritGizli(false));
-  }, [seyahat.id]);
+  // #1447 KK1: haritanın üstündeki otel şeridi kalktı (tek giriş listedeki başlangıç satırı); "Şimdi değil" kaydı Gezi sayfasının
+  // Sıradaki adımı için cihazda kalır (#181, `OTEL_SERIT_ONEKI`).
   const otelSeridiniGizle = () => {
-    setOtelSeritGizli(true);
     AsyncStorage.setItem(OTEL_SERIT_ONEKI + seyahat.id, '1').catch(() => {});
   };
   const durakGuncelle = useDurakGuncelle(seyahat.id);
@@ -500,7 +496,6 @@ function ProgramSekmesi({
     const m = d ? mekanIle.get(d.place_ref) : undefined;
     return m ? adGoster(m) : '…';
   };
-  const otelSeridi = konaklamalar.length === 0 && otelSeritGizli === false && gunler.length > 0;
   const uyeAdi = (uid: string | null) => {
     if (!uid) return '';
     if (uid === session?.user.id) return t('seyahatler.sen');
@@ -1917,7 +1912,9 @@ function ProgramSekmesi({
   // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.
   const benSira = uyeListesi.findIndex((u) => u.user_id === session?.user.id);
   const ben = benSira >= 0 ? uyeListesi[benSira] : undefined;
-  const davetEden = ben?.display_name ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(ben.display_name, seyahat.city_label) } : null;
+  // #1447 KK4: kartta yalnız ilk ad (#530, kanvas `Plan_v13_Hazir` "Ece seni İzmir'e çağırıyor"); avatar harfi tam addan.
+  const benIlkAd = ilkAd(ben?.display_name);
+  const davetEden = ben?.display_name && benIlkAd ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(benIlkAd, seyahat.city_label) } : null;
   // Ekran göründü (Modal `onShow`; iOS'ta kayma animasyonu bitti): paylaşım ancak bundan sonra açılır.
   const [hazirGorundu, setHazirGorundu] = useState(false);
   // X ve "Plana geç" (Android geri dahil): Plan genel bakış.
@@ -2076,7 +2073,6 @@ function ProgramSekmesi({
               />
             )}
             {geriBandi}
-            {otelSeridi ? <OtelSeridi onPress={() => setNereKaliyorAcik(true)} /> : null}
           </View>
         }
         altSayfaGizli={!!seciliMekan || (geziModu ? geziKartiAcik : !!acikKart)}
