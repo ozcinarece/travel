@@ -1005,12 +1005,56 @@ export function noktaninAltindakiHap(pinler: readonly HaritaPini[], bolge: Harit
 }
 
 /**
+ * #1285 KK6c: bölge adının kutusuna değen ve adın ALTINDA çizilen v40 işaretleri (nokta, gri Google yeri). Adın üstündeki pinler
+ * (otel, listende, adlı öneri, seçili; #1506 Ürün madde 2: `pinZ(p) < v40Z(ad)`) dokunuşu zaten kendileri alır, aday sayılmaz.
+ * Bölge bilinmiyorsa ya da kimlik bölge adı değilse boş.
+ */
+export function bolgeAdiAdaylari(
+  pinler: readonly HaritaPini[],
+  adId: string,
+  bolge: HaritaBolgesi | null,
+  ekran: { genislik: number; yukseklik: number },
+  fontScale = 1,
+): { p: HaritaPini; n: { x: number; y: number } }[] {
+  const ad = pinler.find((p) => p.id === adId && p.v40Bicim === 'bolgeAdi');
+  if (!ad || !bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return [];
+  const pxLat = ekran.yukseklik / bolge.latDelta;
+  const pxLng = ekran.genislik / bolge.lngDelta;
+  const adZ = v40Z(ad);
+  // Adın merkezine göre ekran noktası (px; y aşağı).
+  const xy = (k: Konum) => ({ x: (k.lng - ad.konum.lng) * pxLng, y: -(k.lat - ad.konum.lat) * pxLat });
+  const kutu = v40GovdeKutusu(ad, 0, 0, fontScale);
+  return pinler.flatMap((p) => {
+    if (p.tur !== 'v40' || p.v40Bicim === 'bolgeAdi' || p.id === adId || pinZ(p) >= adZ) return [];
+    const n = xy(p.konum);
+    const r = v40Yaricap(p);
+    return n.x + r > kutu.x1 && n.x - r < kutu.x2 && n.y + r > kutu.y1 && n.y - r < kutu.y2 ? [{ p, n }] : [];
+  });
+}
+
+/**
+ * #1506 Ürün madde 1: Android'de adın altında birden çok aday varken dokunuş hangisine olduğunu söylemez; kamera adayların
+ * kutusuna yakınlaşır (Google Haritalar gibi), noktalar ayrışınca tek dokunuşla seçilir. Kutu her yanda kendi boyu kadar payla
+ * (adaylar ekranın ortasındaki üçte birde) ve en az zoom 18 açıklığıyla; şimdiki açıklığın yarısından büyük olmaz (hep yakınlaşır).
+ */
+export function bolgeAdiAdayBolgesi(adaylar: readonly Konum[], simdi: HaritaBolgesi): { merkez: Konum; latDelta: number; lngDelta: number } | null {
+  if (adaylar.length < 2) return null;
+  const lat = adaylar.map((k) => k.lat);
+  const lng = adaylar.map((k) => k.lng);
+  const [lat1, lat2, lng1, lng2] = [Math.min(...lat), Math.max(...lat), Math.min(...lng), Math.max(...lng)];
+  const enAz = zoomDelta(18);
+  const delta = (aralik: number, simdiki: number) => Math.max(enAz, Math.min(aralik * 3, simdiki / 2));
+  return { merkez: { lat: (lat1 + lat2) / 2, lng: (lng1 + lng2) / 2 }, latDelta: delta(lat2 - lat1, simdi.latDelta), lngDelta: delta(lng2 - lng1, simdi.lngDelta) };
+}
+
+/**
  * #1285 KK6c: bölge adı noktaların üstünde. Android'de işaretçinin `tappable`'ı yok: adın altındaki noktaya dokunuş adın
  * işaretçisine (`identifier` = adın kimliği) düşer. Hedef, adın kutusuna değen v40 işaretlerinden (nokta, pin, gri Google yeri)
  * seçilir:
  * - dokunuşun gerçek koordinatı varsa (adın konumundan farklı) ona en yakın olan (eşitlikte pinZ yüksek olan);
  * - koordinat adın konumuysa (Android onMarkerClick işaretçinin konumunu verir, dokunuş noktasını değil) yalnız tek aday varsa o;
- *   birden çok aday varsa hangisine dokunulduğu bilinemez: seçim yok.
+ *   birden çok aday varsa hangisine dokunulduğu bilinemez: seçim yok (`Harita.native` kamerayı adayların kutusuna yakınlaştırır,
+ *   `bolgeAdiAdayBolgesi`).
  * Ada değen işaret yoksa ya da bölge bilinmiyorsa seçim yok (`null`).
  */
 export function bolgeAdiDokunusu(
@@ -1023,21 +1067,13 @@ export function bolgeAdiDokunusu(
 ): string | null {
   const ad = pinler.find((p) => p.id === adId && p.v40Bicim === 'bolgeAdi');
   if (!ad || !bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;
-  const pxLat = ekran.yukseklik / bolge.latDelta;
-  const pxLng = ekran.genislik / bolge.lngDelta;
-  // Adın merkezine göre ekran noktası (px; y aşağı).
-  const xy = (k: Konum) => ({ x: (k.lng - ad.konum.lng) * pxLng, y: -(k.lat - ad.konum.lat) * pxLat });
-  const kutu = v40GovdeKutusu(ad, 0, 0, fontScale);
-  const adaylar = pinler.flatMap((p) => {
-    if (p.tur !== 'v40' || p.v40Bicim === 'bolgeAdi' || p.id === adId) return [];
-    const n = xy(p.konum);
-    const r = v40Yaricap(p);
-    return n.x + r > kutu.x1 && n.x - r < kutu.x2 && n.y + r > kutu.y1 && n.y - r < kutu.y2 ? [{ p, n }] : [];
-  });
+  const adaylar = bolgeAdiAdaylari(pinler, adId, bolge, ekran, fontScale);
   if (adaylar.length === 0) return null;
   const gercek = !!dokunus && (Math.abs(dokunus.lat - ad.konum.lat) > 1e-9 || Math.abs(dokunus.lng - ad.konum.lng) > 1e-9);
   if (!gercek || !dokunus) return adaylar.length === 1 ? adaylar[0].p.id : null;
-  const t = xy(dokunus);
+  const pxLat = ekran.yukseklik / bolge.latDelta;
+  const pxLng = ekran.genislik / bolge.lngDelta;
+  const t = { x: (dokunus.lng - ad.konum.lng) * pxLng, y: -(dokunus.lat - ad.konum.lat) * pxLat };
   let enYakin: { id: string; d: number; z: number } | null = null;
   for (const { p, n } of adaylar) {
     const d = Math.hypot(n.x - t.x, n.y - t.y);

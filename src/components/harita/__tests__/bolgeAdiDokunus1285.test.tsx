@@ -8,7 +8,7 @@ import type { ComponentType } from 'react';
 import { Platform } from 'react-native';
 
 import { v40BolgeAdiPini } from '../cekirdek/pinler';
-import { bolgeAdiDokunusu, bolgeHesapla } from '../geo';
+import { bolgeAdiAdayBolgesi, bolgeAdiDokunusu, bolgeHesapla } from '../geo';
 import type { HaritaPini, HaritaProps } from '../tipler';
 
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
@@ -22,12 +22,13 @@ type NativeP = {
   onRegionChangeComplete?: (b: Koordinat & { latitudeDelta: number; longitudeDelta: number }) => void;
   onMapReady?: () => void;
 };
-const mockNative: { son: NativeP } = { son: {} };
+type Bolge = Koordinat & { latitudeDelta: number; longitudeDelta: number };
+const mockNative: { son: NativeP; kamera: [Bolge, number | undefined][] } = { son: {}, kamera: [] };
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const react = jest.requireActual<typeof import('react')>('react');
   const MapView = react.forwardRef((p: NativeP & { children?: unknown }, ref) => {
-    react.useImperativeHandle(ref, () => ({ animateToRegion: () => undefined, animateCamera: () => undefined, fitToCoordinates: () => undefined, pointForCoordinate: async () => ({ x: 0, y: 0 }) }));
+    react.useImperativeHandle(ref, () => ({ animateToRegion: (b: Bolge, sure?: number) => mockNative.kamera.push([b, sure]), animateCamera: () => undefined, fitToCoordinates: () => undefined, pointForCoordinate: async () => ({ x: 0, y: 0 }) }));
     mockNative.son = p;
     return <View>{p.children as never}</View>;
   });
@@ -48,6 +49,8 @@ const MERKEZ = { lat: 40.47, lng: 31.21 };
 const DELTA = 0.04;
 const AD = v40BolgeAdiPini('ba:mudurnu', MERKEZ, 'MUDURNU');
 const nokta = (id: string, dLng: number, dLat = 0): HaritaPini => ({ id, tur: 'v40', v40Bicim: 'nokta', konum: { lat: MERKEZ.lat + dLat, lng: MERKEZ.lng + dLng }, renk: '#E8833A' });
+/** Adın üstünde çizilen adlı öneri pini (z 500). */
+const oneriPini = (id: string, dLng: number): HaritaPini => ({ id, tur: 'v40', v40Bicim: 'pin', konum: { lat: MERKEZ.lat, lng: MERKEZ.lng + dLng }, renk: '#E8833A', etiket: 'Öneri' });
 
 describe('#1285 KK6c bolgeAdiDokunusu (saf)', () => {
   // 400 pt ekranda 0,04° → 1° = 10 000 pt. MUDURNU kutusu ~±35 pt yatay, ±8 pt dikey.
@@ -76,6 +79,22 @@ describe('#1285 KK6c bolgeAdiDokunusu (saf)', () => {
     expect(bolgeAdiDokunusu([AD, SAG], SAG.id, bolge, ekran, MERKEZ)).toBeNull();
   });
 
+  it('#1506 madde 2: adın üstündeki adlı öneri pini aday sayılmaz; altındaki tek nokta seçilir', () => {
+    const pin = oneriPini('o:pin', -20 / 10000);
+    expect(bolgeAdiDokunusu([AD, pin, SAG], AD.id, bolge, ekran, MERKEZ)).toBe('o:sag');
+  });
+
+  it('#1506 madde 1: iki adayın bölgesi ikisini de kapsar ve şimdikinden yakındır; tek adayda bölge yok', () => {
+    const b = bolgeAdiAdayBolgesi([SOL.konum, SAG.konum], bolge!);
+    expect(b).not.toBeNull();
+    for (const k of [SOL.konum, SAG.konum]) {
+      expect(Math.abs(k.lat - b!.merkez.lat)).toBeLessThanOrEqual(b!.latDelta / 2);
+      expect(Math.abs(k.lng - b!.merkez.lng)).toBeLessThanOrEqual(b!.lngDelta / 2);
+    }
+    expect(b!.lngDelta).toBeLessThan(DELTA);
+    expect(bolgeAdiAdayBolgesi([SAG.konum], bolge!)).toBeNull();
+  });
+
   it('ada dikeyde değmeyen nokta aday değil', () => {
     const ust = nokta('o:ust', 0, 30 / 10000);
     expect(bolgeAdiDokunusu([AD, ust], AD.id, bolge, ekran, MERKEZ)).toBeNull();
@@ -85,6 +104,7 @@ describe('#1285 KK6c bolgeAdiDokunusu (saf)', () => {
 describe('#1285 KK6c Harita.native: bölge adı işaretçisine dokunuş', () => {
   const ilkOS = Platform.OS;
   beforeEach(() => {
+    mockNative.kamera = [];
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
   });
   afterEach(() => {
@@ -127,12 +147,31 @@ describe('#1285 KK6c Harita.native: bölge adı işaretçisine dokunuş', () => 
     bas(adIsaretcisi());
     expect(onPinBas).toHaveBeenCalledTimes(1);
     expect(onPinBas).toHaveBeenCalledWith(SAG.id);
+    expect(mockNative.kamera).toHaveLength(0);
   });
 
-  it('Android: adın altında iki nokta varken (dokunuş noktası bilinmiyor) seçim yok; gerçek koordinat gelirse ona en yakını', () => {
+  it('#1506 madde 2 · Android: adın üstündeki adlı öneri pini ve altında tek nokta varken nokta seçilir', () => {
+    const onPinBas = kur([AD, oneriPini('o:pin', -0.0005), SAG]);
+    bas(adIsaretcisi());
+    expect(onPinBas).toHaveBeenCalledTimes(1);
+    expect(onPinBas).toHaveBeenCalledWith(SAG.id);
+  });
+
+  it('Android: adın altında iki nokta varken (dokunuş noktası bilinmiyor) seçim yok, kamera ikisini kapsayan bölgeye yakınlaşır; gerçek koordinat gelirse ona en yakını', () => {
     const onPinBas = kur([AD, SOL, SAG]);
+    mockNative.kamera = [];
     bas(adIsaretcisi());
     expect(onPinBas).not.toHaveBeenCalled();
+    // #1506 madde 1: tek kamera hareketi, #921 süresiyle (≤ 350 ms); bölge iki adayı kapsar ve şimdikinden dar.
+    expect(mockNative.kamera).toHaveLength(1);
+    const [b, sure] = mockNative.kamera[0];
+    expect(sure).toBeLessThanOrEqual(350);
+    for (const n of [SOL, SAG]) {
+      expect(Math.abs(n.konum.lat - b.latitude)).toBeLessThanOrEqual(b.latitudeDelta / 2);
+      expect(Math.abs(n.konum.lng - b.longitude)).toBeLessThanOrEqual(b.longitudeDelta / 2);
+    }
+    expect(b.longitudeDelta).toBeLessThan(DELTA);
+    mockNative.kamera = [];
     bas(adIsaretcisi(), { latitude: MERKEZ.lat, longitude: MERKEZ.lng - 0.0004 });
     expect(onPinBas).toHaveBeenCalledTimes(1);
     expect(onPinBas).toHaveBeenCalledWith(SOL.id);

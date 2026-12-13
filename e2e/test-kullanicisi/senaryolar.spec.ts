@@ -433,7 +433,14 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('3-harita', 'Liste = nokta + pin + gri pin', async () => {
       const listeKutusu = sayfa.getByTestId('v33-liste').filter({ visible: true }).first();
       // #1285 KK6a · KK6d: gri işaretler liste kaydırılmadan (alt sayfa sürüklenmeden) gelir; sayı kaydırmadan önce okunur.
-      const griOnce = await page.locator('[data-testid="harita-liste"] [data-testid^="harita-diger-"]').count();
+      // #1506 Ürün madde 3: sorgu henüz yanıt vermemiş olabilir; saymadan önce en çok 3 sn gri işaret beklenir. Bölüm yoksa
+      // (gri işaret hiç gelmeyecekse) bekleme sessizce biter, karar aşağıda satır sayısıyla verilir.
+      const griIsaretleri = page.locator('[data-testid="harita-liste"] [data-testid^="harita-diger-"]');
+      await expect
+        .poll(() => griIsaretleri.count(), { timeout: 3_000 })
+        .toBeGreaterThan(0)
+        .catch(() => undefined);
+      const griOnce = await griIsaretleri.count();
       const kimlikler = await listeKimlikleri(listeKutusu);
       if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
       // Kaydırma bölümün satırlarını çizdirdi; satırlar yeniden okunur.
