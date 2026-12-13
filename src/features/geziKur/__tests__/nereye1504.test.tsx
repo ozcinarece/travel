@@ -19,7 +19,9 @@ jest.mock('@/features/icerik/sehirKapaklari', () => ({
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 // #1504 KK2c: `il_sehir_kimlikleri` RPC'si (gerçek `useIlKimlikleri`, sahte istemci).
 type KimlikSatiri = { il_slug: string; place_id: string | null; tz: string | null; ulke_kodu: string | null; lat: number | null; lng: number | null; google_fetched_at: string | null };
-const BOLU_KIMLIGI: KimlikSatiri = { il_slug: 'bolu', place_id: 'ChIJ_test_bolu', tz: 'Europe/Istanbul', ulke_kodu: 'TR', lat: 40.73, lng: 31.6, google_fetched_at: '2026-12-10T00:00:00.000Z' };
+// Damga test anına göre (2 gün önce): sabit tarih 30 gün sonra eskir ve konum boşalırdı.
+const TAZE_DAMGA = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+const BOLU_KIMLIGI: KimlikSatiri = { il_slug: 'bolu', place_id: 'ChIJ_test_bolu', tz: 'Europe/Istanbul', ulke_kodu: 'TR', lat: 40.73, lng: 31.6, google_fetched_at: TAZE_DAMGA };
 const mockRpc = jest.fn(async (_ad: string): Promise<{ data: KimlikSatiri[] | null; error: Error | null }> => ({ data: [BOLU_KIMLIGI], error: null }));
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: (ad: string) => mockRpc(ad) } }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
@@ -93,13 +95,14 @@ describe('#1504 KK5 rehberli (yayındaki sehirler satırı olan) il', () => {
     expect(onKendi).toHaveBeenCalledTimes(1);
     expect(mockAdla).not.toHaveBeenCalled();
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
-    // Yazarken de Google'a gidilmedi (kendi verimizde eşleşme var).
+    // Yazarken de Google'a gidilmedi (kendi verimizde eşleşme var). Dolaylı ölçü: ekran `useSehirOnerileri`'ni her çizimde çağırır,
+    // Autocomplete kapalıyken boş metinle; boş olmayan bir metinle çağrı, Google'a giden bir öneri isteği demek.
     expect(mockGoogleIstegi).not.toHaveBeenCalledWith(expect.stringMatching(/./));
   });
 });
 
 describe('#1504 KK2c · KK5 il listesi yayında, şehir satırı taslak (üretimdeki Bolu)', () => {
-  const BOLU_SECIMI = { place_id: 'ChIJ_test_bolu', ad: 'Bolu', ikincil: '', lat: 40.73, lng: 31.6, tz: 'Europe/Istanbul', country_code: 'TR', google_fetched_at: '2026-12-10T00:00:00.000Z' };
+  const BOLU_SECIMI = { place_id: 'ChIJ_test_bolu', ad: 'Bolu', ikincil: '', lat: 40.73, lng: 31.6, tz: 'Europe/Istanbul', country_code: 'TR', google_fetched_at: TAZE_DAMGA };
   beforeEach(() => {
     mockSehirler = [];
   });
@@ -115,7 +118,8 @@ describe('#1504 KK2c · KK5 il listesi yayında, şehir satırı taslak (üretim
     expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI }, undefined);
     expect(mockAdla).not.toHaveBeenCalled();
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
-    // KK3: tek RPC (kendi veritabanımız), dokunuşta yeni istek yok; Google'a istek yok.
+    // KK3: tek RPC (kendi veritabanımız), dokunuşta yeni istek yok; Google'a istek yok (`adlaSehirSecimi` çağrılmadı; Autocomplete
+    // için dolaylı ölçü: `useSehirOnerileri` yalnız boş metinle, yani kapalı çağrıldı).
     expect(mockRpc).toHaveBeenCalledTimes(1);
     expect(mockRpc).toHaveBeenCalledWith('il_sehir_kimlikleri');
     expect(mockGoogleIstegi).not.toHaveBeenCalledWith(expect.stringMatching(/./));
