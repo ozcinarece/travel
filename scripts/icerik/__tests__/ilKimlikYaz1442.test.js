@@ -286,6 +286,47 @@ describe('#1442 KK3d-1 yeniden bulma', () => {
     }
   });
 
+  it('#1488 KK3: bir kez konumu sorulan aday sonraki turda yeniden sorulmaz', async () => {
+    const v = {
+      ...bulVeri,
+      oneriler: [
+        { sira: 7, ad: 'Kale', osm: 'node/7', place_id: 'ChIJ_eski_00007' },
+        { sira: 8, ad: 'Hamam', osm: 'node/8', place_id: 'ChIJ_eski_00008' },
+      ],
+    };
+    const ko = new Map([7, 8].map((n) => [`node/${n}`, OSM]));
+    // o7'nin 1. adayı o8'in 2. adayı: 1. turda sorulur, 2. turda önbellekten okunur.
+    const idler = {
+      Kale: ['ChIJ_ortak_0078', 'ChIJ_yakin_0007'],
+      Hamam: ['ChIJ_uzak_0008a', 'ChIJ_ortak_0078', 'ChIJ_yakin_0008'],
+    };
+    const yer = {
+      ChIJ_ortak_0078: kuzey(OSM, 400),
+      ChIJ_yakin_0007: kuzey(OSM, 20),
+      ChIJ_uzak_0008a: kuzey(OSM, 300),
+      ChIJ_yakin_0008: kuzey(OSM, 30),
+    };
+    const konumCagrilari = [];
+    const fn = async (g) => {
+      if (g.islem === 'kimlik') return { sonuclar: g.sorgular.map((s) => ({ sorgu: s.metin, idler: idler[s.metin] ?? [] })) };
+      konumCagrilari.push(g.idler);
+      return { yerler: g.idler.map((id) => ({ place_id: id, ...yer[id] })) };
+    };
+    const r = await ilKimlikYenidenBul({ veri: v, osmKonumlari: ko, bul: [7, 8], googleFn: fn });
+    expect(r.sonuclar.map((s) => [s.kod, s.durum, s.yeni ?? null])).toEqual([
+      ['o7', 'yeni', 'ChIJ_yakin_0007'],
+      ['o8', 'yeni', 'ChIJ_yakin_0008'],
+    ]);
+    const hepsi = konumCagrilari.flat();
+    expect(hepsi.filter((id) => id === 'ChIJ_ortak_0078')).toHaveLength(1);
+    expect(konumCagrilari).toEqual([
+      ['ChIJ_ortak_0078', 'ChIJ_uzak_0008a'],
+      ['ChIJ_yakin_0007'],
+      ['ChIJ_yakin_0008'],
+    ]);
+    expect(r.konumIstek).toBe(hepsi.length);
+  });
+
   it('istek denetimi', () => {
     expect(bulIstegiHatasi({ bul: [1, 2], koru: [2] })).toBeNull();
     expect(bulIstegiHatasi({ bul: [] })).toMatch('istek.bul');
