@@ -10409,7 +10409,7 @@ reset role;
 update public.il_oneriler set google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_1545_elle';
 do $$ begin
   assert public.il_konum_bosalt(30) >= 1, '#1545: 30 günü geçen konum boşalır';
-  assert (select lat is null and merkeze_km = 4 from public.il_oneriler where place_id = 'ChIJ_1545_elle'),
+  assert (select lat is null and merkeze_km = 4 and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1545_elle'),
     '#1545 KK1: konum boşalınca elle eklenen merkeze_km kalır';
 end $$;
 -- Konum ekleme anında biliniyorsa (admin konumla yazar) aynı hesap; merkezi bilinmeyen ilde (merkeze_km ≤ 2 konumlu yer yok) boş.
