@@ -69,7 +69,7 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   // YALNIZ o37 (Mudurnu Demirciler Caddesi) yüzünden. o37'nin place_id'si başka bir yere çıkıyordu (KK3b, null); caddesi OSM'de
   // bu adla bulunamadı (`osm` koşuları 48993129860, 48993461763, 48993139785, 48993473536). Konumu doğrulanmayan satır ne listede
   // ne haritada (liste = harita, #1056): `icerik/iller/bolu.json` o37 `gorunur: false`. OSM'de cadde düzeltilirse `osm` yeniden
-  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve bu sayılar 46 / 8'e döner.
+  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve Mudurnu 8'e döner (Bolu toplamı 44; o6/o48 kimliksiz, aşağıdaki sayı testi).
   it('Bolu: Merkez, Abant, Gölcük, Mudurnu, Göynük (Merkez önde); her hap ≥ 3 yer', () => {
     const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Abant', 'Gölcük', 'Mudurnu', 'Göynük']);
@@ -95,7 +95,7 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
     }
   });
 
-  it('ilçesi bütünüyle ince grup hap olmaz (Mengen 4, Seben, Kıbrıscık, Gerede, Yeniçağa); yerleri "Tüm Bolu"da', () => {
+  it('ilçesi bütünüyle ince grup hap olmaz (Mengen 3, Seben, Kıbrıscık, Gerede, Yeniçağa); yerleri "Tüm Bolu"da', () => {
     const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     const ilcesi = (id: string) => BOLU.find((y) => y.place_id === id)!.ilce;
     for (const ince of ['Mengen', 'Seben', 'Kıbrıscık', 'Gerede', 'Yeniçağa']) expect(bolgeler.some((b) => b.yerler.every((id) => ilcesi(id) === ince))).toBe(false);
@@ -242,13 +242,16 @@ describe('#1057 ek (b): "Tüm {il}" açılışında hiçbir öneri gizlenmez (se
     expect(a.pinler.some((p) => p.id.startsWith('b:'))).toBe(false);
   });
 
-  // #1442: 46 → 45 yalnız o37 `gorunur: false` yüzünden (gerekçe yukarıda, "Bolu: Merkez, Abant…" testinin üstünde).
-  it('Bolu: görünür pin + hap sayıları toplamı = öneri sayısı (45); her pin ve hap görünür alanda', () => {
+  // #1442: 46 → 45 o37 `gorunur: false` yüzünden (gerekçe yukarıda, "Bolu: Merkez, Abant…" testinin üstünde); 45 → 43 o6 ve o48
+  // kimliksiz olduğu için (`icerik/iller/bolu.json` `place_id: null`, `osm` dolu; place_id'leri başka yerlere çıkıyordu). Ürün
+  // kararı a3 (https://github.com/ozcinarece/travel/issues/1442#issuecomment-7679602014): kimliksiz satır uygulamada gösterilmez
+  // (#846 KK6, `ilListesiYerleri` place_id'siz satırı atar), sayı 43'e çekilir. Kimliksiz satırı göstermek yeni ekran ister (kanvas).
+  it('Bolu: görünür pin + hap sayıları toplamı = öneri sayısı (43); her pin ve hap görünür alanda', () => {
     const tekil = a.pinler.filter((p) => p.tur === 'kategori');
     const haplar = a.pinler.filter((p) => p.tur === 'bolge');
     const hapta = haplar.reduce((n, p) => n + Number(p.etiket), 0);
     expect(tekil.length + hapta).toBe(BOLU.length);
-    expect(BOLU.length).toBe(45);
+    expect(BOLU.length).toBe(43);
     // Hap sayısı = hapın üyeleri (pin kaybı yok).
     for (const h of haplar) expect(a.uyeler.get(h.id)).toHaveLength(Number(h.etiket));
     const kimlikler = new Set([...tekil.map((p) => p.id), ...[...a.uyeler.values()].flat().map((p) => p.id)]);

@@ -83,7 +83,7 @@
       "merkeze_km": 45,
       "neden": "Türkiye'nin ilk aşçılık okulu 1985'te burada açıldı; Mengen pilavı ve Bolu keşkeği",
       "osm": "node/5017444833",
-      "place_id": "ChIJXUBfrDbXnEARoRYl3WTGRi4"
+      "place_id": null
     },
     {
       "sira": 7,
@@ -622,7 +622,7 @@
       "merkeze_km": 36,
       "neden": "Göl kıyısındaki gözlem noktası; sabah erken saatte saz kuşlarını izlemek için dürbün al",
       "osm": "node/11017292608",
-      "place_id": "ChIJA3g-K2AtnUAR8zDNBzfJy1s"
+      "place_id": null
     }
   ]
 }

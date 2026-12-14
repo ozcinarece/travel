@@ -36,7 +36,9 @@ export const BOLU_SATIRLARI = (boluIl as IlDosyasi).oneriler;
 
 /**
  * Düzen yerleri (`ilListesiYerleri` gibi): görünür (uygulama sorgusu `gorunur = true`) ve kimlikli satırlar, `no` kimlikliler
- * arasındaki sıra; kimlik `bolu-<sira>`. #1442: o37 `gorunur: false` (konumu doğrulanamadı), 46 → 45.
+ * arasındaki sıra; kimlik `bolu-<sira>`. #1442: o37 `gorunur: false` (konumu doğrulanamadı), 46 → 45; o6 ve o48 kimliksiz
+ * (`place_id: null`, `osm` dolu), kimliksiz satır gösterilmez (#846 KK6; Ürün kararı a3,
+ * https://github.com/ozcinarece/travel/issues/1442#issuecomment-7679602014), 45 → 43.
  */
 export function boluYerleri(): (V24Yer & { merkeze_km: number | null })[] {
   return BOLU_SATIRLARI.filter((y) => y.place_id && y.gorunur !== false).map((y, i) => ({ place_id: `bolu-${y.sira}`, ad: y.ad, no: i + 1, lat: BOLU_NOKTA[y.sira][0], lng: BOLU_NOKTA[y.sira][1], ilce: y.ilce, kategori: y.kategori, merkeze_km: y.merkeze_km }));

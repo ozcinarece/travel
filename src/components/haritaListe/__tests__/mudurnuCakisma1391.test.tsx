@@ -99,7 +99,7 @@ describe('#1391 Mudurnu: bölge seçilince işaretler üst üste binmez', () => 
   // YALNIZ o37 (Mudurnu Demirciler Caddesi) yüzünden. o37'nin place_id'si başka bir yere çıkıyordu (KK3b, null); caddesi OSM'de
   // bu adla bulunamadı (`osm` koşuları 48993129860, 48993461763, 48993139785, 48993473536). Konumu doğrulanmayan satır ne listede
   // ne haritada (liste = harita, #1056): `icerik/iller/bolu.json` o37 `gorunur: false`. OSM'de cadde düzeltilirse `osm` yeniden
-  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve bu sayılar 46 / 8'e döner.
+  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve Mudurnu 8'e döner (Bolu toplamı 44; o6/o48 kimliksiz, #1442).
   it('fikstür: 7 yer; 6\'sı kasabada, Babas ~4 km ötede, hepsi 7 km çekirdeğin içinde (KK2: çekirdek dışı yer yok)', () => {
     expect(NOKTALAR).toHaveLength(7);
     const babas = MUDURNU.find((y) => y.ad.startsWith('Babas'))!;
