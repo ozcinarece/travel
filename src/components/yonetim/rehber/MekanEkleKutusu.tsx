@@ -28,7 +28,8 @@ type Props = {
  */
 export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVazgec }: Props) {
   const [girdi, setGirdi] = useState('');
-  const [oturum] = useState(yeniOturumJetonu);
+  // #360 KK1: bir jeton, bir oturum. Seçimin Details isteği oturumu kapatır; sonraki öneriler yeni jetonla gider.
+  const [oturum, setOturum] = useState(yeniOturumJetonu);
   const [secili, setSecili] = useState(0);
   const [bicim, setBicim] = useState<MekanBicimi>(sabitBicim ?? 'kart');
   const [mesgul, setMesgul] = useState(false);
@@ -44,10 +45,12 @@ export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVa
   useEffect(() => kutu.current?.scrollIntoView({ block: 'nearest' }), [sonuclar.length, hata]);
 
   const ekle = async (indeks = secili) => {
+    // Çift Enter/tıklama aynı jetonla ikinci bir Details göndermesin.
+    if (mesgul) return;
     setMesgul(true);
     setHata(false);
+    const o = sonuclar[indeks];
     try {
-      const o = sonuclar[indeks];
       // #172 KK3: kartın adı, kategorisi ve konumu taslağa yazılır; puan gösterilmez — Pro maske.
       const yer = link ? (await linkCoz(girdi.trim(), merkez)).yer : o ? (await hafifYerler([o.place_id], { oturum, puansiz: true }))[0] : undefined;
       // Kart, adını bu cevaptan çizer (taslağa yazılana kadar) — ortak önbelleğe.
@@ -57,6 +60,9 @@ export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVa
     } catch {
       setHata(true);
     } finally {
+      // Details isteği gittiyse (başarılı ya da değil) oturum kapandı. `linkCoz` jeton kullanmaz. Başarılı seçimde kutu
+      // kapanır (BlokEditoru); açık kalırsa (hata) liste aynı metin için yeni jetonla bir kez yeniden istenir.
+      if (!link && o) setOturum(yeniOturumJetonu());
       setMesgul(false);
     }
   };
