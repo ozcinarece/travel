@@ -748,6 +748,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // "Harita yüklenemedi" kutusunda atlanır; harita yüklendiği halde 15 sn'de pin yoksa hata verir.
     await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi, işaretçiler sayfanın üstünde)', async () => {
       await genelBakisa();
+      // #1542 KK5: gün kartına dokunuştan adımın sonuna kadar giden route-legs ve route-matrix sayısı ayrı yazılır (yalnız sayı).
+      k.rotaSay();
       const gun1 = gunKarti(1);
       const isaretci = page.locator('gmp-advanced-marker').filter({ has: page.getByTestId('harita-pin') });
       const yuklenemedi = page.getByText(tr.harita.yuklenemedi, { exact: true }).filter({ visible: true });

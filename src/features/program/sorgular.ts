@@ -81,7 +81,7 @@ export function useYuruyusMatrisi(seyahatId: string | undefined, noktalar: Matri
  * `bacaklar` sırayla otel → 1 → … → otel; sunucu önbellekten (walk_cache.polyline) okur, yalnız eksikleri Google'a sorar.
  * İstemci 1 saat önbellekler; sıra değişince anahtar değişir, sunucu yalnız yeni bacakları ister.
  */
-export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from: MatrisNoktasi; to: MatrisNoktasi }[], arac = false, ag = true) {
+export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from: MatrisNoktasi; to: MatrisNoktasi }[], arac = false, ag = true, bekle = false) {
   const { session } = useOturum();
   const qc = useQueryClient();
   const temiz = bacaklar
@@ -92,7 +92,9 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
   const sorgu = useQuery<RotaVerisi>({
     // #101 KK4: `arac` = tek bacak için araba yolu da (seçici açılınca; 24 sa önbellek). #181 KK13: `ag` kapalı → yalnız önbellek.
     queryKey: ['rota', seyahatId, anahtar, arac ? 'arac' : ''],
-    enabled: ag && !!session && !!seyahatId && temiz.length >= 1,
+    // #1542 KK1: `bekle` → günün sırası henüz belli değil (yürüyüş matrisi yükleniyor); yalnız istemci önbelleği okunur, istek yok.
+    // Sıra kararından sonra tek istek hedef sırayla gider; eski sırayla giden istek boşa gitmez.
+    enabled: ag && !bekle && !!session && !!seyahatId && temiz.length >= 1,
     // #904: sunucu bazı bacakları alamadıysa (`eksik`) cevap 24 sa değil 5 dk taze sayılır; eksikler yeniden sorulur. #926 KK2: aynı
     // bacak üst üste ikinci kez eksikse 1 sa.
     staleTime: (q) => rotaTazelikMs(q.state.data),
@@ -114,7 +116,7 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
   // verirse (429, ağ) de önbellek okunur — gün detayı ve gezi kuş uçuşuna ve "~" sürelere gerilemez.
   const onbellek = useQuery({
     queryKey: ['rota-onbellek', seyahatId, anahtar],
-    enabled: (!ag || sorgu.isError) && !sorgu.data && !!session && !!seyahatId && temiz.length >= 1,
+    enabled: (!ag || sorgu.isError) && !bekle && !sorgu.data && !!session && !!seyahatId && temiz.length >= 1,
     staleTime: 10 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,
     retry: 1,

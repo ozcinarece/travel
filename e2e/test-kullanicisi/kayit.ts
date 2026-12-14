@@ -12,6 +12,8 @@
 //   görüntüden sonra (en çok 10 sn'ye kadar) yine yazılır, gelmezse boş kalır.
 // - #1504 KK1: "Şehri seç" adımında `tamam_ms`in yanında `cozum_ms` (dokunuştan sihirbazın açılma çağrısına; uygulamanın
 //   `src/features/geziKur/olcum.ts` işaretinden, sayfa saatiyle). `tamam_ms - cozum_ms` sihirbazın ilk çizimidir.
+// - #1542 KK5: gün haritası adımında o adımda giden `route-legs` ve `route-matrix` istek sayısı ayrı (`route_legs`,
+//   `route_matrix`; `rotaSay`); yalnız sayı, ad ya da koordinat yazılmaz.
 //
 // Gizlilik (KK5): konsol hataları ve hata metinleri yazılmadan önce `gizle` ile temizlenir (JWT, anahtar, token parametresi,
 // davet / paylaşım bağlantısı). Adres (URL) kaydedilmez.
@@ -41,6 +43,9 @@ export type Adim = {
   zemin?: 'zamaninda' | 'gec';
   /** #1504 KK1: yalnız "Şehri seç" adımında; dokunuştan sihirbazın açılma çağrısına (`tamam_ms` de yazılır). */
   cozum_ms?: number | null;
+  /** #1542 KK5: yalnız gün haritası adımında; o adımda giden route-legs / route-matrix isteği (sayı). */
+  route_legs?: number;
+  route_matrix?: number;
   hata: string | null;
   not: string | null;
   konsol_hatalari: string[];
@@ -106,6 +111,10 @@ export class Kayit {
   /** #1448: zemin sınırda gelmediyse görüntüden sonra geç süresini yazan iş. */
   private gecZemin: (() => Promise<void>) | null = null;
   readonly google = { maps_js: 0, places: 0, rota: 0, otomatik_tamamlama: 0, diger_fonksiyon: 0 };
+  /** #1542 KK5: rota fonksiyonlarının ayrı sayısı (`google.rota` ikisinin toplamı). */
+  private readonly rotaIstekleri = { 'route-legs': 0, 'route-matrix': 0 };
+  /** `rotaSay` çağrıldıysa adımın başındaki sayılar; adım bitince farkı adıma yazılır. */
+  private rotaOnce: { 'route-legs': number; 'route-matrix': number } | null = null;
   private readonly baslangic = Date.now();
 
   constructor(
@@ -130,8 +139,10 @@ export class Kayit {
       if (!f || r.method() === 'OPTIONS') return;
       if (f === 'places-autocomplete') this.google.otomatik_tamamlama += 1;
       else if (f.startsWith('places-') || f === 'resolve-link') this.google.places += 1;
-      else if (f.startsWith('route-')) this.google.rota += 1;
-      else this.google.diger_fonksiyon += 1;
+      else if (f.startsWith('route-')) {
+        this.google.rota += 1;
+        if (f === 'route-legs' || f === 'route-matrix') this.rotaIstekleri[f] += 1;
+      } else this.google.diger_fonksiyon += 1;
     });
   }
 
@@ -156,6 +167,7 @@ export class Kayit {
     this.gecerli = a;
     this.konsol = [];
     this.gecZemin = null;
+    this.rotaOnce = null;
     try {
       const not = await fn();
       if (not) a.not = gizle(not, true);
@@ -195,6 +207,12 @@ export class Kayit {
     const gecZemin = this.gecZemin as (() => Promise<void>) | null;
     if (gecZemin) await gecZemin().catch(() => undefined);
     this.gecZemin = null;
+    // #1542 KK5: ekran görüntüsünden sonra sayılır (adımın son anında giden geç istek de girer).
+    if (this.rotaOnce) {
+      a.route_legs = this.rotaIstekleri['route-legs'] - this.rotaOnce['route-legs'];
+      a.route_matrix = this.rotaIstekleri['route-matrix'] - this.rotaOnce['route-matrix'];
+    }
+    this.rotaOnce = null;
     this.gecerli = null;
     this.yaz();
     return a.durum === 'tamam';
@@ -331,6 +349,14 @@ export class Kayit {
         if (await bekle(10_000 - (simdi - baslik), null)) a.zemin_ms = zeminSonucu({ once, baslik, isaret: (await oku())?.isaret, sinirMs }).zemin_ms;
       };
     }
+  }
+
+  /**
+   * #1542 KK5: bu adımda giden `route-legs` ve `route-matrix` isteklerini ayrı say (çağrıldığı andan adımın sonuna kadar). Adıma
+   * `route_legs` ve `route_matrix` yazılır; adım düşse de.
+   */
+  rotaSay() {
+    if (this.gecerli) this.rotaOnce = { ...this.rotaIstekleri };
   }
 
   /** #1504 KK1: adıma ek süre yazar (`olc`un yazdıklarına dokunmaz). */

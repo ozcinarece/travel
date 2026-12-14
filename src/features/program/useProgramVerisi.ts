@@ -78,6 +78,13 @@ export function useProgramVerisi(secenek: {
    * gezi modu) yalnız bunu açar: yürüyüş matrisi (route-matrix) kapalı kalır; sunucu yalnız eksik bacakları Google'a sorar.
    */
   rotaAg?: boolean;
+  /**
+   * #1542: seçili günün rotası hangi sırayla istensin. `'bekle'`: sıra henüz belli değil (otomatik sıralı gün, yürüyüş matrisi
+   * gelmedi) — route-legs gitmez, yalnız istemci önbelleği okunur. Durak kimlikleri: yazılmakta olan hedef sıra — rota bu sırayla
+   * istenir (önbellek yeni sırayı alınca anahtar aynı kalır, ikinci istek gitmez); o arada rota "yükleniyor" sayılır. Verilmezse
+   * günün mevcut sırası.
+   */
+  rotaSirasi?: 'bekle' | string[];
 }): ProgramVerisi {
   const { seyahat, gunler, duraklar, mekanlar, seciliGun, konaklamalar, modlar, aracBacagi, ag = true } = secenek;
   const rotaAg = secenek.rotaAg ?? ag;
@@ -120,24 +127,25 @@ export function useProgramVerisi(secenek: {
       .map((d) => mekanIle.get(d.place_ref))
       .filter((m): m is Mekan => !!m);
   }, [seciliGun, duraklar, mekanIle]);
-  const seciliNoktalar = useMemo((): MatrisNoktasi[] => {
-    // #318: koordinatı boşalmış mekan rota bacağına girmez. #329 KK3: onu atlayan bacak (önceki ve sonraki konumlu nokta
-    // arası) gerçek yol değildir — sonraki nokta `kopuk` işaretlenir (rota istenmez, haritada kesik çizgi, hap yok).
-    const n: MatrisNoktasi[] = [];
-    let kopuk = false;
-    for (const m of seciliSira) {
-      if (!konumVar(m)) {
-        kopuk = true;
-        continue;
-      }
-      n.push({ key: m.place_id, lat: m.lat, lng: m.lng, ...(kopuk ? { kopuk: true } : {}) });
-      kopuk = false;
-    }
-    if (n.length === 0) return n;
-    const { baslangic: b, bitis: s } = seciliUclar;
-    return [...(b ? [{ key: b.key, lat: b.lat, lng: b.lng }] : []), ...n, ...(s ? [{ key: s.key, lat: s.lat, lng: s.lng, ...(kopuk ? { kopuk: true } : {}) }] : [])];
-  }, [seciliSira, seciliUclar]);
-  const rota = useRotaBacaklari(seyahat.id, bacakListesi(seciliNoktalar), false, rotaAg);
+  const seciliNoktalar = useMemo(() => siraNoktalari(seciliSira, seciliUclar), [seciliSira, seciliUclar]);
+  // #1542: yazılmakta olan hedef sıra (durak kimlikleri) → rotanın mekan sırası; aynı durak kümesi değilse mevcut sıra.
+  const hedefSira = secenek.rotaSirasi;
+  const rotaSira = useMemo(() => {
+    if (!Array.isArray(hedefSira) || !seciliGun) return seciliSira;
+    const durakIle = new Map(duraklar.map((d) => [d.id, d]));
+    const sira = hedefSira
+      .map((id) => durakIle.get(id))
+      .filter((d): d is Durak => !!d && d.day_id === seciliGun.id && !d.skipped)
+      .map((d) => mekanIle.get(d.place_ref))
+      .filter((m): m is Mekan => !!m);
+    const kimlikler = (l: Mekan[]) => l.map((m) => m.id);
+    if (sira.length !== seciliSira.length || [...kimlikler(sira)].sort().join() !== [...kimlikler(seciliSira)].sort().join()) return seciliSira;
+    return kimlikler(sira).join() === kimlikler(seciliSira).join() ? seciliSira : sira;
+  }, [hedefSira, seciliGun, duraklar, mekanIle, seciliSira]);
+  const rotaNoktalari = useMemo(() => (rotaSira === seciliSira ? seciliNoktalar : siraNoktalari(rotaSira, seciliUclar)), [rotaSira, seciliSira, seciliNoktalar, seciliUclar]);
+  const rota = useRotaBacaklari(seyahat.id, bacakListesi(rotaNoktalari), false, rotaAg, rotaAg && hedefSira === 'bekle');
+  // #1542 KK2: rota hedef sırayla gelmiş olsa da ekrandaki sıra henüz eski — yeni sıra yazılana kadar süreler "hesaplanıyor…" kalır.
+  const rotaYukleniyor = rota.yukleniyor || (rotaAg && rotaSira !== seciliSira);
   // #101 KK4: seçici açıkken o bacağın araba yolu (ayrı tek-bacak isteği; sunucu önbelleğe yazar).
   const arac = useRotaBacaklari(seyahat.id, aracBacagi ? [aracBacagi] : [], true, ag);
   const rotalar = useMemo((): RotaHaritasi => {
@@ -204,7 +212,7 @@ export function useProgramVerisi(secenek: {
     matrisHata: matris.hata,
     matrisSiniri: matris.sinir,
     rotalar,
-    rotaYukleniyor: rota.yukleniyor,
+    rotaYukleniyor,
     rotaHata: rota.hata,
     rotaIstendi: rotaAg,
     aracYukleniyor: !!aracBacagi && arac.yukleniyor,
@@ -217,6 +225,25 @@ export function useProgramVerisi(secenek: {
 }
 
 const BOS_UCLAR: GunUcNoktalari = { baslangic: null, bitis: null };
+
+/** Başlangıç oteli → sıralı mekanlar → bitiş oteli (route-legs noktaları). */
+function siraNoktalari(sira: Mekan[], uclar: GunUcNoktalari): MatrisNoktasi[] {
+  // #318: koordinatı boşalmış mekan rota bacağına girmez. #329 KK3: onu atlayan bacak (önceki ve sonraki konumlu nokta
+  // arası) gerçek yol değildir — sonraki nokta `kopuk` işaretlenir (rota istenmez, haritada kesik çizgi, hap yok).
+  const n: MatrisNoktasi[] = [];
+  let kopuk = false;
+  for (const m of sira) {
+    if (!konumVar(m)) {
+      kopuk = true;
+      continue;
+    }
+    n.push({ key: m.place_id, lat: m.lat, lng: m.lng, ...(kopuk ? { kopuk: true } : {}) });
+    kopuk = false;
+  }
+  if (n.length === 0) return n;
+  const { baslangic: b, bitis: s } = uclar;
+  return [...(b ? [{ key: b.key, lat: b.lat, lng: b.lng }] : []), ...n, ...(s ? [{ key: s.key, lat: s.lat, lng: s.lng, ...(kopuk ? { kopuk: true } : {}) }] : [])];
+}
 
 /**
  * #1254: istemci önbelleğindeki (react-query) rota cevaplarının birleşimi — route-legs (`['rota', id, …]`, araç dahil) ve
