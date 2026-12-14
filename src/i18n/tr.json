@@ -1832,7 +1832,7 @@
       "tutarHatali": "Geçerli bir tutar yaz",
       "sil": "Taslağı sil",
       "silBaslik": "Taslak silinsin mi?",
-      "silMetin": "Taslak bakiyelere girmemişti. Ekleyen ya da gezinin sahibi Son değişiklikler'den geri alabilir.",
+      "silMetin": "Taslak bakiyelere girmez. Ekleyen ya da gezinin sahibi Grup penceresindeki Son değişiklikler'den geri alabilir.",
       "silPasif": "Taslak kesinleşirken silinemez",
       "silindi": "Taslak silindi",
       "silinemedi": "Taslak silinemedi. Tekrar dene.",
@@ -2009,7 +2009,12 @@
     "taslakEkledi": "\"{ad}\" taslağını ekledi",
     "taslakEklediAdsiz": "bir taslak ekledi",
     "taslakSildi": "\"{ad}\" taslağını sildi",
-    "taslakSildiAdsiz": "bir taslağı sildi"
+    "taslakSildiAdsiz": "bir taslağı sildi",
+    "harcamaEkledi": "\"{ad}\" harcamasını ekledi",
+    "harcamaEklediAdsiz": "bir harcama ekledi",
+    "harcamaSildi": "\"{ad}\" harcamasını sildi",
+    "harcamaSildiAdsiz": "bir harcamayı sildi",
+    "harcamaDegistirdi": "bir harcamayı değiştirdi"
   },
   "paylasim": {
     "menu": "Geziyi paylaş",
