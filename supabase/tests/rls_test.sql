@@ -10387,6 +10387,31 @@ do $$ begin
     '#1535 KK2: elle yazılan değer işaretsiz, yenilemede kalır';
 end $$;
 reset role;
+-- #1545 KK1: admin konumsuz satırı dolu merkeze_km ve `merkeze_km_turetilmis = true` ile eklerse işaret yok sayılır (INSERT'te
+-- false). Değer elle yazılmış sayılır: konum yazılınca yeniden hesaplanmaz, 30. günde konum boşalınca silinmez.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, primary_type, merkeze_km, merkeze_km_turetilmis) values
+  ('il-1526', 14, 'Elle km', 'doga', 'ChIJ_1545_elle', 'park', 4, true);
+reset role;
+do $$ begin
+  assert (select merkeze_km = 4 and not merkeze_km_turetilmis and lat is null from public.il_oneriler where place_id = 'ChIJ_1545_elle'),
+    '#1545 KK1: eklemede istemcinin işareti dolu değerle de yok sayılır';
+end $$;
+set role service_role;
+do $$ begin
+  assert public.places_koordinat_yenile('ChIJ_1545_elle', 40.0 + degrees(10.0 / 6371), 31.0) = 1, '#1545: konum yazılır';
+  assert (select merkeze_km = 4 and not merkeze_km_turetilmis from public.il_oneriler where place_id = 'ChIJ_1545_elle'),
+    '#1545 KK1: elle eklenen değer konum yazılınca değişmez: '
+      || coalesce((select merkeze_km::text from public.il_oneriler where place_id = 'ChIJ_1545_elle'), 'boş');
+end $$;
+reset role;
+update public.il_oneriler set google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_1545_elle';
+do $$ begin
+  assert public.il_konum_bosalt(30) >= 1, '#1545: 30 günü geçen konum boşalır';
+  assert (select lat is null and merkeze_km = 4 from public.il_oneriler where place_id = 'ChIJ_1545_elle'),
+    '#1545 KK1: konum boşalınca elle eklenen merkeze_km kalır';
+end $$;
 -- Konum ekleme anında biliniyorsa (admin konumla yazar) aynı hesap; merkezi bilinmeyen ilde (merkeze_km ≤ 2 konumlu yer yok) boş.
 set role authenticated;
 select pg_temp.as_email(:E, 'yonetici@example.com');
