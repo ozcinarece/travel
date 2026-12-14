@@ -84,7 +84,7 @@ export async function ilKimlikYenidenBul({ veri, osmKonumlari, bul, koru = [], g
   });
   const satirlarim = aranan.filter((o) => adaylar.has(o.sira));
   const bulunan = new Map(); // sira → { aday, m }
-  const ilk = new Map(); // sira → { aday, m, g }: ilk adayın sonucu (log için); g: adaylardan birinin konumu geldi
+  const denenen = new Map(); // sira → [{ aday, m }]: konumu sorulan her aday (log için; konumu gelmeyende m yok)
   const konumlar = new Map(); // place_id → konum (gelmeyen: null); aynı id ikinci kez sorulmaz
   let konumIstek = 0;
   for (let tur = 0; tur < IL_YENIDEN_BUL_ADAY; tur += 1) {
@@ -100,8 +100,7 @@ export async function ilKimlikYenidenBul({ veri, osmKonumlari, bul, koru = [], g
       const aday = adaylar.get(o.sira)[tur];
       const g = konumlar.get(aday);
       const m = g ? ilKimlikUzakligi(g, osmKonumlari.get(o.osm), o.osm) : undefined;
-      if (tur === 0) ilk.set(o.sira, { aday, m });
-      if (g) ilk.get(o.sira).g = true;
+      denenen.set(o.sira, [...(denenen.get(o.sira) ?? []), m === undefined ? { aday } : { aday, m }]);
       if (m !== undefined && m <= IL_YENIDEN_BUL_M) bulunan.set(o.sira, { aday, m });
     }
   }
@@ -112,18 +111,21 @@ export async function ilKimlikYenidenBul({ veri, osmKonumlari, bul, koru = [], g
       sonuclar.push({ kod: oneriKodu(o), eski, durum: 'yeni', yeni: b.aday, m: b.m });
       continue;
     }
-    const { aday, m, g } = ilk.get(o.sira);
-    const neden = g ? 'aday uzak' : 'aday konumu gelmedi';
-    sonuclar.push({ kod: oneriKodu(o), eski, durum: koru.includes(o.sira) ? 'karar' : 'null', neden, aday, m });
+    const d = denenen.get(o.sira);
+    const neden = d.some((x) => x.m !== undefined) ? 'aday uzak' : 'aday konumu gelmedi';
+    sonuclar.push({ kod: oneriKodu(o), eski, durum: koru.includes(o.sira) ? 'karar' : 'null', neden, denenen: d });
   }
   const sira = (k) => bul.indexOf(Number(k.slice(1)));
   sonuclar.sort((a, b) => sira(a.kod) - sira(b.kod));
   return { sonuclar, satirlar: sonuclar.map(bulmaSatiri), kimlikSorgu: aranan.length, konumIstek };
 }
 
+/** #1527 KK2: denenen her aday, `id ~N m` ya da `id konum yok`. */
+const denenenMetni = (d) => d.map((x) => `${x.aday} ${x.m === undefined ? 'konum yok' : metreYuvarla(x.m)}`).join(', ');
+
 /** KK3d-1 sonuç satırı: yalnız sıra kodu, place_id ve yuvarlanmış metre. */
 export function bulmaSatiri(s) {
-  const uzak = s.m === undefined ? '' : `; ilk yeni aday ${s.aday} ${metreYuvarla(s.m)}`;
+  const uzak = s.denenen?.length ? `; denenen: ${denenenMetni(s.denenen)}` : '';
   switch (s.durum) {
     case 'yeni':
       return `${s.kod} · ${idEtiketi(s.eski)} → ${s.yeni} (${metreYuvarla(s.m)})`;

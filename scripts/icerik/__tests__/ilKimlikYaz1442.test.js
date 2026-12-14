@@ -204,7 +204,7 @@ describe('#1442 KK3d-1 yeniden bulma', () => {
       ['o6', 'ayni', null],
     ]);
     expect(r.satirlar[0]).toBe('o1 · ChIJ_eski_00001 → ChIJ_yeni_00001 (~100 m)');
-    expect(r.satirlar[1]).toBe('o2 · ChIJ_eski_00002 → null (100 m içinde aday yok; ilk yeni aday ChIJ_uzak_00002 ~110 m)');
+    expect(r.satirlar[1]).toBe('o2 · ChIJ_eski_00002 → null (100 m içinde aday yok; denenen: ChIJ_uzak_00002 ~110 m)');
     expect(r.satirlar[2]).toBe('o3 · ChIJ_eski_00003 · aynı id döndü, dokunulmaz');
     expect(r.satirlar[4]).toBe("o5 · OSM konumu okunamadı; aranmadı");
     for (const s of r.satirlar) {
@@ -279,7 +279,7 @@ describe('#1442 KK3d-1 yeniden bulma', () => {
     // Maliyet: satır başına en çok 3 Essentials (o8: 3, o7: 2, o9: 1).
     expect(IL_YENIDEN_BUL_ADAY).toBe(3);
     expect(r.konumIstek).toBe(6);
-    expect(r.satirlar[1]).toBe('o8 · ChIJ_eski_00008 → null (100 m içinde aday yok; ilk yeni aday ChIJ_uzak_0008a ~300 m)');
+    expect(r.satirlar[1]).toBe('o8 · ChIJ_eski_00008 → null (100 m içinde aday yok; denenen: ChIJ_uzak_0008a ~300 m, ChIJ_uzak_0008b ~110 m, ChIJ_uzak_0008c ~500 m)');
     for (const s of r.satirlar) {
       for (const o of v.oneriler) expect(s).not.toContain(o.ad);
       expect(s).not.toMatch(/\d{1,3}\.\d{3,}/);
@@ -325,6 +325,58 @@ describe('#1442 KK3d-1 yeniden bulma', () => {
       ['ChIJ_yakin_0008'],
     ]);
     expect(r.konumIstek).toBe(hepsi.length);
+  });
+
+  it('#1527 KK1: Google aynı adayı bir satırda iki kez döndürse de 3 aday hakkı farklı adaylara gider', async () => {
+    const v = { ...bulVeri, oneriler: [{ sira: 7, ad: 'Kale', osm: 'node/7', place_id: 'ChIJ_eski_00007' }] };
+    const ko = new Map([['node/7', OSM]]);
+    // Uzak aday iki kez geliyor; üçüncü farklı aday 100 m içinde. Ayıklama olmasa hak [uzak, uzak, uzak2]'ye gider ve null çıkar.
+    const idler = { Kale: ['ChIJ_uzak_00007', 'ChIJ_uzak_00007', 'ChIJ_uzk2_00007', 'ChIJ_yakin_0007'] };
+    const yer = { ChIJ_uzak_00007: kuzey(OSM, 400), ChIJ_uzk2_00007: kuzey(OSM, 250), ChIJ_yakin_0007: kuzey(OSM, 20) };
+    const konumCagrilari = [];
+    const fn = async (g) => {
+      if (g.islem === 'kimlik') return { sonuclar: g.sorgular.map((s) => ({ sorgu: s.metin, idler: idler[s.metin] ?? [] })) };
+      konumCagrilari.push(g.idler);
+      return { yerler: g.idler.map((id) => ({ place_id: id, ...yer[id] })) };
+    };
+    const r = await ilKimlikYenidenBul({ veri: v, osmKonumlari: ko, bul: [7], googleFn: fn });
+    expect(r.sonuclar.map((s) => [s.kod, s.durum, s.yeni ?? null])).toEqual([['o7', 'yeni', 'ChIJ_yakin_0007']]);
+    // #1527 KK3: satır başına en çok 3 konum isteği; her id bir kez.
+    expect(konumCagrilari).toEqual([['ChIJ_uzak_00007'], ['ChIJ_uzk2_00007'], ['ChIJ_yakin_0007']]);
+    expect(r.konumIstek).toBe(IL_YENIDEN_BUL_ADAY);
+  });
+
+  it('#1527 KK2: null satırında denenen her adayın mesafesi ya da "konum yok"; ad ve koordinat yok', async () => {
+    const v = {
+      ...bulVeri,
+      oneriler: [
+        { sira: 8, ad: 'Hamam', osm: 'node/8', place_id: 'ChIJ_eski_00008' },
+        { sira: 9, ad: 'Köprü', osm: 'node/9', place_id: 'ChIJ_eski_00009' },
+      ],
+    };
+    const ko = new Map([8, 9].map((n) => [`node/${n}`, OSM]));
+    const idler = {
+      Hamam: ['ChIJ_uzak_0008a', 'ChIJ_yok_00008b', 'ChIJ_uzak_0008c'],
+      Köprü: ['ChIJ_yok_00009a', 'ChIJ_yok_00009b'],
+    };
+    const yer = { ChIJ_uzak_0008a: kuzey(OSM, 300), ChIJ_uzak_0008c: kuzey(OSM, 1250) };
+    const fn = async (g) => {
+      if (g.islem === 'kimlik') return { sonuclar: g.sorgular.map((s) => ({ sorgu: s.metin, idler: idler[s.metin] ?? [] })) };
+      return { yerler: g.idler.filter((id) => yer[id]).map((id) => ({ place_id: id, ...yer[id] })) };
+    };
+    const r = await ilKimlikYenidenBul({ veri: v, osmKonumlari: ko, bul: [8, 9], koru: [9], googleFn: fn });
+    expect(r.sonuclar.map((s) => [s.kod, s.durum, s.neden])).toEqual([
+      ['o8', 'null', 'aday uzak'],
+      ['o9', 'karar', 'aday konumu gelmedi'],
+    ]);
+    expect(r.satirlar).toEqual([
+      'o8 · ChIJ_eski_00008 → null (100 m içinde aday yok; denenen: ChIJ_uzak_0008a ~300 m, ChIJ_yok_00008b konum yok, ChIJ_uzak_0008c ~1300 m)',
+      'o9 · ChIJ_eski_00009 · aynı id dönmedi, 100 m içinde aday yok; denenen: ChIJ_yok_00009a konum yok, ChIJ_yok_00009b konum yok; Ürün kararı, dosyadaki id kalır',
+    ]);
+    for (const s of r.satirlar) {
+      for (const o of v.oneriler) expect(s).not.toContain(o.ad);
+      expect(s).not.toMatch(/\d{1,3}\.\d{3,}/);
+    }
   });
 
   it('istek denetimi', () => {
