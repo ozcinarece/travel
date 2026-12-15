@@ -38,6 +38,7 @@ import { hazirGeziKapagi, kapakSec, useSehirKapaklari } from '@/features/icerik/
 import { useSehirler } from '@/features/icerik/sorgular';
 import { adlaSehirSecimi, sehirSecimi } from '@/features/sihirbaz/girisler';
 import { ONERI_GECIKME_MS, placesHatasi, useSehirOnerileri, yeniOturumJetonu, type Oneri } from '@/features/yerler/api';
+import { ilListesiYerleri } from '@/features/yerler/haritaV24';
 import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import { t } from '@/i18n';
 import type { SehirSecimi } from '@/lib/tipler';
@@ -102,6 +103,9 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const ilYerleri = useIlYerleri(ilEs);
   // #1572: vurgulu ilin tanıtımı önceden istenir (il başına bir istek, 1 sa önbellek); dokununca tanıtım sayfası beklemeden açılır.
   useIlTanitimi(ilkIl);
+  // #1546 KK1: sayı ve adlar sihirbazın "Tüm {il} · N" hapıyla aynı süzgeçten (`ilListesiYerleri`, #846 KK6): gizli satır sorguda
+  // (`gorunur = true`), kimliksiz satır burada düşer.
+  const ilOnerileri = useMemo(() => (ilYerleri.data ? ilListesiYerleri(ilYerleri.data, (k) => k) : undefined), [ilYerleri.data]);
   // #1504 KK2c: yayındaki illerin şehir kimliği (il listesi yayında, şehir satırı taslak olabilir). Yazılmaya başlanınca tek istekle
   // önceden yüklenir (1 sa önbellek); dokunuşta istek ve Google çözümü yok.
   const ilKimlikleri = useIlKimlikleri(yazili);
@@ -214,7 +218,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
     });
   const satirAlti = (x: NereyeSatiri, vurgulu: boolean): string => {
     if (x.tur === 'il') {
-      const liste = vurgulu ? ilYerleri.data : undefined;
+      const liste = vurgulu ? ilOnerileri : undefined;
       return liste?.length ? t('geziKur.nereye.ilOneri', { n: liste.length, adlar: oneriAdlari(liste, ilEs?.ad) }) : t('geziKur.nereye.il');
     }
     return x.il && ILLER[x.il] ? t('geziKur.nereye.bolge', { il: ILLER[x.il] }) : t('geziKur.nereye.bolgeIlsiz');
