@@ -332,8 +332,12 @@ export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il
       // #1536 KK0: OSM kimliği geçerli durakta `place_id: null` olabilir (Google'da doğru yer yok, konum OSM'den). OSM'siz
       // kimliksiz durak hata.
       const kimliksizOsmlu = d?.place_id === null && typeof d?.osm === 'string' && OSM_ID.test(d.osm);
-      if (kimliksizOsmlu) uyarilar.push(`${dk}: place_id yok; konum OSM'den (${d.osm})`);
-      else if (!PLACE_ID.test(d?.place_id ?? '')) hatalar.push(`${dk}: place_id geçersiz`);
+      if (kimliksizOsmlu) {
+        uyarilar.push(`${dk}: place_id yok; konum OSM'den (${d.osm})`);
+        // #1552 KK2: kimliksiz durak `osm` değeriyle aynı mekan denetimine girer (OSM ve Google kimlik biçimleri çakışmaz).
+        if (gorulen.has(d.osm)) uyarilar.push(`${dk}: aynı mekan ${gorulen.get(d.osm)} durağında da var`);
+        else gorulen.set(d.osm, dk);
+      } else if (!PLACE_ID.test(d?.place_id ?? '')) hatalar.push(`${dk}: place_id geçersiz`);
       else {
         if (gorulen.has(d.place_id)) uyarilar.push(`${dk}: aynı mekan ${gorulen.get(d.place_id)} durağında da var`);
         else gorulen.set(d.place_id, dk);
@@ -450,7 +454,7 @@ export const yemekMi = (tip) => !!tip && YEMEK.test(tip);
  * saatler kestirimdir (uygulama kendi hesaplar). #311: `gelis: "arac"` bacağı yürümeye sayılmaz, araç tahminiyle `arac`'a girer.
  * Döner: { uyarilar, gunler: [{durak, sure, yurume, arac, bitis}] } (yalnız sayı).
  */
-export function gunleriDenetle(plan, detaylar, { baslangic = '09:30' } = {}) {
+export function gunleriDenetle(plan, detaylar, { baslangic = '09:30', osmKonumlari = new Map() } = {}) {
   const uyarilar = [];
   const ozet = [];
   const ilk = ilkGun(plan);
@@ -464,6 +468,28 @@ export function gunleriDenetle(plan, detaylar, { baslangic = '09:30' } = {}) {
     let onceki = null;
     (gun.duraklar ?? []).forEach((d, di) => {
       const kod = durakKodu(gi, di);
+      // #1552 KK1: kimliksiz (OSM'li) durağın süresi güne girer; konum `osmKonumlari`'ndan. Konum yoksa bacak hesaplanmaz
+      // (uyarı), sonraki bacak da bu duraktan kopar. Türü bilinmediği için yemek ve varsayılan süre denetimi yok.
+      if (d.place_id === null && typeof d.osm === 'string' && OSM_ID.test(d.osm)) {
+        const o = osmKonumlari.get(d.osm);
+        const konum = o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? { lat: o.lat, lng: o.lng } : null;
+        if (!konum) uyarilar.push(`${kod}: kimliksiz durağın OSM konumu okunamadı (${d.osm}); bu durağa gelen ve sonraki bacak hesaplanmadı`);
+        else if (onceki && d.gelis === 'arac') {
+          const a = aracDk(onceki, konum);
+          arac += a;
+          t += a;
+        } else if (onceki) {
+          const y = yurumeDk(onceki, konum);
+          if (y > SINIR.gecisDk) uyarilar.push(`${kod}: önceki duraktan tahmini yürüme ${y} dk (> ${SINIR.gecisDk}); yazıda tramvay ya da taksi öner ya da gelis: "arac" yaz`);
+          yurume += y;
+          t += y;
+        }
+        if ((d.kapali_gunler ?? []).some((g) => kapaliGunNo(g) === haftaGunu)) uyarilar.push(`${kod}: ${GUN_ADI[haftaGunu]} günü kapalı`);
+        sure += d.sure_dk;
+        t += d.sure_dk;
+        onceki = konum;
+        return;
+      }
       const det = detaylar.get(d.place_id);
       if (!det) return;
       if (onceki && d.gelis === 'arac') {
