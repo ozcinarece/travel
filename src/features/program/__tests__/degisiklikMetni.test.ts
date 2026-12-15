@@ -112,6 +112,20 @@ describe('#1531 kesinleştirme kaydı geri alınmaz', () => {
   });
 });
 
+describe('#1532 kesin harcama metinleri', () => {
+  const ad = () => '…';
+  it('KK2: adsız ekleme "bir harcama ekledi"; silme ve değiştirme aynı kalır', () => {
+    expect(degisiklikMetni(d(1, { entity: 'harcamalar', new: { aciklama: '  ' } }), ad)).toBe('bir harcama ekledi');
+    expect(degisiklikMetni(d(2, { entity: 'harcamalar', new: { tl_kurus: 9000 } }), ad)).toBe('bir harcama ekledi · 90 ₺');
+    expect(degisiklikMetni(d(3, { entity: 'harcamalar', old: { tl_kurus: 9000 } }), ad)).toBe('bir harcamayı sildi');
+    expect(degisiklikMetni(d(4, { entity: 'harcamalar', field: 'tl_kurus', old: 9000, new: 12000 }), ad)).toBe('bir harcamayı değiştirdi');
+  });
+  it('KK2: adlı ekleme ve silme aynı kalır', () => {
+    expect(degisiklikMetni(d(5, { entity: 'harcamalar', new: { aciklama: 'Tramvay', tl_kurus: 9000 } }), ad)).toBe('"Tramvay" harcamasını ekledi · 90 ₺');
+    expect(degisiklikMetni(d(6, { entity: 'harcamalar', old: { aciklama: 'Tramvay' } }), ad)).toBe('"Tramvay" harcamasını sildi');
+  });
+});
+
 describe('#200 Günlere dağıt tek kayıt', () => {
   const k = { mekanAdi: () => '…', gunNo: () => null, durakMekani: () => null };
   it('cümle: kaç mekan, süre kısaltma ve gün uzatma; geri alınabilir, geri alması geri alınmaz', () => {

@@ -340,7 +340,7 @@ describe('#1515 KK1 aynı karede iki Sil basışı', () => {
 
 describe('#1515 KK2–KK3 bildirim metinleri', () => {
   it('#1522 KK1: Sil onayının gövdesi taslağın bakiyeye girmediğini ve kimin geri alabileceğini söyler', () => {
-    expect(t('harcama.taslak.silMetin')).toBe("Taslak bakiyelere girmemişti. Ekleyen ya da gezinin sahibi Son değişiklikler'den geri alabilir.");
+    expect(t('harcama.taslak.silMetin')).toBe("Taslak bakiyelere girmez. Ekleyen ya da gezinin sahibi Grup penceresindeki Son değişiklikler'den geri alabilir.");
   });
 
   it('hatalı kesinleştirmede neyin silinmediği yazar', () => {
