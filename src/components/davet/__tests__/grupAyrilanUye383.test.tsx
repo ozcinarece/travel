@@ -16,6 +16,7 @@ jest.mock('@/components/ui/AltPencere', () => ({ AltPencere: ({ children }: { ch
 jest.mock('../ProfilOnayi', () => ({ ProfilOnayi: () => null }));
 jest.mock('@/features/program/sorgular', () => ({ useDegisiklikler: () => ({ data: mockDegisiklikler, isPending: false }) }));
 jest.mock('@/features/gunler/sorgular', () => ({ useDuraklar: () => ({ data: [] }), useGunler: () => ({ data: [] }) }));
+jest.mock('@/features/harcama/sorgular', () => ({ useHarcamalar: () => ({ data: [] }) }));
 jest.mock('@/features/listem/sorgular', () => ({ useDegisikligiGeriAl: () => ({ mutateAsync: jest.fn(), isPending: false }) }));
 jest.mock('@/features/program/useProgram', () => ({ useSimdi: () => new Date('2026-11-29T12:00:00Z') }));
 jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatSil: () => ({ mutateAsync: jest.fn(), isPending: false }) }));

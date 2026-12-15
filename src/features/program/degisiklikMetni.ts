@@ -3,55 +3,61 @@ import { paraMetni } from '@/features/harcama/hesap';
 import { t } from '@/i18n';
 import type { Degisiklik } from '@/lib/tipler';
 
-export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | null | undefined) => string): string {
+/** #1549 KK2: Son değişiklikler'de harcamanın güncel adı (kesin harcama); listede yoksa (silinmiş) adsız cümle. */
+export type HarcamaKaynagi = (harcamaId: string) => { aciklama?: string | null; taslak?: boolean } | undefined;
+
+// #1549 KK1: bütün cümleler `tr.json` `degisiklik.*`'tan.
+export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | null | undefined) => string, harcama?: HarcamaKaynagi): string {
   const yeni = d.new as Record<string, unknown> | null;
   const eski = d.old as Record<string, unknown> | null;
   const ekle = !eski && yeni;
   const sil = eski && !yeni;
   switch (d.entity) {
     case 'places':
-      if (ekle) return `${mekanAdi(d.entity_id)} ekledi`;
-      if (sil) return 'bir mekanı listeden çıkardı';
-      if (d.field === 'note') return `${mekanAdi(d.entity_id)} için not yazdı`;
-      if (d.field === 'default_minutes') return `${mekanAdi(d.entity_id)} süresini ${d.new} dk yaptı`;
-      return `${mekanAdi(d.entity_id)} bilgisini değiştirdi`;
+      if (ekle) return t('degisiklik.mekanEkledi', { ad: mekanAdi(d.entity_id) });
+      if (sil) return t('degisiklik.mekanCikardi');
+      if (d.field === 'note') return t('degisiklik.mekanNot', { ad: mekanAdi(d.entity_id) });
+      if (d.field === 'default_minutes') return t('degisiklik.mekanSure', { ad: mekanAdi(d.entity_id), dk: String(d.new) });
+      return t('degisiklik.mekanDegistirdi', { ad: mekanAdi(d.entity_id) });
     case 'stops': {
       const ref = String((yeni ?? eski)?.place_ref ?? '');
-      if (ekle) return `${mekanAdi(ref)} mekanını bir güne ekledi`;
-      if (sil) return 'bir durağı günden çıkardı';
-      if (d.field === 'arrived_at') return d.new ? 'bir durağa vardı' : 'varış işaretini geri aldı';
-      if (d.field === 'completed_at') return d.new ? 'bir durağı tamamladı' : 'tamamlamayı geri aldı';
-      if (d.field === 'skipped') return d.new ? 'bir durağı atladı' : 'atlamayı geri aldı';
-      if (d.field === 'day_id') return 'bir durağı başka güne aldı';
-      if (d.field === 'order_key') return 'sırayı değiştirdi';
-      if (d.field === 'minutes') return `bir durağın süresini ${d.new} dk yaptı`;
-      return 'bir durağı değiştirdi';
+      if (ekle) return t('degisiklik.durakEkledi', { ad: mekanAdi(ref) });
+      if (sil) return t('degisiklik.durakCikardi');
+      if (d.field === 'arrived_at') return t(d.new ? 'degisiklik.durakVardi' : 'degisiklik.varisGeri');
+      if (d.field === 'completed_at') return t(d.new ? 'degisiklik.durakTamamladi' : 'degisiklik.tamamlamaGeri');
+      if (d.field === 'skipped') return t(d.new ? 'degisiklik.durakAtladi' : 'degisiklik.atlamaGeri');
+      if (d.field === 'day_id') return t('degisiklik.durakBaskaGune');
+      if (d.field === 'order_key') return t('degisiklik.siraDegisti');
+      if (d.field === 'minutes') return t('degisiklik.durakSure', { dk: String(d.new) });
+      return t('degisiklik.durakDegistirdi');
     }
     case 'days':
-      if (ekle) return 'gün ekledi';
-      if (sil) return 'bir günü sildi';
-      if (d.field === 'start_time') return `gün başlangıcını ${String(d.new ?? '').slice(0, 5)} yaptı`;
-      if (d.field === 'order_manual') return d.new ? 'sırayı elle düzenledi' : 'en kısa rotaya dizdi';
-      if (d.field === 'start_stay_id' || d.field === 'end_stay_id') return 'günün otelini değiştirdi';
-      return 'günü değiştirdi';
+      if (ekle) return t('degisiklik.gunEkledi');
+      if (sil) return t('degisiklik.gunSildi');
+      if (d.field === 'start_time') return t('degisiklik.gunBaslangic', { saat: String(d.new ?? '').slice(0, 5) });
+      if (d.field === 'order_manual') return t(d.new ? 'degisiklik.siraElle' : 'degisiklik.enKisaRota');
+      if (d.field === 'start_stay_id' || d.field === 'end_stay_id') return t('degisiklik.gunOteli');
+      return t('degisiklik.gunDegistirdi');
     case 'stays':
-      if (ekle) return 'bir otel ekledi';
-      if (sil) return 'bir oteli kaldırdı';
-      return 'bir oteli değiştirdi';
+      if (ekle) return t('degisiklik.otelEkledi');
+      if (sil) return t('degisiklik.otelKaldirdi');
+      return t('degisiklik.otelDegistirdi');
     case 'members':
-      if (ekle) return 'katıldı';
-      if (sil) return 'ayrıldı';
-      return 'üyeliği değişti';
+      if (ekle) return t('degisiklik.uyeKatildi');
+      if (sil) return t('degisiklik.uyeAyrildi');
+      return t('degisiklik.uyelikDegisti');
     case 'trips':
-      if (d.field?.startsWith('hotel')) return 'oteli değiştirdi';
-      return 'seyahati değiştirdi';
+      if (d.field?.startsWith('hotel')) return t('degisiklik.seyahatOteli');
+      return t('degisiklik.seyahatDegistirdi');
     // #200: Günlere dağıt tek kayıt (eklenen duraklar, kısalan süreler, uzayan günler birlikte geri alınır).
     case 'dagit': {
       const o = (yeni ?? {}) as { mekan?: number; kisalt?: boolean; uzat?: boolean };
-      return [`${o.mekan ?? 0} mekanı günlere dağıttı`, o.kisalt ? 'süreleri kısalttı' : null, o.uzat ? 'günleri uzattı' : null].filter(Boolean).join(' · ');
+      return [t('degisiklik.dagitti', { n: o.mekan ?? 0 }), o.kisalt ? t('degisiklik.dagitKisalt') : null, o.uzat ? t('degisiklik.dagitUzat') : null]
+        .filter(Boolean)
+        .join(' · ');
     }
     case 'dagit_geri':
-      return 'günlere dağıtımı geri aldı';
+      return t('degisiklik.dagitGeri');
     // #905 KK5: gün kaldırma ve geri alması tek kayıt (sunucu `gunu_kaldir`); sohbete düşmez, yalnız Son değişiklikler'de.
     case 'gun_kaldir':
       return t('degisiklik.gunKaldirdi', { n: Number((yeni as { index?: number } | null)?.index ?? 0) });
@@ -77,14 +83,17 @@ export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | nul
         return satir?.tl_kurus ? `${cumle} · ${paraMetni(satir.tl_kurus)}` : cumle;
       }
       if (sil) return adMetni ? t('degisiklik.harcamaSildi', { ad: adMetni }) : t('degisiklik.harcamaSildiAdsiz');
-      return t('degisiklik.harcamaDegistirdi');
+      // #1549 KK2: alan kaydında satır yok; kesin harcamanın adı güncel listeden (ekleme ve silmedeki tırnakla).
+      const h = harcama?.(d.entity_id);
+      const ad = h && h.taslak !== true ? h.aciklama?.trim() : undefined;
+      return ad ? t('degisiklik.harcamaDegistirdiAdli', { ad }) : t('degisiklik.harcamaDegistirdi');
     }
     case 'odesmeler':
-      if (ekle) return `bir ödeşmeyi işaretledi${yeni?.tl_kurus ? ` · ${paraMetni(Number(yeni.tl_kurus))}` : ''}`;
-      if (sil) return 'bir ödeşmeyi geri aldı';
-      return 'bir ödeşmeyi değiştirdi';
+      if (ekle) return yeni?.tl_kurus ? `${t('degisiklik.odesmeIsaretledi')} · ${paraMetni(Number(yeni.tl_kurus))}` : t('degisiklik.odesmeIsaretledi');
+      if (sil) return t('degisiklik.odesmeGeri');
+      return t('degisiklik.odesmeDegistirdi');
     default:
-      return 'bir değişiklik yaptı';
+      return t('degisiklik.varsayilan');
   }
 }
 
@@ -121,16 +130,21 @@ export function degisiklikGruplari(liste: Degisiklik[]): DegisiklikGrubu[] {
  */
 export function grupMetni(
   g: DegisiklikGrubu,
-  k: { mekanAdi: (placesId: string | null | undefined) => string; gunNo: (dayId: string) => number | null; durakMekani: (durakId: string) => string | null },
+  k: {
+    mekanAdi: (placesId: string | null | undefined) => string;
+    gunNo: (dayId: string) => number | null;
+    durakMekani: (durakId: string) => string | null;
+    harcama?: HarcamaKaynagi;
+  },
 ): string {
   const tasima = g.satirlar.find((d) => d.entity === 'stops' && d.field === 'day_id');
   if (tasima) {
     const ad = k.mekanAdi(k.durakMekani(g.entity_id));
     const n = k.gunNo(String(tasima.new ?? ''));
-    return n ? `${ad} mekanını ${n}. güne taşıdı` : `${ad} mekanını başka güne aldı`;
+    return n ? t('degisiklik.tasidi', { ad, n }) : t('degisiklik.baskaGuneAldi', { ad });
   }
   const ana = g.satirlar.find((d) => d.field !== 'order_key') ?? g.satirlar[0];
-  return degisiklikMetni(ana, k.mekanAdi);
+  return degisiklikMetni(ana, k.mekanAdi, k.harcama);
 }
 
 /**
@@ -172,9 +186,9 @@ export function geriAlmaYetkisi(g: DegisiklikGrubu, benId: string | null, sahip:
 export function zamanMetni(iso: string, simdi = Date.now()): string {
   const fark = Math.max(0, simdi - Date.parse(iso));
   const dk = Math.round(fark / 60_000);
-  if (dk < 1) return 'şimdi';
-  if (dk < 60) return `${dk} dk önce`;
+  if (dk < 1) return t('degisiklik.zamanSimdi');
+  if (dk < 60) return t('degisiklik.zamanDk', { n: dk });
   const sa = Math.round(dk / 60);
-  if (sa < 24) return `${sa} sa önce`;
-  return `${Math.round(sa / 24)} gün önce`;
+  if (sa < 24) return t('degisiklik.zamanSa', { n: sa });
+  return t('degisiklik.zamanGun', { n: Math.round(sa / 24) });
 }

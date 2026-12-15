@@ -336,6 +336,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
     }
     return ids;
   }, [gruplar]);
+  const harcamaIle = useMemo(() => new Map((harcamalarQ.data ?? []).map((h) => [h.id, h])), [harcamalarQ.data]);
   const metinKaynagi = {
     mekanAdi: (placesId: string | null | undefined) => {
       const m = placesId ? mekanIle.get(placesId) : undefined;
@@ -343,8 +344,9 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
     },
     gunNo: (dayId: string) => gunler.find((g) => g.id === dayId)?.index ?? null,
     durakMekani: (durakId: string) => duraklar.find((d) => d.id === durakId)?.place_ref ?? null,
+    // #1549 KK2: adlı harcama değişikliği.
+    harcama: (harcamaId: string) => harcamaIle.get(harcamaId),
   };
-  const harcamaIle = useMemo(() => new Map((harcamalarQ.data ?? []).map((h) => [h.id, h])), [harcamalarQ.data]);
   const satirCumlesi = (satir: SistemSatiriTipi) => {
     const tek = grupCumlesi(satir.gruplar[0], metinKaynagi, harcamaIle, benId);
     return satir.gruplar.length > 1 ? t('sohbet.veDaha', { cumle: tek, n: satir.gruplar.length - 1 }) : tek;
