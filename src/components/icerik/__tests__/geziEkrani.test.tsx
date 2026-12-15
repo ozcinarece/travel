@@ -44,6 +44,8 @@ const mockDurum = {
   /** #408 KK2: places-light durak fotoğrafı döner (Google). */
   fotolu: false,
   cevrimdisi: false,
+  /** #1550: Edge Function çağrıları (ad + `input`); places-autocomplete = adla Google kimlik çözümü. */
+  cagrilar: [] as { ad: string; input?: string }[],
 };
 
 const mockGezinme = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
@@ -133,7 +135,8 @@ jest.mock('@/lib/supabase', () => {
       rpc: async (ad: string) => ({ data: ad === 'gezi_alinma_sayisi' ? 2 : [], error: null }),
       functions: {
         // gezi-rota: sunucu gibi günün bacakları (biri araç, biri yolu boş — KK2); diğer fonksiyonlar (Google) kapalı.
-        invoke: async (ad: string, { body }: { body: { gezi_gun_id?: string; ids?: string[] } }) => {
+        invoke: async (ad: string, { body }: { body: { gezi_gun_id?: string; ids?: string[]; input?: string } }) => {
+          mockDurum.cagrilar.push({ ad, input: body.input });
           // #408 KK2: durak fotoğrafı (Google) — kapağa gerilmez, yalnız 52 px satırda.
           if (ad === 'places-light' && mockDurum.fotolu) {
             return { data: { yerler: (body.ids ?? []).map((id) => ({ place_id: id, ad: id, lat: 39.7, lng: 30.5, primary_type: null, tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: null, foto_uri: `https://foto.test/${id}.jpg`, foto_yazar: 'Biri' })) }, error: null };
@@ -540,20 +543,28 @@ describe('#199 önerilen gezi ekranı', () => {
             { place_id: 'ChIJkaleTest01', ad: 'Kale', sure_dk: 45 },
             { place_id: null, ad: 'Yedigöller', sure_dk: 90 },
             { place_id: 'ChIJparkTest001', ad: 'Park', sure_dk: 30 },
+            // OSM'siz eski kimliksiz durak (#106 yolu): adla çözüm sürer.
+            { place_id: null, ad: 'Çarşı', sure_dk: 30 },
           ],
         },
       ],
     });
+    const kimliksiz = { ...g.gezi_gunleri[0].gezi_duraklari[1], osm_id: 'way/155001' };
+    g.gezi_gunleri[0].gezi_duraklari[1] = kimliksiz;
     mockDurum.geziler = { 'kimliksiz-gezi': g };
-    const kimliksiz = g.gezi_gunleri[0].gezi_duraklari[1];
+    mockDurum.cagrilar = [];
     ac('kimliksiz-gezi');
     expect(await screen.findByText('Yedigöller')).toBeTruthy();
     await bekle();
     // Plan: satır DB'deki ad ve "tür · süre" ile; harita pini OSM konumundan, numarası sırasıyla.
     expect(screen.getByLabelText(new RegExp(`^Yedigöller, .+ · 1 sa 30 dk$`))).toBeTruthy();
     expect(Number.isFinite(kimliksiz.lat) && Number.isFinite(kimliksiz.lng)).toBe(true);
-    expect(mockDurum.haritaPinleri).toEqual(['1', '2', '3']);
+    expect(mockDurum.haritaPinleri).toEqual(['1', '2', '3', '4']);
     expect(screen.queryByTestId(/^bolum-hata/)).toBeNull();
+    // Kimliği bilerek kaldırılmış OSM'li durak adla Google'da aranmaz (yanlış kimlik geri gelmesin); OSM'siz olan aranır.
+    const arananlar = mockDurum.cagrilar.filter((c) => c.ad === 'places-autocomplete').map((c) => c.input ?? '');
+    expect(arananlar.some((x) => x.includes('Yedigöller'))).toBe(false);
+    expect(arananlar.some((x) => x.startsWith('Çarşı'))).toBe(true);
     // Yazı: yalnız kimliği olan mekanın satırı; eski kimliğin kartı boş çizilmez, bağlantısı düz metin kalır.
     fireEvent.press(screen.getByText('Yazı'));
     await bekle();
