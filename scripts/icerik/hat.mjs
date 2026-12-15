@@ -553,7 +553,7 @@ async function yukle() {
     throw new HatHatasi('OSM adayı bulunamadı ya da Google konumundan uzak; yüklenmedi');
   }
 
-  const gun = gunleriDenetle(plan, detaylar);
+  const gun = gunleriDenetle(plan, detaylar, { osmKonumlari });
   const tumUyarilar = [...uyarilar, ...durumUyarilari, ...gun.uyarilar];
   duyuru('warning', `UYARI (${tumUyarilar.length}) · ${plan.gezi.slug}`, tumUyarilar);
 
