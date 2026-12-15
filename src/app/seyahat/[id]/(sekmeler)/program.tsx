@@ -430,7 +430,41 @@ function ProgramSekmesi({
     setKartDurakId(null);
     setAcikBacak(null);
   }
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: gun, konaklamalar, modlar: modlar.data, aracBacagi: acikBacak, ag: harita, rotaAg: harita || (gunDetayi && !!gun) });
+  // Sıra mantığı (siraDurumu, sıra yazımı, taşı, güne ekle) süzülmemiş listeyle çalışır: yeri henüz gelmemiş durakta `bekle` der.
+  const gunDurak = useMemo(() => (gun ? gunDuraklari(gun, duraklar) : []), [gun, duraklar]);
+  // #1542 KK1 · KK3: otomatik sıralı günün haritasında rota isteği sıra kararını bekler (karar matris gelince aşağıdaki sıra
+  // efektinde verilir; o efekt `siraKarari`nı bu güne ve durak kümesine ayarlar). Karar beklenirken rota yalnız önbellekten;
+  // sıra değişecekse tek route-legs yazılmakta olan hedef sırayla gider (RPC sonucu beklenmez). RPC düşerse mutasyon bekleyen
+  // değildir, rota mevcut (eski) sırayla istenir. Sıra değişmeyen günde karar sonrası tek rota, mevcut sırayla.
+  const [siraKarari, setSiraKarari] = useState('');
+  const kararAnahtari = gun ? `${gun.id}|${gun.start_stay_id ?? ''}|${gun.end_stay_id ?? ''}|${durakKumesi(gunDurak)}` : '';
+  const yazilanSira = ((): string[] | undefined => {
+    const y = siraYaz.variables;
+    if (!y || y.gunId !== gun?.id) return undefined;
+    if (siraYaz.isPending) return y.sira.map((u) => u.id);
+    if (!siraYaz.isSuccess) return undefined;
+    // Başarıdan hemen sonra önbellek yeni sırada, ama ekranın durakları (üst bileşenden) bir çizim geç gelebilir: o çizimde de
+    // hedef sıra (yoksa rota bir an eski sırayla istenir). Önbellekte başka bir sıra varsa (sonradan değişti) hedef kullanılmaz.
+    const anahtar = new Map(y.sira.map((u) => [u.id, u.order_key]));
+    const onbellek = new Map((qc.getQueryData<Durak[]>(['duraklar', seyahat.id]) ?? []).map((d) => [d.id, d.order_key]));
+    const yazildi = y.sira.every((u) => onbellek.get(u.id) === u.order_key);
+    const ekranda = gunDurak.every((d) => !anahtar.has(d.id) || d.order_key === anahtar.get(d.id));
+    return yazildi && !ekranda ? y.sira.map((u) => u.id) : undefined;
+  })();
+  const rotaSirasi = !harita || !gun || gun.order_manual ? undefined : siraKarari !== kararAnahtari ? ('bekle' as const) : yazilanSira;
+  const verisi = useProgramVerisi({
+    seyahat,
+    gunler,
+    duraklar,
+    mekanlar,
+    seciliGun: gun,
+    konaklamalar,
+    modlar: modlar.data,
+    aracBacagi: acikBacak,
+    ag: harita,
+    rotaAg: harita || (gunDetayi && !!gun),
+    rotaSirasi,
+  });
   const seyahatMerkezi = useSeyahatMerkezi(seyahat).merkez;
   // #318 inceleme 4: harita ilk merkezle kurulur; canlı şehir konumu harita kurulduktan sonra gelirse kamera oraya kayar
   // (bir kez). Kurulumda konum zaten hazırsa (kalıcı önbellek) harita onunla açılır, kamera kaymaz.
@@ -446,8 +480,6 @@ function ProgramSekmesi({
   const bitisOtel = seciliUclar.bitis ? { lat: seciliUclar.bitis.lat, lng: seciliUclar.bitis.lng } : null;
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
   const durakIle = useMemo(() => new Map(duraklar.map((d) => [d.place_ref, d])), [duraklar]);
-  // Sıra mantığı (siraDurumu, sıra yazımı, taşı, güne ekle) süzülmemiş listeyle çalışır: yeri henüz gelmemiş durakta `bekle` der.
-  const gunDurak = useMemo(() => (gun ? gunDuraklari(gun, duraklar) : []), [gun, duraklar]);
   // #1159 KK2: gün detayı listesi gün kartıyla aynı süzgeçten (`gundekiDuraklar`, kartın `gundekiDurakSayisi`'yle aynı): yeri
   // geziden çıkmış durak listede de yok.
   const gunDetayDurak = useMemo(() => (gun ? gundekiDuraklar(gunDurak, mekanlar, gun.id) : []), [gun, gunDurak, mekanlar]);
@@ -644,18 +676,21 @@ function ProgramSekmesi({
   useEffect(() => {
     if (!gun) return;
     const durum = siraDurumu();
+    // #1542: sıra kararı verildi (ya da matris gelmeden verilemiyor: liste, mekan verisi eksik) → rota isteği serbest. Hedef
+    // sıra varsa aşağıdaki yazım aynı çizimde bekleyen mutasyon olur; rota o sırayla istenir.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (durum !== 'bekle' || !verisi.matrisYukleniyor) setSiraKarari(kararAnahtari);
     // #1241 KK1: o günde kaydedilecek otomatik sıra kalmadıysa günün sıra bandı da kalkar; yoksa yazım bir daha çalışmadığından
     // bant uygulama yeniden açılana kadar dururdu. #1246 KK2: liste görünümünde de.
     if (durum === 'kaldir') {
       // Sunucu verisine (gün/durak) tepki; bant o günde yoksa aynı küme döner, yeniden çizim olmaz.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       siraHatasiKaldir(gun.id);
       return;
     }
     if (durum === 'bekle') return;
     siraYazimiGonder(siraYazimiHazirla(gun.id, durum.hedef, durum.imza));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
+  }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key, kararAnahtari]);
 
   /** `siraYenidenDene`nin yenilemeden sonraki adımı; ekranın o anki (son) hâliyle çalışır. */
   const siraYenidenYaz = useEffectEvent((tazeGun: Gun, tazeGunDurak: Durak[]) => {

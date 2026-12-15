@@ -170,6 +170,14 @@ test('özet tablosunda ara süreli adımın sonuç sütunu iki süre gösterir',
   assert.match(m, /\| 1 \| 2-kur \| .* \| hata \| 120 ms \| 300 ms \|/);
 });
 
+// #1542 KK5: gün haritası adımı o adımda giden route-legs ve route-matrix sayısını ayrı yazar (yalnız sayı).
+test('gün haritası adımının rota istek sayıları (route_legs, route_matrix) denetimden geçer ve özette görünür', () => {
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [gunHaritasi({ route_legs: 1, route_matrix: 1 })] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [gunHaritasi({ route_legs: 'iki', route_matrix: 1 })] })), ['ozet.json adimlar[0].route_legs: tür']);
+  const m = ozetMetni(ozet({ adimlar: [gunHaritasi({ route_legs: 1, route_matrix: 1 })] }));
+  assert.match(m, /\| 30 \| 4-plan \| Gün haritası \(1\. gün\) \| tamam \| 139 ms \| harita 820 ms · bacak 2504 ms · route-legs 1 · route-matrix 1 \|/);
+});
+
 // #1448 KK1: "Kur" adımı zemin süresini (`zemin_ms`) ve `zamaninda` / `gec` işaretini yazar; özet sonuç sütununda gösterir.
 const kur = (ek = {}) => adim({ no: 9, adim: 'Kur (Devam: gezi oluşur)', durum: 'tamam', hata: null, tamam_ms: 900, zemin_ms: 420, zemin: 'zamaninda', ...ek });
 

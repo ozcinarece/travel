@@ -50,6 +50,9 @@ const ADIM_ALANLARI = {
   zemin: 'metin?',
   // #1504 KK1: "Şehri seç" adımında dokunuştan sihirbazın açılma çağrısına (`tamam_ms` yanında).
   cozum_ms: 'sayi?',
+  // #1542 KK5: gün haritası adımında o adımda giden route-legs / route-matrix isteği (yalnız sayı).
+  route_legs: 'sayi?',
+  route_matrix: 'sayi?',
   hata: 'metin?',
   not: 'metin?',
   konsol_hatalari: 'dizi',
@@ -205,7 +208,10 @@ export function ozetMetni(o) {
   const zemin = (a) => ('zemin' in a ? ` · zemin ${ms(a.zemin_ms)}${a.zemin === 'gec' ? ' (geç)' : ''}` : '');
   // #1504: sihirbaz adımında sonucun yanında çözüm süresi.
   const cozum = (a) => ('cozum_ms' in a ? ` · çözüm ${ms(a.cozum_ms)}` : '');
-  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms)) + cozum(a) + zemin(a);
+  // #1542 KK5: gün haritası adımında o adımda giden rota istekleri (sayı).
+  const sayi = (n) => (n == null ? '-' : String(n));
+  const rota = (a) => ('route_legs' in a || 'route_matrix' in a ? ` · route-legs ${sayi(a.route_legs)} · route-matrix ${sayi(a.route_matrix)}` : '');
+  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms)) + cozum(a) + zemin(a) + rota(a);
   const yavas = enYavasSatiri(adimlar);
   return [
     '### Test kullanıcısı (#995)',
