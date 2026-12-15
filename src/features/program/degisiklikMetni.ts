@@ -10,8 +10,10 @@ export type HarcamaKaynagi = (harcamaId: string) => { aciklama?: string | null; 
 export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | null | undefined) => string, harcama?: HarcamaKaynagi): string {
   const yeni = d.new as Record<string, unknown> | null;
   const eski = d.old as Record<string, unknown> | null;
-  const ekle = !eski && yeni;
-  const sil = eski && !yeni;
+  // #1553 KK1: ekleme ve silme yalnız satır kaydında (`field` boş); alan kaydında `old`/`new` alanın değeridir, boşluğu ekleme ya da silme değildir.
+  const satirKaydi = d.field == null;
+  const ekle = satirKaydi && !eski && yeni;
+  const sil = satirKaydi && eski && !yeni;
   switch (d.entity) {
     case 'places':
       if (ekle) return t('degisiklik.mekanEkledi', { ad: mekanAdi(d.entity_id) });
@@ -84,6 +86,7 @@ export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | nul
       }
       if (sil) return adMetni ? t('degisiklik.harcamaSildi', { ad: adMetni }) : t('degisiklik.harcamaSildiAdsiz');
       // #1549 KK2: alan kaydında satır yok; kesin harcamanın adı güncel listeden (ekleme ve silmedeki tırnakla).
+      // #1553 KK5: ad, değişiklik anındaki değil bugünkü harcamadan gelir (sonradan yeniden adlandırılırsa yeni ad görünür).
       const h = harcama?.(d.entity_id);
       const ad = h && h.taslak !== true ? h.aciklama?.trim() : undefined;
       return ad ? t('degisiklik.harcamaDegistirdiAdli', { ad }) : t('degisiklik.harcamaDegistirdi');
