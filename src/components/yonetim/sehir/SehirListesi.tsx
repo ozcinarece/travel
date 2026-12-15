@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { ty } from '@/features/yonetim/metin';
 import type { YonetimSehirDetayi } from '@/features/yonetim/sehirSorgulari';
 import { hafifYerler, useOneriler, yeniOturumJetonu, type HafifYer } from '@/features/yerler/api';
+import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import { yazi } from '@/theme';
 
 import { MetinKutusu } from '../Form';
@@ -84,15 +85,17 @@ function SehirArama({ onSec }: { onSec: (yer: HafifYer) => Promise<void> }) {
   const sec = async (placeId: string) => {
     setMesgul(true);
     setHata(false);
+    const kapanis = { kapandi: false };
     try {
-      const [yer] = await hafifYerler([placeId], { sehir: true, oturum });
+      const [yer] = await detayIstegi(kapanis, () => hafifYerler([placeId], { sehir: true, oturum }));
       if (!yer) throw new Error('bos');
       await onSec(yer);
       setGirdi('');
-      setOturum(yeniOturumJetonu());
     } catch {
       setHata(true);
     } finally {
+      // #1543 KK1–KK2: Details gittiyse (başarılı, hatalı ya da boş) oturum kapandı; 429'da (gitmedi) jeton korunur.
+      if (kapanis.kapandi) setOturum(yeniOturumJetonu());
       setMesgul(false);
     }
   };

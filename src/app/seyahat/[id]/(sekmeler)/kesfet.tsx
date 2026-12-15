@@ -38,6 +38,7 @@ import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
 import { CozumZamanAsimi, ilYeriKonumu, ilYeriniCoz, surenZincir, sureyleSinirla, type EklenecekYer } from '@/features/yerler/ilYeriniCoz';
 import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer, type TamYer } from '@/features/yerler/api';
+import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import type { AlanGrubu } from '@/features/yerler/hafifOnbellek';
 
 import { BOS_FILTRE, filtredenGecer, HIZLI_CIPLER, hizliCipSecili, kategoriyeUyar, type Filtre, type HizliCip } from '@/features/yerler/filtre';
@@ -530,17 +531,19 @@ function Kesfet({
   const sec = async (placeId: string, ad: string) => {
     setHata(null);
     setMesgul(true);
+    const kapanis = { kapandi: false };
     try {
       // #316 KK2: oturumu panelin places-full isteği kapatır; cevap panele ve ortak önbelleğe yazılır (ikinci Details yok).
-      const yer = await aramaSecimi(queryClient, placeId, jeton, seyahat.tz);
+      const yer = await detayIstegi(kapanis, () => aramaSecimi(queryClient, placeId, jeton, seyahat.tz));
       setAramaSonucu({ ...yer, ad: yer.ad || ad });
       setSecim({ place_id: yer.place_id, kaynak: 'arama' });
       paneleOdakla(yer.lat, yer.lng);
       setSorgu(yer.ad || ad);
-      setJeton(yeniOturumJetonu());
     } catch (e) {
       setHata(placesHatasi(e, t('kesfet.secimHata')));
     } finally {
+      // #1543 KK1–KK2: Details gittiyse (başarılı, hatalı ya da boş) oturum kapandı; 429'da (gitmedi) jeton korunur.
+      if (kapanis.kapandi) setJeton(yeniOturumJetonu());
       setMesgul(false);
     }
   };

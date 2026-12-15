@@ -43,6 +43,7 @@ import { hazirGeziKapagi, kapakSec, useSehirKapaklari } from '@/features/icerik/
 import { useSehirler } from '@/features/icerik/sorgular';
 import { adlaSehirSecimi, sehirSecimi } from '@/features/sihirbaz/girisler';
 import { ONERI_GECIKME_MS, placesHatasi, useSehirOnerileri, yeniOturumJetonu, type Oneri } from '@/features/yerler/api';
+import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import { t } from '@/i18n';
 import type { SehirSecimi } from '@/lib/tipler';
 import { useGecikmeli } from '@/lib/useGecikmeli';
@@ -196,9 +197,13 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   };
   const googleSec = (o: Oneri) =>
     void coz(`google:${o.place_id}`, o.ana, async () => {
-      const secim = await sehirSecimi(o.place_id, o.ana, o.ikincil, jeton);
-      setJeton(yeniOturumJetonu());
-      return secim;
+      const kapanis = { kapandi: false };
+      try {
+        return await detayIstegi(kapanis, () => sehirSecimi(o.place_id, o.ana, o.ikincil, jeton));
+      } finally {
+        // #1543 KK1–KK2: Details gittiyse (başarılı, hatalı, boş ya da saat dilimsiz) oturum kapandı; 429'da jeton korunur.
+        if (kapanis.kapandi) setJeton(yeniOturumJetonu());
+      }
     });
   const satirAlti = (x: NereyeSatiri, vurgulu: boolean): string => {
     if (x.tur === 'il') {
