@@ -49,7 +49,8 @@ jest.mock('@/features/sihirbaz/girisler', () => ({
 }));
 jest.mock('@/features/icerik/ilOnerileri', () => ({
   ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
-  useIlYerleri: () => ({ data: [{ ad: 'Abant Gölü' }] }),
+  // #1546: il satırı `ilListesiYerleri`'nden sayar; kimlikli, `sira`lı satır.
+  useIlYerleri: () => ({ data: [{ id: 'y1', sira: 1, ad: 'Abant Gölü', kategori: 'doga', ilce: null, merkeze_km: null, neden: null, place_id: 'p-1', primary_type: null, lat: null, lng: null }] }),
 }));
 const mockGoogleIstegi = jest.fn((_g: string) => undefined);
 jest.mock('@/features/yerler/api', () => ({
