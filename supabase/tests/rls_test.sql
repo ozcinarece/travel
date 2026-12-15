@@ -1876,6 +1876,52 @@ select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_
 select pg_temp.hata_bekle($$insert into public.gezi_duraklari (gezi_gun_id, sira, ad, lat, lng, gelis) select id, 99, 'x', 39.7, 30.5, 'otobus' from public.gezi_gunleri limit 1$$, '23514');
 do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-gelis-bozuk'), 'KK1: bozuk gelis iz bırakmaz'; end $$;
 
+-- #1550 KK2: kimliksiz (yalnız OSM'li) durak. 1. gün 2. durak place_id null, 2. gün 2. durakta place_id hiç yok; ikisi de
+-- osm_id'li. Durak place_id null ile yazılır; yer satırı (rehber, amaç) açılmaz; yazıdaki mekanlar aynı kalır.
+create function pg_temp.kimliksiz(p_slug text) returns jsonb
+language sql as $$
+  select jsonb_set(jsonb_set(pg_temp.icerik_ornek(p_slug), '{gunler,0,duraklar,1}',
+    '{"place_id": null, "ad": "Kimliksiz durak", "kategori": "museum", "sure_dk": 60, "lat": 39.7646, "lng": 30.5236, "osm_id": "way/155001", "rehber_md": "Rehber.", "amaclar": ["doga"]}'),
+    '{gunler,1,duraklar,1}', '{"ad": "Anahtarsız durak", "sure_dk": 45, "lat": 39.7772, "lng": 30.5185, "osm_id": "node/155002"}');
+$$;
+grant execute on function pg_temp.kimliksiz(text) to anon, authenticated, service_role;
+-- Yetki değişmez: kimliksiz durakla da anon, admin, sıradan kullanıcı ve service_role yükleyemez.
+set role anon;
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.kimliksiz('hat-kimliksiz'))$$, '42501');
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.kimliksiz('hat-kimliksiz'))$$, '42501');
+select pg_temp.as_user(:B);
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.kimliksiz('hat-kimliksiz'))$$, '42501');
+set role service_role;
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.kimliksiz('hat-kimliksiz'))$$, '42501');
+reset role;
+do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-kimliksiz'), '#1550 KK2: yetkisiz kimliksiz yükleme iz bırakmaz'; end $$;
+-- Kabul (postgres).
+do $$
+declare
+  n bigint := (select count(*) from public.yerler);
+  r jsonb := public.icerik_gezi_taslak_yukle(pg_temp.kimliksiz('hat-kimliksiz'));
+  g uuid := (select id from public.geziler where slug = 'hat-kimliksiz');
+begin
+  assert (r ->> 'mekan_sayisi')::int = 4 and (r ->> 'yer_acilan')::int = 0 and (r ->> 'rehber_yazilan')::int = 0
+    and (r ->> 'amac_yazilan')::int = 0 and r -> 'rehber_atlanan' = '[]' and r -> 'amac_atlanan' = '[]', format('#1550 KK1: dönüş: %s', r);
+  assert (select array_agg(coalesce(d.place_id, '-') || ':' || d.konum_kaynagi || ':' || coalesce(d.osm_id, '-') order by gg.sira, d.sira)
+    from public.gezi_duraklari d join public.gezi_gunleri gg on gg.id = d.gezi_gun_id where gg.gezi_id = g)
+    = '{ChIJ-kursunlu-01:google_30g:-,-:osm:way/155001,ChIJ-kent-park-01:google_30g:-,-:osm:node/155002}', '#1550 KK1: kimliksiz durak place_id null, osm';
+  assert (select count(*) from public.yerler) = n and not exists (select 1 from public.yerler where osm_id in ('way/155001', 'node/155002')),
+    '#1550 KK1: kimliksiz durağa yer satırı açılmaz';
+  assert (select count(*) from public.icerik_mekanlari where sahip_tur = 'gezi' and sahip_id = g) = 3, '#1550 KK1: yazıdaki mekanlar aynı';
+end $$;
+-- Kimliksiz + OSM'siz (null, boş, bozuk ya da hiç yok) ve bozuk kimlik (osm_id olsa da) reddedilir; iz bırakmaz.
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.kimliksiz('hat-kimliksiz-red'), '{gunler,0,duraklar,1,osm_id}', 'null'))$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.kimliksiz('hat-kimliksiz-red'), '{gunler,0,duraklar,1,osm_id}', '""'))$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.kimliksiz('hat-kimliksiz-red'), '{gunler,0,duraklar,1,osm_id}', '"way/x"'))$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(pg_temp.kimliksiz('hat-kimliksiz-red') #- '{gunler,1,duraklar,1,osm_id}')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.kimliksiz('hat-kimliksiz-red'), '{gunler,0,duraklar,1,place_id}', '"ChIJ bozuk!"'))$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.kimliksiz('hat-kimliksiz-red'), '{gunler,0,duraklar,1,place_id}', '""'))$$, '22023');
+do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-kimliksiz-red'), '#1550 KK2: reddedilen kimliksiz yükleme iz bırakmaz'; end $$;
+
 -- p_yeniden: taslağı yeniden yazar (kimlik, kapak ve sıra kalır; yayın tarihi sıfırlanır).
 update public.geziler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/kapak.webp', sira = 7, yayin_at = now() + interval '3 days' where slug = 'hat-eskisehir';
 do $$

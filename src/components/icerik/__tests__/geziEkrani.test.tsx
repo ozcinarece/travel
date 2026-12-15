@@ -529,6 +529,39 @@ describe('#199 önerilen gezi ekranı', () => {
     // #403 (#399 KK-ek1): nedeni panelin içinde de görünür: düğmelerin altında tek satır.
     expect(within(screen.UNSAFE_getByType(MekanPaneli)).getByText(ipucu)).toBeTruthy();
   });
+  it('#1550 KK3: kimliksiz (yalnız OSM konumlu) durak Plan\'da OSM konumuyla satır ve pin olur; Yazı\'da boş kart yok, çökme yok', async () => {
+    // Yüklemenin yazdığı biçim: place_id null, lat/lng OSM'den. Yazıda eski (kaldırılmış) kimliğin kartı kalmış olabilir.
+    const g = geziKur('kimliksiz-gezi', {
+      gezi: { baslik: 'Kimliksiz gezi', yazi_md: 'Kaleye çık, sonra göle in.\n\n::mekan[ChIJkaleTest01]\n\nGöl kıyısı.\n\n::mekan[ChIJeskiYanlis01]\n\n[Göl](mekan:ChIJeskiYanlis01) akşamüstü.' },
+      gunler: [
+        {
+          baslik: 'Gün',
+          duraklar: [
+            { place_id: 'ChIJkaleTest01', ad: 'Kale', sure_dk: 45 },
+            { place_id: null, ad: 'Yedigöller', sure_dk: 90 },
+            { place_id: 'ChIJparkTest001', ad: 'Park', sure_dk: 30 },
+          ],
+        },
+      ],
+    });
+    mockDurum.geziler = { 'kimliksiz-gezi': g };
+    const kimliksiz = g.gezi_gunleri[0].gezi_duraklari[1];
+    ac('kimliksiz-gezi');
+    expect(await screen.findByText('Yedigöller')).toBeTruthy();
+    await bekle();
+    // Plan: satır DB'deki ad ve "tür · süre" ile; harita pini OSM konumundan, numarası sırasıyla.
+    expect(screen.getByLabelText(new RegExp(`^Yedigöller, .+ · 1 sa 30 dk$`))).toBeTruthy();
+    expect(Number.isFinite(kimliksiz.lat) && Number.isFinite(kimliksiz.lng)).toBe(true);
+    expect(mockDurum.haritaPinleri).toEqual(['1', '2', '3']);
+    expect(screen.queryByTestId(/^bolum-hata/)).toBeNull();
+    // Yazı: yalnız kimliği olan mekanın satırı; eski kimliğin kartı boş çizilmez, bağlantısı düz metin kalır.
+    fireEvent.press(screen.getByText('Yazı'));
+    await bekle();
+    expect(screen.getAllByTestId('gezi-yazi-mekan')).toHaveLength(1);
+    expect(within(screen.getByTestId('gezi-yazi-mekan')).getByText('Kale')).toBeTruthy();
+    expect(screen.getByText(/Göl kıyısı/)).toBeTruthy();
+    expect(screen.queryByTestId(/^bolum-hata/)).toBeNull();
+  });
 });
 
 // #403 KK1 · KK2 · KK4: yayında (`__DEV__ = false`) hazır gezinin yükleme hatası ve rota hata sınırı `Error.message`'ı
