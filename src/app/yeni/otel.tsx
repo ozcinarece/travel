@@ -28,6 +28,7 @@ import {
   type Oneri,
   useHafifYerler,
 } from '@/features/yerler/api';
+import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import { t } from '@/i18n';
 import { puanMetni } from '@/lib/puan';
 import type { Gun, OtelSecimi, Seyahat } from '@/lib/tipler';
@@ -144,14 +145,16 @@ function OtelFormu({
   const sec = async (o: Oneri) => {
     setHata(null);
     setMesgul(true);
+    const kapanis = { kapandi: false };
     try {
-      const [yer] = await hafifYerler([o.place_id], { oturum: jeton });
+      const [yer] = await detayIstegi(kapanis, () => hafifYerler([o.place_id], { oturum: jeton }));
       if (!yer) throw new Error('yer yok');
       otelSec({ place_id: yer.place_id, ad: o.ana || yer.ad, lat: yer.lat, lng: yer.lng, puan: yer.puan });
-      setJeton(yeniOturumJetonu());
     } catch (e) {
       setHata(placesHatasi(e, t('otel.secimHata')));
     } finally {
+      // #1543 KK1–KK2: Details gittiyse (başarılı, hatalı ya da boş) oturum kapandı; 429'da (gitmedi) jeton korunur.
+      if (kapanis.kapandi) setJeton(yeniOturumJetonu());
       setMesgul(false);
     }
   };

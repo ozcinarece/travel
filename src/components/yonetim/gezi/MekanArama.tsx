@@ -6,13 +6,14 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Ikon } from '@/components/ui/Ikon';
 import { ty } from '@/features/yonetim/metin';
 import { hafifYerler, linkCoz, linkGibiMi, useOneriler, yeniOturumJetonu, type HafifYer, type Merkez } from '@/features/yerler/api';
+import { detayIstegi, type OturumKapanisi } from '@/features/yerler/oturumKapanisi';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { kategoriPini } from '@/lib/pinIkonu';
 import { yazi } from '@/theme';
 
 import { yRenk } from '../tema';
 
-type Satir = { anahtar: string; ad: string; tip: string | undefined; alt: string; al: () => Promise<HafifYer | undefined> };
+type Satir = { anahtar: string; ad: string; tip: string | undefined; alt: string; al: (k: OturumKapanisi) => Promise<HafifYer | undefined> };
 
 /**
  * KK4 (kanvas BekleyenTasarim21 ekran 5): 38 px arama kutusu (odakta 1,5 px siyah); yazınca açılır liste — 34 px kategori
@@ -71,7 +72,7 @@ export function MekanArama({
         tip: o.tipler[0],
         alt: o.ikincil,
         // #172 KK3: ad, tip ve konum içerik satırına yazılır; puan gösterilmez — Pro maske.
-        al: async () => (await hafifYerler([o.place_id], { oturum, puansiz: true }))[0] ?? undefined,
+        al: async (k) => (await detayIstegi(k, () => hafifYerler([o.place_id], { oturum, puansiz: true })))[0] ?? undefined,
       }));
   const acik = odak && girdi.trim().length >= 2;
   // #401: seçim Kaydet ya da Vazgeç ile bitince (seciliKimlik boşalınca) arama temizlenir, yeni oturum açılır.
@@ -94,21 +95,24 @@ export function MekanArama({
     if (!satir) return;
     setHata(false);
     setMesgul(true);
+    // Link satırı ve `onKimlik` kipi Details göndermez; `kapandi` yalnız Google satırının `al`ında yazılır.
+    const kapanis = { kapandi: false };
     try {
       if (onKimlik) {
         await onKimlik({ place_id: satir.anahtar, tip: satir.tip ?? null });
         setOdak(false);
       } else {
-        const yer = await satir.al();
+        const yer = await satir.al(kapanis);
         if (!yer) throw new Error('bos');
         await onSec?.(yer);
         setGirdi('');
         setSecili(0);
-        setOturum(yeniOturumJetonu());
       }
     } catch {
       setHata(true);
     } finally {
+      // #1543 KK1–KK2: Details gittiyse (başarılı, hatalı ya da boş) oturum kapandı; 429'da (gitmedi) jeton korunur.
+      if (kapanis.kapandi) setOturum(yeniOturumJetonu());
       setMesgul(false);
     }
   };

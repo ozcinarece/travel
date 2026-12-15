@@ -15,6 +15,7 @@ import type { Konaklama } from '@/features/konaklama/plan';
 import { useOtelTakmaAdi } from '@/features/konaklama/sorgular';
 import { tarihOzeti } from '@/features/sihirbaz/sihirbaz';
 import { hafifYerler, useOtelOnerileri, yeniOturumJetonu, placesHatasi, type Oneri } from '@/features/yerler/api';
+import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import { t } from '@/i18n';
 import { useOlayDuyurusu } from '@/lib/duyuru';
 import { puanMetni } from '@/lib/puan';
@@ -78,8 +79,9 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
   const sec = async (o: Oneri) => {
     setHata(null);
     setMesgul(true);
+    const kapanis = { kapandi: false };
     try {
-      const [yer] = await hafifYerler([o.place_id], { oturum: jeton });
+      const [yer] = await detayIstegi(kapanis, () => hafifYerler([o.place_id], { oturum: jeton }));
       if (!yer) throw new Error('yer yok');
       setSecim({ place_id: yer.place_id, ad: o.ana || yer.ad, lat: yer.lat, lng: yer.lng });
       const puan = puanMetni(yer.puan);
@@ -91,10 +93,11 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
       setAdAlani(false);
       setAdDokunuldu(false);
       setSorgu('');
-      setJeton(yeniOturumJetonu());
     } catch (e) {
       if (acikRef.current) setHata(placesHatasi(e, t('gunOteli.secimHata')));
     } finally {
+      // #1543 KK1–KK2: Details gittiyse (başarılı, hatalı ya da boş) oturum kapandı; 429'da (gitmedi) jeton korunur.
+      if (kapanis.kapandi) setJeton(yeniOturumJetonu());
       setMesgul(false);
     }
   };
