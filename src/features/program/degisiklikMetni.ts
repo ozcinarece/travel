@@ -71,10 +71,13 @@ export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | nul
           : adMetni ? t('degisiklik.taslakSildi', { ad: adMetni }) : t('degisiklik.taslakSildiAdsiz');
         return ekle && satir.tl_kurus ? `${cumle} · ${paraMetni(satir.tl_kurus)}` : cumle;
       }
-      const ad = adMetni ? `"${adMetni}" harcamasını` : 'bir harcamayı';
-      if (ekle) return `${ad} ekledi${satir?.tl_kurus ? ` · ${paraMetni(satir.tl_kurus)}` : ''}`;
-      if (sil) return `${ad} sildi`;
-      return 'bir harcamayı değiştirdi';
+      // #1532 KK2–KK3: kesin harcama metinleri `tr.json`'da; adsız ekleme "bir harcama ekledi".
+      if (ekle) {
+        const cumle = adMetni ? t('degisiklik.harcamaEkledi', { ad: adMetni }) : t('degisiklik.harcamaEklediAdsiz');
+        return satir?.tl_kurus ? `${cumle} · ${paraMetni(satir.tl_kurus)}` : cumle;
+      }
+      if (sil) return adMetni ? t('degisiklik.harcamaSildi', { ad: adMetni }) : t('degisiklik.harcamaSildiAdsiz');
+      return t('degisiklik.harcamaDegistirdi');
     }
     case 'odesmeler':
       if (ekle) return `bir ödeşmeyi işaretledi${yeni?.tl_kurus ? ` · ${paraMetni(Number(yeni.tl_kurus))}` : ''}`;
