@@ -41,11 +41,12 @@ const GEZILER = [
   gezi('eskisehirde-uc-gun', ESK, "Eskişehir'de üç gün", [5, 5, 4], 6),
 ];
 
-/** İl önerileri: icerik/iller'deki kendi listemiz (ad ve sıra; Google kimliği gönderilmez). */
+/** İl önerileri: icerik/iller'deki kendi listemiz (ad ve sıra). Google kimliği gönderilmez: kimlikli satıra sahte `test-yer-N`
+ *  (sihirbazTaklidi.ts gibi), kimliksiz satıra null; gizli satır (`gorunur: false`) sunucudaki `gorunur=eq.true` süzgeci gibi düşer (#1546). */
 function ilOnerileri(slug: string) {
   try {
-    const d = JSON.parse(readFileSync(`icerik/iller/${slug}.json`, 'utf8')) as { oneriler: { sira: number; ad: string; kategori: string; ilce: string | null }[] };
-    return d.oneriler.map((o) => ({ id: `${slug}-${o.sira}`, sira: o.sira, ad: o.ad, kategori: o.kategori, ilce: o.ilce, merkeze_km: null, neden: null, place_id: null, primary_type: null, lat: null, lng: null, il_listeleri: { yayinda: true } }));
+    const d = JSON.parse(readFileSync(`icerik/iller/${slug}.json`, 'utf8')) as { oneriler: { sira: number; ad: string; kategori: string; ilce: string | null; place_id?: string | null; gorunur?: boolean }[] };
+    return d.oneriler.filter((o) => o.gorunur !== false).map((o) => ({ id: `${slug}-${o.sira}`, sira: o.sira, ad: o.ad, kategori: o.kategori, ilce: o.ilce, merkeze_km: null, neden: null, place_id: o.place_id ? `test-yer-${o.sira}` : null, primary_type: null, lat: null, lng: null, il_listeleri: { yayinda: true } }));
   } catch {
     return [];
   }
@@ -79,7 +80,7 @@ test('"Bolu": vurgulu il satırı ve BOLU İÇİN HAZIR GEZİLER; ara satır yok
   await ac(page);
   await yaz(page, 'Bolu');
   const ilk = page.getByTestId('nereye-satir-0');
-  await expect(ilk.getByText(/^İl · 48 öneri · /)).toBeVisible({ timeout: 10_000 });
+  await expect(ilk.getByText(/^İl · 43 öneri · /)).toBeVisible({ timeout: 10_000 });
   await expect(ilk.getByText(tr.geziKur.nereye.sec)).toBeVisible();
   await expect(page.getByText('BOLU İÇİN HAZIR GEZİLER')).toBeVisible();
   await expect(page.getByTestId('nereye-hazirlar').getByText(tr.geziKur.nereye.gor)).toHaveCount(3);
