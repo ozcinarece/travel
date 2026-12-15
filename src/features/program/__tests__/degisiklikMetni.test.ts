@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Degisiklik } from '@/lib/tipler';
 
-import { degisiklikGruplari, degisiklikMetni, degisiklikYok, geriAlinabilir, geriAlmaYetkisi, grupMetni } from '../degisiklikMetni';
+import { degisiklikGruplari, degisiklikMetni, degisiklikYok, geriAlinabilir, geriAlmaYetkisi, grupMetni, zamanMetni } from '../degisiklikMetni';
 
 const d = (id: number, ek: Partial<Degisiklik>): Degisiklik => ({ id, user_id: 'u1', entity: 'stops', entity_id: 's1', field: null, old: null, new: null, at: '2026-10-13T10:00:00Z', ...ek });
 
@@ -180,5 +180,131 @@ describe('#517 KK1: paylaşım linki kaydı', () => {
     expect(degisiklikMetni(kapandi, ad)).toBe('paylaşım linkini kapattı');
     expect(geriAlinabilir(degisiklikGruplari([acildi])[0])).toBe(false);
     expect(geriAlinabilir(degisiklikGruplari([kapandi])[0])).toBe(false);
+  });
+});
+
+describe('#1549 değişiklik metinleri tr.json\'da', () => {
+  const ad = (id: string | null | undefined) => (id === 'p1' ? 'Sazova Parkı' : '…');
+  // Alan satırlarında `old` dolu; geri alma dallarında ikisi de boş. Boş `old` ekleme, boş `new` silme sayılıyor (#1553, kapsam dışı).
+  const m = (ek: Partial<Degisiklik>) => degisiklikMetni(d(1, ek), ad);
+  it('KK1: her dalın cümlesi bugünküyle aynı', () => {
+    expect([
+      m({ entity: 'places', entity_id: 'p1', new: {} }),
+      m({ entity: 'places', old: {} }),
+      m({ entity: 'places', entity_id: 'p1', field: 'note', old: 'a', new: 'b' }),
+      m({ entity: 'places', entity_id: 'p1', field: 'default_minutes', old: 30, new: 45 }),
+      m({ entity: 'places', entity_id: 'p1', field: 'kategori', old: 'a', new: 'b' }),
+      m({ new: { place_ref: 'p1' } }),
+      m({ old: { place_ref: 'p1' } }),
+      m({ field: 'arrived_at', old: 'önceki', new: '2026-10-13T08:00:00Z' }),
+      m({ field: 'arrived_at', old: null, new: null }),
+      m({ field: 'completed_at', old: 'önceki', new: '2026-10-13T08:00:00Z' }),
+      m({ field: 'completed_at', old: null, new: null }),
+      m({ field: 'skipped', old: 'önceki', new: true }),
+      m({ field: 'skipped', old: null, new: null }),
+      m({ field: 'day_id', old: 'g1', new: 'g2' }),
+      m({ field: 'order_key', old: 'a0', new: 'b0' }),
+      m({ field: 'minutes', old: 30, new: 50 }),
+      m({ field: 'note', old: 'a', new: 'b' }),
+      m({ entity: 'days', new: {} }),
+      m({ entity: 'days', old: {} }),
+      m({ entity: 'days', field: 'start_time', old: '09:00:00', new: '08:30:00' }),
+      m({ entity: 'days', field: 'order_manual', old: 'önceki', new: true }),
+      m({ entity: 'days', field: 'order_manual', old: null, new: null }),
+      m({ entity: 'days', field: 'start_stay_id', old: 'k0', new: 'k1' }),
+      m({ entity: 'days', field: 'end_stay_id', old: 'k0', new: 'k1' }),
+      m({ entity: 'days', field: 'note', old: 'a', new: 'b' }),
+      m({ entity: 'stays', new: {} }),
+      m({ entity: 'stays', old: {} }),
+      m({ entity: 'stays', field: 'name', old: 'a', new: 'b' }),
+      m({ entity: 'members', new: {} }),
+      m({ entity: 'members', old: {} }),
+      m({ entity: 'members', field: 'role', old: 'member', new: 'owner' }),
+      m({ entity: 'trips', field: 'hotel_place_id', old: 'w', new: 'x' }),
+      m({ entity: 'trips', field: 'title', old: 'a', new: 'b' }),
+      m({ entity: 'trips', field: null, old: null, new: null }),
+      m({ entity: 'dagit', new: { mekan: 4 } }),
+      m({ entity: 'dagit', new: { mekan: 4, kisalt: true, uzat: true } }),
+      m({ entity: 'dagit', new: null }),
+      m({ entity: 'dagit_geri', new: {} }),
+      m({ entity: 'odesmeler', new: { tl_kurus: 15000 } }),
+      m({ entity: 'odesmeler', new: {} }),
+      m({ entity: 'odesmeler', old: {} }),
+      m({ entity: 'odesmeler', field: 'tl_kurus', old: 1, new: 2 }),
+      m({ entity: 'bilinmeyen' }),
+    ]).toEqual([
+      'Sazova Parkı ekledi',
+      'bir mekanı listeden çıkardı',
+      'Sazova Parkı için not yazdı',
+      'Sazova Parkı süresini 45 dk yaptı',
+      'Sazova Parkı bilgisini değiştirdi',
+      'Sazova Parkı mekanını bir güne ekledi',
+      'bir durağı günden çıkardı',
+      'bir durağa vardı',
+      'varış işaretini geri aldı',
+      'bir durağı tamamladı',
+      'tamamlamayı geri aldı',
+      'bir durağı atladı',
+      'atlamayı geri aldı',
+      'bir durağı başka güne aldı',
+      'sırayı değiştirdi',
+      'bir durağın süresini 50 dk yaptı',
+      'bir durağı değiştirdi',
+      'gün ekledi',
+      'bir günü sildi',
+      'gün başlangıcını 08:30 yaptı',
+      'sırayı elle düzenledi',
+      'en kısa rotaya dizdi',
+      'günün otelini değiştirdi',
+      'günün otelini değiştirdi',
+      'günü değiştirdi',
+      'bir otel ekledi',
+      'bir oteli kaldırdı',
+      'bir oteli değiştirdi',
+      'katıldı',
+      'ayrıldı',
+      'üyeliği değişti',
+      'oteli değiştirdi',
+      'seyahati değiştirdi',
+      'seyahati değiştirdi',
+      '4 mekanı günlere dağıttı',
+      '4 mekanı günlere dağıttı · süreleri kısalttı · günleri uzattı',
+      '0 mekanı günlere dağıttı',
+      'günlere dağıtımı geri aldı',
+      'bir ödeşmeyi işaretledi · 150 ₺',
+      'bir ödeşmeyi işaretledi',
+      'bir ödeşmeyi geri aldı',
+      'bir ödeşmeyi değiştirdi',
+      'bir değişiklik yaptı',
+    ]);
+  });
+  it('KK1: taşıma cümlesi ve zaman metni aynı', () => {
+    const tasi = (gun: number | null) =>
+      grupMetni(degisiklikGruplari([d(1, { field: 'day_id', old: 'g1', new: 'g2' })])[0], { mekanAdi: ad, gunNo: () => gun, durakMekani: () => 'p1' });
+    expect(tasi(2)).toBe('Sazova Parkı mekanını 2. güne taşıdı');
+    expect(tasi(null)).toBe('Sazova Parkı mekanını başka güne aldı');
+    const simdi = Date.parse('2026-10-13T10:00:00Z');
+    expect(['2026-10-13T10:00:20Z', '2026-10-13T09:45:00Z', '2026-10-13T07:00:00Z', '2026-10-10T10:00:00Z'].map((x) => zamanMetni(x, simdi))).toEqual([
+      'şimdi',
+      '15 dk önce',
+      '3 sa önce',
+      '3 gün önce',
+    ]);
+  });
+});
+
+describe('#1549 KK2 adlı harcama değişikliği', () => {
+  const ad = () => '…';
+  const liste: Record<string, { aciklama: string; taslak?: boolean }> = { h1: { aciklama: 'Tramvay' }, h2: { aciklama: '  ' }, h3: { aciklama: 'Benzin', taslak: true } };
+  const harcama = (id: string) => liste[id];
+  const degisti = (id: string) => d(1, { entity: 'harcamalar', entity_id: id, field: 'tl_kurus', old: 9000, new: 12000 });
+  it('KK3: açıklaması olan kesin harcama adıyla, tırnakla', () => {
+    expect(degisiklikMetni(degisti('h1'), ad, harcama)).toBe('"Tramvay" harcamasını değiştirdi');
+    const g = degisiklikGruplari([degisti('h1'), d(2, { entity: 'harcamalar', entity_id: 'h1', field: 'updated_at', old: 'a', new: 'b' })])[0];
+    expect(grupMetni(g, { mekanAdi: ad, gunNo: () => null, durakMekani: () => null, harcama })).toBe('"Tramvay" harcamasını değiştirdi');
+  });
+  it('KK3: adsız, taslak, listede olmayan ya da kaynak verilmeyen harcama "bir harcamayı değiştirdi"', () => {
+    for (const id of ['h2', 'h3', 'yok']) expect(degisiklikMetni(degisti(id), ad, harcama)).toBe('bir harcamayı değiştirdi');
+    expect(degisiklikMetni(degisti('h1'), ad)).toBe('bir harcamayı değiştirdi');
   });
 });

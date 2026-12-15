@@ -12,6 +12,7 @@ import { Buton } from '@/components/ui/Buton';
 import { useDavetPaylas } from '@/features/davet/paylas';
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
+import { useHarcamalar } from '@/features/harcama/sorgular';
 import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { degisiklikGruplari, degisiklikYok, geriAlinabilir, geriAlmaYetkisi, grupMetni, zamanMetni } from '@/features/program/degisiklikMetni';
 import { useDegisiklikler } from '@/features/program/sorgular';
@@ -36,6 +37,8 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
   const degisiklikler = useDegisiklikler(seyahat.id, acik);
   const duraklar = useDuraklar(acik ? seyahat.id : undefined);
   const gunler = useGunler(acik ? seyahat.id : undefined);
+  // #1549 KK2: adlı harcama değişikliği ('"Tramvay" harcamasını değiştirdi'); Harcama ve Sohbet ile aynı önbellek.
+  const harcamalar = useHarcamalar(acik ? seyahat.id : undefined);
   const geriAl = useDegisikligiGeriAl(seyahat.id);
   const an = useSimdi(acik);
   // #172 KK3: yalnız ad (etkinlik metinleri) — Pro maske; ekranın önbellekte tuttuğu kimlikler yeniden istenmez.
@@ -70,6 +73,7 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
     mekanAdi,
     gunNo: (dayId: string) => gunler.data?.find((g) => g.id === dayId)?.index ?? null,
     durakMekani: (durakId: string) => duraklar.data?.find((d) => d.id === durakId)?.place_ref ?? null,
+    harcama: (harcamaId: string) => harcamalar.data?.find((h) => h.id === harcamaId),
   };
   // Aynı satırda daha yeni bir değişiklik varsa eskisi geri alınmaz (sonuncusu geri alınır).
   const enYeni = new Set<string>();
