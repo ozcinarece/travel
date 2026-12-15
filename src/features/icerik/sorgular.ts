@@ -164,8 +164,14 @@ function cozumuSakla(id: string, place_id: string) {
   AsyncStorage.setItem(COZUM_ONEKI + id, JSON.stringify({ place_id, zaman: Date.now() })).catch(() => {});
 }
 
-export function icerikPlaceId(satir: { id: string; place_id: string | null; ad: string; lat: number | null; lng: number | null }, sehirAdi: string): Promise<string | null> {
+export function icerikPlaceId(
+  satir: { id: string; place_id: string | null; ad: string; lat: number | null; lng: number | null; osm_id?: string | null },
+  sehirAdi: string,
+): Promise<string | null> {
   if (satir.place_id) return Promise.resolve(satir.place_id);
+  // #1550: kimliği bilerek kaldırılmış (yalnız OSM'li) satır adla çözülmez — yanlış Google kimliği geri gelmesin, Google 0.
+  // OSM'siz eski kimliksiz satırda (#106 yolu) çözüm sürer.
+  if (satir.osm_id) return Promise.resolve(null);
   let p = cozulen.get(satir.id);
   if (!p) {
     p = kayitliCozum(satir.id)
