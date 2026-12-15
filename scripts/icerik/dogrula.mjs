@@ -329,7 +329,11 @@ export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il
     else if (duraklar.length < SINIR.durakAz || duraklar.length > SINIR.durakCok) uyarilar.push(`${kod}: ${duraklar.length} durak (önerilen ${SINIR.durakAz}–${SINIR.durakCok})`);
     duraklar.forEach((d, di) => {
       const dk = durakKodu(gi, di);
-      if (!PLACE_ID.test(d?.place_id ?? '')) hatalar.push(`${dk}: place_id geçersiz`);
+      // #1536 KK0: OSM kimliği geçerli durakta `place_id: null` olabilir (Google'da doğru yer yok, konum OSM'den). OSM'siz
+      // kimliksiz durak hata.
+      const kimliksizOsmlu = d?.place_id === null && typeof d?.osm === 'string' && OSM_ID.test(d.osm);
+      if (kimliksizOsmlu) uyarilar.push(`${dk}: place_id yok; konum OSM'den (${d.osm})`);
+      else if (!PLACE_ID.test(d?.place_id ?? '')) hatalar.push(`${dk}: place_id geçersiz`);
       else {
         if (gorulen.has(d.place_id)) uyarilar.push(`${dk}: aynı mekan ${gorulen.get(d.place_id)} durağında da var`);
         else gorulen.set(d.place_id, dk);
@@ -569,11 +573,13 @@ export function yuklemeVerisi(plan, detaylar, rehberler = new Map(), osmKonumlar
     gunler: plan.gunler.map((g) => ({
       baslik: g.baslik.trim(),
       duraklar: g.duraklar.map((d) => {
-        const det = detaylar.get(d.place_id);
+        const det = d.place_id ? detaylar.get(d.place_id) : undefined;
         const rehber = d.rehber ? rehberler.get(d.rehber)?.replace(/\r\n?/g, '\n').trim() : undefined;
         const osm = typeof d.osm === 'string' ? osmKonumlari.get(d.osm) : undefined;
+        // #1536 KK5: kimliksiz durağın konumu yalnız OSM'den; okunamadıysa açık hatayla dur.
+        if (!d.place_id && !osm) throw new Error(`kimliksiz durak "${d.ad.trim()}": OSM konumu okunamadı (${d.osm ?? 'osm yok'})`);
         const konum = osm ? { lat: osm.lat, lng: osm.lng, osm_id: d.osm } : { lat: det.lat, lng: det.lng };
-        return { place_id: d.place_id, ad: d.ad.trim(), kategori: det.primary_type ?? null, sure_dk: d.sure_dk, ...konum, ...(rehber ? { rehber_md: rehber } : {}), ...(Array.isArray(d.amaclar) && d.amaclar.length ? { amaclar: d.amaclar } : {}), ...(GELISLER.includes(d.gelis) ? { gelis: d.gelis } : {}) };
+        return { place_id: d.place_id ?? null, ad: d.ad.trim(), kategori: det?.primary_type ?? null, sure_dk: d.sure_dk, ...konum, ...(rehber ? { rehber_md: rehber } : {}), ...(Array.isArray(d.amaclar) && d.amaclar.length ? { amaclar: d.amaclar } : {}), ...(GELISLER.includes(d.gelis) ? { gelis: d.gelis } : {}) };
       }),
     })),
   };
