@@ -194,6 +194,8 @@ export type GeziDuragi = { id: string; gezi_gun_id: string; sira: number; place_
   lng: number | null;
   /** #205 KK7: koordinat Google'dan geldiyse alınma anı (osm/elle durakta null); "Seyahatime al" places'a taşır. */
   google_fetched_at?: string | null;
+  /** #205 KK2 / #1550: OSM kimliği ("way/123"); place_id null ve osm_id dolu = Google kimliği bilerek yok (adla çözülmez). */
+  osm_id?: string | null;
   /** #311 KK1: önceki duraktan bu durağa gidiş şekli (plan dosyasından); null = 40 dk kuralı. */
   gelis?: GeziGelis | null;
 };
