@@ -185,7 +185,7 @@ describe('#517 KK1: paylaşım linki kaydı', () => {
 
 describe('#1549 değişiklik metinleri tr.json\'da', () => {
   const ad = (id: string | null | undefined) => (id === 'p1' ? 'Sazova Parkı' : '…');
-  // Alan satırlarında `old` dolu; geri alma dallarında ikisi de boş. Boş `old` ekleme, boş `new` silme sayılıyor (ayrı bulgu, kapsam dışı).
+  // Alan satırlarında `old` dolu; geri alma dallarında ikisi de boş. Boş `old` ekleme, boş `new` silme sayılıyor (#1553, kapsam dışı).
   const m = (ek: Partial<Degisiklik>) => degisiklikMetni(d(1, ek), ad);
   it('KK1: her dalın cümlesi bugünküyle aynı', () => {
     expect([
