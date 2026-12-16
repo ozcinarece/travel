@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { adaAdresi, adaIli } from './adres';
 
 describe('#1562 ada adresi', () => {
