@@ -2533,6 +2533,11 @@
     "satir": "3B haritada gör",
     "baslik": "3B harita",
     "geri": "Geri",
-    "yok": "Bu şehrin 3B haritası henüz yok."
+    "yok": "Bu şehrin 3B haritası henüz yok.",
+    "yuklenmedi": "Harita açılamadı",
+    "zamanAsimi": "20 saniyede yüklenmedi.",
+    "cokme": "Harita sayfası kapandı.",
+    "tekrarDene": "Tekrar dene",
+    "tarayicidaAc": "Tarayıcıda aç"
   }
 }
