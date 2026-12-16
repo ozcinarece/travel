@@ -25,7 +25,8 @@ const config: ExpoConfig = {
   owner: 'eceoz1',
   // #931: native değişiklik (gömülü açılış ekranı logosuz) → 0.2.0. `runtimeVersion` politikası `appVersion`: bu sürüm yeni
   // EAS build ister, OTA ile 0.1.0'a gitmez. `src/lib/acilisKorumasi.ts` animasyonu bu sürümden itibaren oynatır.
-  version: '0.2.0',
+  // #1562: native değişiklik (react-native-webview, 3B ada haritası) → 0.3.0; yeni EAS build ister, OTA ile gitmez.
+  version: '0.3.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'gezi',

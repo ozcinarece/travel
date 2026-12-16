@@ -52,6 +52,7 @@ import {
   type PlanSatiriV7,
 } from '@/components/gezi/SeyahatV7';
 import { geziModu, grupDurumlari, gunKartlari, gunTarihi, mekanAdi } from '@/features/gezi/geziOzeti';
+import { adaIli } from '@/features/ada/adres';
 import { kesfeteDon } from '@/lib/acilis';
 import { siradakiAdim, type SiradakiAdim } from '@/features/gezi/siradakiAdim';
 import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular';
@@ -727,6 +728,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
         ) : null}
         <Baslik ad={seyahatAdi(seyahat)} alt={altSatir} kaynak={kaynakMetni} />
         <KisilerSatiri kisiler={kisiYuzleri} sag={kisilerSag} sagYesil={!!varanMetni} onCagir={davet.paylas} onYuzler={() => setGrupAcik(true)} pasif={cevrimdisi} />
+        {/* #1562: adası olan ilde 3B haritaya geçiş (normal harita yerinde kalır). Kanvas karşılığı "tasarım bekliyor". */}
+        {adaIli(seyahat.city_label) ? (
+          <View style={s.bolum}>
+            <ArtiSatiri metin={t('ada.satir')} onPress={() => router.push({ pathname: '/seyahat/[id]/ada', params: { id: seyahat.id, il: adaIli(seyahat.city_label) ?? '' } })} />
+          </View>
+        ) : null}
         {ipucu ? <SohbetIpucu kim={ipucu.kim} metin={ipucu.metin} onPress={sohbeteGit} /> : null}
         {hatirlatmaVakti(seyahat, an) && mod === 'gezi' ? (
           <View style={s.serit}>

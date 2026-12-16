@@ -43,6 +43,8 @@ export default function SeyahatLayout() {
         <Stack.Screen name="yol" />
         {/* #800: seyahat menüsü (⋯) › Çanta. */}
         <Stack.Screen name="canta" />
+        {/* #1562: 3B ada haritası (normal haritaya alternatif). */}
+        <Stack.Screen name="ada" />
       </Stack>
     </SeyahatIdSaglayici>
   );
