@@ -2528,5 +2528,11 @@
       "sanaVerildi": "Sana verildi",
       "birakildi": "{ad} artık üstlenilmedi"
     }
+  },
+  "ada": {
+    "satir": "3B haritada gör",
+    "baslik": "3B harita",
+    "geri": "Geri",
+    "yok": "Bu şehrin 3B haritası henüz yok."
   }
 }
