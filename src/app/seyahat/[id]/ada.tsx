@@ -1,6 +1,7 @@
 // #1562: 3B ada haritası (Ece 16 Aralık: normal haritaya alternatif, diğeri gitmez). Sayfa `public/ada/{il}.html`; uygulamada
 // WebView, web'de iframe. Normal (Google) harita yerinde kalır; bu ekran yalnız Gezi sayfasındaki satırdan açılır.
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +21,8 @@ export default function AdaEkrani() {
   const adres = ada ? adaAdresi(ada, Platform.OS === 'web') : null;
   return (
     <View style={[s.ekran, { paddingTop: ust }]}>
+      {/* Koyu deniz zemini: durum çubuğu simgeleri açık (kökte koyu). */}
+      <StatusBar style="light" />
       <View style={s.ustBar}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('ada.geri')} hitSlop={10} onPress={() => router.back()} style={s.geri}>
           <Ikon ad="geri" boyut={22} renk={renk.zemin} />
