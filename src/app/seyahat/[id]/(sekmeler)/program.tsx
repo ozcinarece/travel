@@ -2178,7 +2178,8 @@ function ProgramSekmesi({
           ],
           sigdir: konumSigdir ?? sigdirma,
           // #310 KK5: gezi gününde ara sokak adları açık.
-          stil: geziModu ? 'gezi' : 'acik',
+          // #1565 KK1: plan gününde de Google yerleri açık (`plan`).
+          stil: geziModu ? 'gezi' : 'plan',
           // #55 §A6: başlık alanına düşen rota hapları gizlenir.
           ustBosluk: ustYukseklik,
           // #871: gezi kartı açıkken harita dolgusu kart kadar (Google logosu kartın altında kalmaz); değilse kabuk hesaplar.

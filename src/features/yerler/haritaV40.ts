@@ -96,6 +96,11 @@ export function v40eCevir(p: HaritaPini): HaritaPini {
 
 /** "Yakındaki diğer yerler"in haritadaki gri pininin kimlik öneki (`d:<place_id>`). */
 export const DIGER_PIN_ONEKI = 'd:';
+/**
+ * #1565 KK4 (Ece 20 Aralık, kanvas r54 `Harita_v41_YerEkleYemek`): Google katmanı kategori ve bölge seçiliyken de açık; aynı yerler
+ * zeminde Google'ın kendi ikonuyla göründüğü için haritaya ayrıca gri pin çizilmez (`HaritaListe`). Liste bölümü aynen kalır.
+ */
+export const DIGER_PINLERI_KAPALI = true;
 export const digerPinKimligi = (placeId: string) => `${DIGER_PIN_ONEKI}${placeId}`;
 /** Gri pinin yeri (`place_id`); gri pin değilse null. */
 export const digerPiniYeri = (pinId: string): string | null => (pinId.startsWith(DIGER_PIN_ONEKI) ? pinId.slice(DIGER_PIN_ONEKI.length) : null);
@@ -107,6 +112,8 @@ export const digerPiniYeri = (pinId: string): string | null => (pinId.startsWith
  * yok); taban haritada tek bir Google yerini gizlemenin yolu olmadığı için aynı yer iki kez görünmesin diye zemin kapanır.
  */
 export function v40GriKip(kategori: IlSekmesi, bolgeSecili: boolean): boolean {
+  // #1565: gri kip artık yalnız "Yakındaki diğer yerler" listesinin hemen kurulmasını (#1285 KK6a) ve başlık sayısını yönetir;
+  // zemin kapanmaz (`v40HaritaStili`) ve haritaya gri pin çizilmez (`v40DigerPinleri`).
   return kategori !== null || bolgeSecili;
 }
 
@@ -115,9 +122,10 @@ export function v40GriKip(kategori: IlSekmesi, bolgeSecili: boolean): boolean {
  * "Tüm {il}" ya da elle gezinme) bugünkü `haritadan` (#909 haritadan dokunup ekleme). Haritadan ekleme olmayan ekranda (`haritadan`
  * yok) açık stil.
  */
-export function v40HaritaStili(haritadan: boolean, griKip: boolean): HaritaProps['stil'] {
+export function v40HaritaStili(haritadan: boolean, kategori: IlSekmesi): HaritaProps['stil'] {
   if (!haritadan) return undefined;
-  return griKip ? 'haritadanKategori' : 'haritadan';
+  // #1565 KK3: kategori seçiliyken katman açık; o kategorinin Google türleri öne, diğerleri soluk (`haritaStili.haritadanKategoriStili`).
+  return kategori ? `haritadan:${kategori}` : 'haritadan';
 }
 
 /**
