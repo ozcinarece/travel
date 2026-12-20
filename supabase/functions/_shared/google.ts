@@ -106,13 +106,13 @@ type AutocompleteCevap = {
 /** Otel araması: Autocomplete `includedPrimaryTypes` (en çok 5). Alt türler sonuçta `types` ile ayrıca denetlenir. */
 export const OTEL_ARAMA_TURLERI = ['lodging', 'hotel', 'guest_house', 'hostel', 'motel'];
 /** Konaklama sayılan türler (Places Table A, Lodging). Sonuçta bunlardan biri yoksa otel listesine girmez. */
-export const KONAKLAMA_TURLERI = new Set([
+export const KONAKLAMA_TURLERI: readonly string[] = [
   'lodging', 'hotel', 'guest_house', 'hostel', 'motel', 'bed_and_breakfast', 'resort_hotel', 'inn', 'extended_stay_hotel',
   'budget_japanese_inn', 'cottage', 'farmstay', 'japanese_inn', 'mobile_home_park', 'private_guest_room', 'campground',
-]);
+];
 /** Google daire sınırı en çok 50 km. */
 export const OTEL_EN_COK_YARICAP_M = 50_000;
-export const konaklamaMi = (tipler: readonly string[] | undefined) => (tipler ?? []).some((t) => KONAKLAMA_TURLERI.has(t));
+export const konaklamaMi = (tipler: readonly string[] | undefined) => (tipler ?? []).some((t) => KONAKLAMA_TURLERI.includes(t));
 
 export async function otomatikTamamla(secenek: {
   girdi: string;
