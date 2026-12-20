@@ -103,6 +103,17 @@ type AutocompleteCevap = {
  * Autocomplete (New). Oturum token'ı seçimdeki Details çağrısıyla kapanır (tek oturum ücreti).
  * `tur`: 'cities' → yalnızca şehirler (PRD 3.2 KK1), 'lodging' → oteller (3.3 KK1), yoksa serbest.
  */
+/** Otel araması: Autocomplete `includedPrimaryTypes` (en çok 5). Alt türler sonuçta `types` ile ayrıca denetlenir. */
+export const OTEL_ARAMA_TURLERI = ['lodging', 'hotel', 'guest_house', 'hostel', 'motel'];
+/** Konaklama sayılan türler (Places Table A, Lodging). Sonuçta bunlardan biri yoksa otel listesine girmez. */
+export const KONAKLAMA_TURLERI: readonly string[] = [
+  'lodging', 'hotel', 'guest_house', 'hostel', 'motel', 'bed_and_breakfast', 'resort_hotel', 'inn', 'extended_stay_hotel',
+  'budget_japanese_inn', 'cottage', 'farmstay', 'japanese_inn', 'mobile_home_park', 'private_guest_room', 'campground',
+];
+/** Google daire sınırı en çok 50 km. */
+export const OTEL_EN_COK_YARICAP_M = 50_000;
+export const konaklamaMi = (tipler: readonly string[] | undefined) => (tipler ?? []).some((t) => KONAKLAMA_TURLERI.includes(t));
+
 export async function otomatikTamamla(secenek: {
   girdi: string;
   oturum: string;
@@ -116,19 +127,28 @@ export async function otomatikTamamla(secenek: {
     includeQueryPredictions: false,
   };
   if (secenek.tur === 'cities') govde.includedPrimaryTypes = ['(cities)'];
-  if (secenek.tur === 'lodging') govde.includedPrimaryTypes = ['lodging'];
+  const otel = secenek.tur === 'lodging';
+  if (otel) {
+    // Ece 21 Aralık: otel araması yalnız konaklama yerleri ve yalnız seyahatin şehri. Google en çok 5 tür alır.
+    govde.includedPrimaryTypes = OTEL_ARAMA_TURLERI;
+    govde.includedRegionCodes = ['tr'];
+  }
   if (secenek.merkez) {
-    govde.locationBias = {
+    const daire = {
       circle: {
         center: { latitude: secenek.merkez.lat, longitude: secenek.merkez.lng },
-        radius: secenek.merkez.yaricapM ?? 20_000,
+        radius: Math.min(secenek.merkez.yaricapM ?? 20_000, OTEL_EN_COK_YARICAP_M),
       },
     };
+    // Otelde sınır (başka şehir gelmez); diğerlerinde eğilim (bugünkü davranış).
+    if (otel) govde.locationRestriction = daire;
+    else govde.locationBias = { circle: { ...daire.circle, radius: secenek.merkez.yaricapM ?? 20_000 } };
   }
   const cevap = await istek<AutocompleteCevap>('places:autocomplete', { govde });
   return (cevap.suggestions ?? [])
     .map((s) => s.placePrediction)
     .filter((p): p is NonNullable<typeof p> => !!p)
+    .filter((p) => !otel || konaklamaMi(p.types))
     .map((p) => ({
       place_id: p.placeId,
       ana: p.structuredFormat?.mainText?.text ?? p.text?.text ?? '',
