@@ -81,11 +81,11 @@ describe('#909 web POI tıklaması', () => {
     expect(onHaritaBas).toHaveBeenCalledTimes(1);
   });
 
-  it('#1020 KK1: Yer ekle / sihirbaz (`haritadan`) ayrı mapId; diğer haritalar (Plan / Gezi günü) GEZI_ACIK', () => {
+  it('#1565: Google yerleri açık haritalar (Yer ekle, Plan / Gezi günü) yerler mapId\'si; diğerleri GEZI_ACIK', () => {
     render(<WebHarita merkez={MERKEZ} stil="haritadan" onYerBas={jest.fn()} />);
     expect((mockWeb.son as { mapId?: string }).mapId).toBe('test-yerler');
     render(<WebHarita merkez={MERKEZ} stil="gezi" />);
-    expect((mockWeb.son as { mapId?: string }).mapId).toBe('GEZI_ACIK');
+    expect((mockWeb.son as { mapId?: string }).mapId).toBe('test-yerler');
     render(<WebHarita merkez={MERKEZ} />);
     expect((mockWeb.son as { mapId?: string }).mapId).toBe('GEZI_ACIK');
   });

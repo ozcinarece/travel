@@ -234,8 +234,10 @@ export type HaritaProps = {
    * `mapId` alır (#1020 KK1, `haritaStili.webMapId`). #1285 KK9b: `haritadanKategori` = `haritadan` zemini, Google'ın yer
    * etiketleri (`poi`) kapalı (kategori seçiliyken; o kategorinin Google yerleri gri pin olarak çizilir). #1332: bir bölge
    * seçiliyken de (`haritaV40.v40GriKip`).
+   * #1565: `plan` = plan günü; Google yerleri (poi) gezi, plan ve haritadan stillerinde Google'ın kendi renkleriyle açık.
+   * `haritadan:<kategori>` = kategori seçiliyken (o kategorinin Google türleri adıyla, diğerleri soluk; gri pin yok).
    */
-  stil?: 'acik' | 'gezi' | 'haritadan' | 'haritadanKategori';
+  stil?: 'acik' | 'gezi' | 'plan' | 'haritadan' | `haritadan:${string}`;
   /**
    * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — `place_id`; ad, tür ve kesin konum mevcut yer kartı akışıyla
    * Edge Function'dan gelir. #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): dokunuş olayındaki ad ve koordinat da

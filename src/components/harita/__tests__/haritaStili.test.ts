@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { ACIK_HARITA_STILI, GEZI_ACIK, GEZI_HARITA_STILI, HARITADAN_HARITA_STILI, haritaStili, webMapId } from '../haritaStili';
+import { ACIK_HARITA_STILI, GEZI_ACIK, GEZI_HARITA_STILI, googleYerleriAcik, HARITADAN_HARITA_STILI, haritadanKategoriStili, haritaStili, PLAN_HARITA_STILI, webMapId } from '../haritaStili';
 
 /** Bir kuralın stylers'ı (featureType + elementType ile). */
 function kural(featureType: string | undefined, elementType?: string) {
@@ -48,11 +48,11 @@ describe('#310 KK5: gezi günü stili', () => {
     expect(kural('road.local', 'labels')).toEqual([{ visibility: 'off' }]);
   });
 
-  it('semt ve yerleşim adları açık, POI kapalı kalır', () => {
+  it('semt ve yerleşim adları açık; #1565 KK1: Google yerleri (poi) de açık', () => {
     expect(son('administrative.locality', 'labels')).toEqual([{ visibility: 'on' }]);
     expect(son('administrative.neighborhood', 'labels')).toEqual([{ visibility: 'on' }]);
-    expect(GEZI_HARITA_STILI).toContainEqual({ featureType: 'poi', stylers: [{ visibility: 'off' }] });
-    expect(GEZI_HARITA_STILI.some((k) => 'featureType' in k && k.featureType?.startsWith('poi') && k.stylers.some((s) => 'visibility' in s && s.visibility === 'on') && k.featureType !== 'poi.park')).toBe(false);
+    expect(son('poi', 'labels')).toEqual([{ visibility: 'on' }]);
+    expect(son('poi', 'labels.icon')).toEqual([{ visibility: 'on' }]);
   });
 
   it('etiket renkleri kanvastan, yalnız 6 haneli', () => {
@@ -61,8 +61,9 @@ describe('#310 KK5: gezi günü stili', () => {
     for (const k of GEZI_HARITA_STILI) for (const s of k.stylers) if ('color' in s) expect(s.color).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
-  it('stil seçimi: yalnız `gezi` gezi stilini verir', () => {
+  it('stil seçimi: yalnız `gezi` gezi stilini verir; #1565 `plan` plan stilini', () => {
     expect(haritaStili('gezi')).toBe(GEZI_HARITA_STILI);
+    expect(haritaStili('plan')).toBe(PLAN_HARITA_STILI);
     expect(haritaStili('acik')).toBe(ACIK_HARITA_STILI);
     expect(haritaStili(undefined)).toBe(ACIK_HARITA_STILI);
   });
@@ -75,7 +76,7 @@ describe('#1020 KK1–KK2: Yer ekle ve sihirbaz haritasında Google\'ın bütün
 
   it('bütün `poi` katmanının etiketleri açık (yalnız gezilecek yer / ibadet / park değil): restoran, kafe, dükkân da görünür', () => {
     expect(son('poi', 'labels')).toEqual([{ visibility: 'on' }]);
-    expect(son('poi', 'labels.icon')).toEqual([{ visibility: 'on' }, { saturation: -100 }]);
+    expect(son('poi', 'labels.icon')).toEqual([{ visibility: 'on' }]);
     // Açık stilin `poi` kapatma kuralı öncede; açma kuralı ondan SONRA (yoksa kapatma ezer).
     const kapat = HARITADAN_HARITA_STILI.findIndex((k) => 'featureType' in k && k.featureType === 'poi' && !('elementType' in k));
     const ac = HARITADAN_HARITA_STILI.findIndex((k) => 'featureType' in k && k.featureType === 'poi' && 'elementType' in k && k.elementType === 'labels');
@@ -83,10 +84,13 @@ describe('#1020 KK1–KK2: Yer ekle ve sihirbaz haritasında Google\'ın bütün
     expect(ac).toBeGreaterThan(kapat);
   });
 
-  it('ad ve ikon gri, sakin (kanvas r48 `Harita_v38_TumYerler`: #5F6B7A, beyaz hale); ikon renksiz', () => {
-    expect(son('poi', 'labels.text.fill')).toEqual([{ color: '#5f6b7a' }]);
-    expect(son('poi', 'labels.text.stroke')).toEqual([{ color: '#ffffff' }]);
-    expect(son('poi.park', 'labels.text.fill')).toEqual([{ color: '#5f6b7a' }]);
+  it('#1565 KK1: Google yerleri kendi renklerinde — poi için ad rengi, gri ve doygunluk kuralı yok; genel etiket kuralları poi\'ye değmez', () => {
+    for (const tur of ['poi', 'poi.park']) {
+      expect(son(tur, 'labels.text.fill')).toBeUndefined();
+      expect(HARITADAN_HARITA_STILI.some((k) => 'featureType' in k && k.featureType === tur && k.stylers.some((x) => 'saturation' in x))).toBe(false);
+    }
+    // Bütün etiketleri gri boyayan / ikonları kapatan genel (featureType'sız) kural kalmadı.
+    expect(HARITADAN_HARITA_STILI.some((k) => !('featureType' in k && k.featureType) && 'elementType' in k && ['labels.icon', 'labels.text.fill'].includes(k.elementType as string))).toBe(false);
     for (const k of HARITADAN_HARITA_STILI) for (const s of k.stylers) if ('color' in s) expect(s.color).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
@@ -103,27 +107,44 @@ describe('#1020 KK1–KK2: Yer ekle ve sihirbaz haritasında Google\'ın bütün
 
   it('park yeşili (#1285: Google yeşili) ve sokak / semt adları açık stildekiyle aynı; işletme alanı geometrisi kapalı kalır', () => {
     expect(son('poi.park', 'geometry')).toEqual([{ visibility: 'on' }, { color: '#cde8c5' }]);
-    expect(son('road', 'labels.text.fill')).toEqual([{ color: '#8a8f9c' }]);
+    expect([...HARITADAN_HARITA_STILI].reverse().find((k) => 'featureType' in k && k.featureType === 'road' && 'elementType' in k && k.elementType === 'labels.text.fill')?.stylers).toEqual([{ color: '#8a8f9c' }]);
     expect(son('administrative.neighborhood', 'labels')).toEqual([{ visibility: 'on' }]);
     expect(HARITADAN_HARITA_STILI.some((k) => 'featureType' in k && k.featureType === 'poi' && 'elementType' in k && k.elementType === 'geometry')).toBe(false);
   });
 
-  it('Plan günü ve Gezi günü haritaları bugünkü sadeliğinde: POI kapalı, yalnız `haritadan` açar', () => {
+  it('#1565 KK1: Plan ve Gezi günü haritalarında da Google yerleri açık; açık stil (üst harita, paylaşım, otel seçimi) sade kalır', () => {
     expect(haritaStili('haritadan')).toBe(HARITADAN_HARITA_STILI);
     expect(haritaStili('gezi')).toBe(GEZI_HARITA_STILI);
     expect(haritaStili(undefined)).toBe(ACIK_HARITA_STILI);
-    for (const stil of [ACIK_HARITA_STILI, GEZI_HARITA_STILI]) {
-      expect(stil.some((k) => 'featureType' in k && k.featureType === 'poi' && k.stylers.some((x) => 'visibility' in x && x.visibility === 'on'))).toBe(false);
-    }
+    const acik = (stil: readonly { featureType?: string; stylers: object[] }[]) => stil.some((k) => k.featureType === 'poi' && k.stylers.some((x) => 'visibility' in x && x.visibility === 'on'));
+    expect(acik(GEZI_HARITA_STILI)).toBe(true);
+    expect(acik(PLAN_HARITA_STILI)).toBe(true);
+    expect(acik(ACIK_HARITA_STILI)).toBe(false);
+    for (const stil of ['gezi', 'plan', 'haritadan', 'haritadan:yemek'] as const) expect(googleYerleriAcik(stil)).toBe(true);
+    for (const stil of [undefined, 'acik'] as const) expect(googleYerleriAcik(stil)).toBe(false);
+  });
+
+  it('#1565 KK3: kategori seçiliyken katman açık; o kategorinin türü adıyla, diğer türler adsız ve soluk', () => {
+    const yemek = haritadanKategoriStili('yemek');
+    expect(haritaStili('haritadan:yemek')).toEqual(yemek);
+    const son2 = (tur: string, el: string) => [...yemek].reverse().find((k) => 'featureType' in k && k.featureType === tur && 'elementType' in k && k.elementType === el)?.stylers;
+    expect(son2('poi', 'labels')).toEqual([{ visibility: 'on' }]);
+    expect(son2('poi.business', 'labels.text')).toBeUndefined();
+    expect(son2('poi.attraction', 'labels.text')).toEqual([{ visibility: 'off' }]);
+    expect(son2('poi.park', 'labels.icon')).toEqual([{ saturation: -100 }, { lightness: 45 }]);
+    expect(son2('poi.park', 'labels.text')).toEqual([{ visibility: 'off' }]);
+    // Bilinmeyen kategori: soluklaştırma yok.
+    expect(haritadanKategoriStili('yok')).toBe(HARITADAN_HARITA_STILI);
   });
 });
 
 describe('#1020 KK1 web mapId (Ürün değişiklik isteği 1)', () => {
-  it('yalnız `haritadan` ayrı mapId alır; tanımlı değilse GEZI_ACIK; Plan / Gezi günü hep GEZI_ACIK', () => {
+  it('#1565: Google yerleri açık her harita (gezi, plan, haritadan, kategori) yerler mapId\'sini alır; tanımlı değilse GEZI_ACIK', () => {
     expect(GEZI_ACIK).toBe('GEZI_ACIK');
     expect(webMapId('haritadan', 'test-yerler')).toBe('test-yerler');
     expect(webMapId('haritadan', '')).toBe(GEZI_ACIK);
     expect(webMapId('haritadan', '   ')).toBe(GEZI_ACIK);
-    for (const stil of [undefined, 'acik', 'gezi'] as const) expect(webMapId(stil, 'test-yerler')).toBe(GEZI_ACIK);
+    for (const stil of ['gezi', 'plan', 'haritadan:yemek'] as const) expect(webMapId(stil, 'test-yerler')).toBe('test-yerler');
+    for (const stil of [undefined, 'acik'] as const) expect(webMapId(stil, 'test-yerler')).toBe(GEZI_ACIK);
   });
 });

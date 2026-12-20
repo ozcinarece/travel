@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 import { BackHandler } from 'react-native';
 
 import { bolgeHesapla, v40Z } from '@/components/harita/geo';
-import { haritaStili, HARITADAN_HARITA_STILI, HARITADAN_KATEGORI_STILI, googleYerleriAcik, webMapId, GEZI_ACIK } from '@/components/harita/haritaStili';
+import { haritaStili, HARITADAN_HARITA_STILI, googleYerleriAcik, webMapId, GEZI_ACIK } from '@/components/harita/haritaStili';
 import { e2eIsareti } from '@/components/harita/Harita.web';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini, HaritaProps } from '@/components/harita/tipler';
@@ -131,7 +131,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', () => {
+describe('#1285 KK9b → #1565 HaritaListe: kategori seçiliyken Google katmanı açık, gri pin yok', () => {
   it('"Hepsi"de zemin bugünkü gibi (Google yer etiketleri açık), gri pin yok', async () => {
     kur();
     fireEvent.press(screen.getByTestId('v33-tutamak'));
@@ -143,9 +143,9 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
     expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
   });
 
-  it('kategori seçiliyken zeminin Google yer etiketleri kapalı (`haritadanKategori`)', async () => {
+  it('#1565 KK3: kategori seçiliyken zemin açık, o kategoriye göre (`haritadan:yemek`)', async () => {
     await yemekteHazir();
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
+    expect(mockHarita.son.stil).toBe('haritadan:yemek');
   });
 
   it('haritadan ekleme olmayan ekranda stil değişmez (açık stil)', () => {
@@ -154,7 +154,7 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
   });
 
   // Bütün yerler kadrajda (kadrajın dışındaki pinin çizilmemesi #1285 KK3 testinde, `haritaSecili908`).
-  it.each([2, 6, 40])('liste = harita (%i km): liste satırı sayısı = nokta + pin (önerilerimiz) + gri pin (diğer yerler)', async (km) => {
+  it.each([2, 6, 40])('#1565 KK4 (%i km): liste önerilerimiz + diğer yerler; haritada yalnız önerilerimiz, gri pin yok', async (km) => {
     await yemekteHazir(km);
     const oneriler = oneriSatirlari();
     const digerler = digerSatirlari();
@@ -162,38 +162,25 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
     // Önerilerde olan yer diğer yerlerde (ve gri pinde) yok.
     expect(digerler.sort()).toEqual(['g-lokanta', 'g-lokanta-2', 'g-lokanta-3']);
     const oneriIsaretleri = v40OneriIsaretleri(pinler());
-    const griIsaretler = v40GoogleIsaretleri(pinler());
-    expect(oneriIsaretleri.length + griIsaretler.length).toBe(oneriler.length + digerler.length);
     expect(oneriIsaretleri.map((p) => p.id.slice(2)).sort()).toEqual(oneriler.sort());
-    expect(griIsaretler.map((p) => p.id.slice(2)).sort()).toEqual(digerler.sort());
-    // Gri pin ya ad + gri daire ya gri nokta; gizlenen yok.
-    for (const p of griIsaretler) expect(['google', 'googleNokta']).toContain(p.v40Bicim);
+    // Google yerleri zeminde Google'ın kendi ikonuyla; ayrıca gri pin çizilmez.
+    expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
   });
 
-  it('adlı gri pin: gri daire + gri ad; adı sığmayan gri noktaya iner, öneri adını korur', async () => {
-    await yemekteHazir(6);
-    const g = v40GoogleIsaretleri(pinler());
-    const adli = g.find((p) => p.id === 'd:g-lokanta-2');
-    expect(adli).toEqual(expect.objectContaining({ v40Bicim: 'google', ad: 'Deneme Köfteci', renk: haritaV40.googlePin }));
-    // "Deneme Pideci" ve "Deneme Dönerci" öneri "Örnek Kebapçı"nın dibinde: öneri adı önce yerleşir, Google yerinden biri noktaya iner.
-    expect(pinler().find((p) => p.id === 'o:oneri-3')).toEqual(expect.objectContaining({ v40Bicim: 'pin', ad: 'Örnek Kebapçı' }));
-    expect(g.filter((p) => p.v40Bicim === 'googleNokta').length).toBeGreaterThan(0);
-  });
-
-  it('Ek Google isteği yok: gri pinler listedekiyle aynı tek sorgudan; #1285 KK6a: kategori seçiliyken bölüm görünmeden gelir', async () => {
+  it('Ek Google isteği yok; #1285 KK6a: kategori seçiliyken liste sorgusu bölüm görünmeden kurulur; #1565: haritada gri pin yok', async () => {
     kur({ kategori: 'yemek' });
     bolgeye(2);
     await bekle();
     // KK6a: gri kipte sorgu hemen (sürüklemeden gri pin); #1020'nin aynı çağrısı (bölge + sekme başına bir).
     expect(placesCagrilari()).toHaveLength(1);
-    expect(v40GoogleIsaretleri(pinler()).length).toBe(3);
+    expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
     // Bölüm görününce ikinci çağrı yok; haritaya çizmek de çağrı yapmaz.
     fireEvent.press(screen.getByTestId('v33-tutamak'));
     ayracOlc();
     await bekle();
     bolgeye(3);
     await bekle();
-    expect(v40GoogleIsaretleri(pinler()).length).toBe(3);
+    expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
     expect(placesCagrilari()).toHaveLength(1);
     expect(placesCagrilari()[0][1].body.diger).toBe('yemek');
   });
@@ -207,12 +194,10 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
     expect(pinler().some((p) => p.id === 'd:g-lokanta-2')).toBe(false);
   });
 
-  it('"Hepsi"ye dönünce gri pinler kalkar, zemin yeniden açılır', async () => {
+  it('#1565: "Hepsi"ye dönünce stil `haritadan`; gri pin hiç yok', async () => {
     const r = await yemekteHazir();
-    expect(v40GoogleIsaretleri(pinler()).length).toBeGreaterThan(0);
+    expect(mockHarita.son.stil).toBe('haritadan:yemek');
     r.yeniden({ kategori: null });
-    // #1332 KK3: gri pinler kısa solmayla gider; zemin solma bitince açılır.
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
     for (let i = 0; i <= GRI_SOLMA_ADIM; i++) await bekle();
     expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
     expect(mockHarita.son.stil).toBe('haritadan');
@@ -222,33 +207,24 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
 describe('#1285 KK9b saf hesap', () => {
   const satirlar = SEKME_CEVABI.yemek.filter((y) => !y.place_id.startsWith('oneri'));
 
-  it('v40HaritaStili: Hepsi `haritadan`, kategori `haritadanKategori`, haritadansız ekran açık', () => {
-    expect(v40HaritaStili(true, v40GriKip(null, false))).toBe('haritadan');
-    expect(v40HaritaStili(true, v40GriKip('yemek', false))).toBe('haritadanKategori');
-    expect(v40HaritaStili(false, v40GriKip('yemek', false))).toBeUndefined();
+  it('#1565 v40HaritaStili: Hepsi `haritadan`, kategori `haritadan:<kategori>`, haritadansız ekran açık', () => {
+    expect(v40HaritaStili(true, null)).toBe('haritadan');
+    expect(v40HaritaStili(true, 'yemek')).toBe('haritadan:yemek');
+    expect(v40HaritaStili(false, 'yemek')).toBeUndefined();
   });
 
-  it('native stil: kategori stilinde `poi` etiketleri (park adı dahil) kapalı, zemin `haritadan` ile aynı; Hepsi\'de açık', () => {
+  it('#1565 native stil: kategori seçiliyken `poi` etiketleri açık, zemin `haritadan` ile aynı; showsPointsOfInterests açık; web yerler mapId', () => {
     const son = (stil: readonly { featureType?: string; elementType?: string; stylers: object[] }[], f: string, e: string) =>
       [...stil].reverse().find((k) => k.featureType === f && k.elementType === e)?.stylers;
-    expect(son(haritaStili('haritadanKategori'), 'poi', 'labels')).toEqual([{ visibility: 'off' }]);
-    expect(son(haritaStili('haritadanKategori'), 'poi.park', 'labels')).toEqual([{ visibility: 'off' }]);
-    expect(son(haritaStili('haritadan'), 'poi', 'labels')).toEqual([{ visibility: 'on' }]);
-    expect(son(haritaStili('haritadan'), 'poi.park', 'labels')).toEqual([{ visibility: 'on' }]);
-    // Zemin (renkler, park yeşili) aynı: kategori stili `haritadan`ın üstüne yalnız iki kapatma.
-    expect(HARITADAN_KATEGORI_STILI.slice(0, HARITADAN_HARITA_STILI.length)).toEqual(HARITADAN_HARITA_STILI);
-    expect(HARITADAN_KATEGORI_STILI).toHaveLength(HARITADAN_HARITA_STILI.length + 2);
-  });
-
-  it('native `showsPointsOfInterests`: yalnız `haritadan`da açık', () => {
+    const kat = haritaStili('haritadan:yemek');
+    expect(son(kat, 'poi', 'labels')).toEqual([{ visibility: 'on' }]);
+    expect(kat.slice(0, HARITADAN_HARITA_STILI.length)).toEqual(HARITADAN_HARITA_STILI);
+    expect(googleYerleriAcik('haritadan:yemek')).toBe(true);
     expect(googleYerleriAcik('haritadan')).toBe(true);
-    expect(googleYerleriAcik('haritadanKategori')).toBe(false);
     expect(googleYerleriAcik(undefined)).toBe(false);
-  });
-
-  it('web: kategori seçiliyken `poi`\'nin kapalı olduğu GEZI_ACIK mapId (stil JSON\'u mapId\'li haritada uygulanmaz)', () => {
     expect(webMapId('haritadan', 'YERLER_ID')).toBe('YERLER_ID');
-    expect(webMapId('haritadanKategori', 'YERLER_ID')).toBe(GEZI_ACIK);
+    expect(webMapId('haritadan:yemek', 'YERLER_ID')).toBe('YERLER_ID');
+    expect(GEZI_ACIK).toBe('GEZI_ACIK');
   });
 
   it('v40DigerPinleri: Hepsi\'de boş; kategoride satırların aynısı aynı sırada, gri; seçili Google yeri hariç', () => {

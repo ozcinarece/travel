@@ -52,13 +52,13 @@ describe('#1285 KK9b web OdakGit: harita örneği değişince eski odak yeniden 
     // Çipe basıldı: mapId değişir, kütüphane başka bir harita örneği verir; odak aynı istek nesnesi.
     const ikinci = sahte();
     mockDurum.harita = ikinci;
-    act(() => r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} odak={ODAK} stil="haritadanKategori" />));
+    act(() => r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} odak={ODAK} stil="haritadan:yemek" />));
     expect(ikinci.panTo).not.toHaveBeenCalled();
     expect(ikinci.setZoom).not.toHaveBeenCalled();
     expect(ikinci.setCenter).not.toHaveBeenCalled();
     // Yeni kamera isteği (pine dokunuş) uygulanır.
     const yeni: HaritaOdagi = { konum: { lat: 40.72, lng: 31.62 }, zoom: 15, sayac: 2, yalnizKaydir: true };
-    act(() => r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} odak={yeni} stil="haritadanKategori" />));
+    act(() => r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} odak={yeni} stil="haritadan:yemek" />));
     expect(ikinci.panTo).toHaveBeenCalledWith(yeni.konum);
   });
 
@@ -71,10 +71,10 @@ describe('#1285 KK9b web OdakGit: harita örneği değişince eski odak yeniden 
     expect(h.panTo).toHaveBeenCalledWith(ODAK.konum);
   });
 
-  it('reuseMaps yalnız Yer ekle / sihirbaz stillerinde (haritadan, haritadanKategori)', () => {
+  it('reuseMaps yalnız Yer ekle / sihirbaz stillerinde (haritadan, #1565 haritadan:<kategori>)', () => {
     const r = render(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} stil="haritadan" />);
     expect(mockDurum.mapProps.reuseMaps).toBe(true);
-    r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} stil="haritadanKategori" />);
+    r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} stil="haritadan:yemek" />);
     expect(mockDurum.mapProps.reuseMaps).toBe(true);
     r.rerender(<Harita merkez={MERKEZ} zoom={13} haritaYuksekligi={300} stil="gezi" />);
     expect(mockDurum.mapProps.reuseMaps).toBe(false);

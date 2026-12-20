@@ -40,8 +40,8 @@ describe('#909 KK1 → #1020 KK1: haritadan stili', () => {
   it('açık stilin üstüne Google yerleri açık — #1020: yalnız gezilecek yer / ibadet / park değil, bütün `poi` (işletmeler dahil)', () => {
     expect(haritaStili('haritadan')).toBe(HARITADAN_HARITA_STILI);
     expect(haritaStili(undefined)).toBe(ACIK_HARITA_STILI);
-    // Açık stilin bütün kuralları önce gelir (sonraki kural öncekini ezer).
-    expect(HARITADAN_HARITA_STILI.slice(0, ACIK_HARITA_STILI.length)).toEqual(ACIK_HARITA_STILI);
+    // #1565: açık stilin kuralları önce gelir (genel etiket kuralları hariç: `googleYerli` onları poi dışına daraltır).
+    expect(HARITADAN_HARITA_STILI[0]).toEqual(ACIK_HARITA_STILI[0]);
     for (const tur of ['poi', 'poi.park']) {
       expect(kural(HARITADAN_HARITA_STILI, tur, 'labels')).toEqual([{ visibility: 'on' }]);
       expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.icon')).toContainEqual({ visibility: 'on' });
@@ -50,10 +50,10 @@ describe('#909 KK1 → #1020 KK1: haritadan stili', () => {
     for (const tur of ['poi.business', 'poi.school', 'poi.medical', 'poi.government', 'poi.sports_complex']) expect(HARITADAN_HARITA_STILI.some((k) => 'featureType' in k && k.featureType === tur)).toBe(false);
   });
 
-  it('#964 KK7 → #1020 (kanvas r48 `Harita_v38_TumYerler`): Google yer adları okunur gri #5F6B7A (park dahil), ikonlar renksiz gri; yalnız 6 haneli renk (Android)', () => {
+  it('#1565 KK1 (önce #964 KK7 gri): Google yer adları ve ikonları Google\'ın kendi renginde; yalnız 6 haneli renk (Android)', () => {
     for (const tur of ['poi', 'poi.park']) {
-      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.text.fill')).toEqual([{ color: '#5f6b7a' }]);
-      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.icon')).toEqual([{ visibility: 'on' }, { saturation: -100 }]);
+      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.text.fill')).toBeUndefined();
+      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.icon')).toEqual([{ visibility: 'on' }]);
     }
     const renkler = HARITADAN_HARITA_STILI.flatMap((k) => k.stylers.map((s) => ('color' in s ? s.color : undefined))).filter((r): r is string => !!r);
     for (const r of renkler) expect(r).toMatch(/^#[0-9a-f]{6}$/i);
