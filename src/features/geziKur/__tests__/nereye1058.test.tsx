@@ -249,14 +249,13 @@ describe('#1058 KK1–KK2 tek liste', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'bolu2-slug', arkadas: 'u1' } });
   });
 
-  it('✕ kutuyu boşaltır; açılış (çipler, kartlar, Kendi rotanı kur) geri gelir', () => {
+  it('✕ kutuyu boşaltır; açılış (#1571: popüler şehirler, hazır geziler) geri gelir', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Bolu');
     expect(satirAdlari().length).toBeGreaterThan(0);
     fireEvent.press(screen.getByLabelText(t('geziKur.sehirTemizle')));
     expect(screen.queryByTestId('nereye-listesi')).toBeNull();
-    expect(screen.getByTestId('kendi-rota')).toBeTruthy();
-    expect(screen.getByText('2 gün')).toBeTruthy();
+    expect(screen.getByTestId('hazir-geziler')).toBeTruthy();
   });
 });
 
@@ -282,3 +281,6 @@ describe('#1058 KK5 metinler', () => {
     expect(tr.geziKur).not.toHaveProperty('hazirYok');
   });
 });
+
+// #1571: popüler şehirlerin tema isteği bu testlerde yok (QueryClient yok).
+jest.mock('@/features/geziKur/populer', () => ({ ...jest.requireActual<object>('@/features/geziKur/populer'), useIlTemalari: () => ({ data: undefined }) }));

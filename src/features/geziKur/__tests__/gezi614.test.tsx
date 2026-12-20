@@ -2,7 +2,7 @@
 // "Linki de paylaş" veri gelene kadar meşgul (madde 2), kişinin rengi kimliğinden (madde 4), kilitli çekmecede çekme jesti ve
 // arka plandaki "Kapat" (madde 7–8).
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
@@ -177,7 +177,7 @@ beforeEach(() => {
 
 const olusturVeGonder = async (kisi: boolean, arti: boolean) => {
   const e = render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-  fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+  fireEvent.press(screen.getByTestId('hazir-kart-urla'));
   if (kisi) fireEvent.press(screen.getByTestId('kimlerle-u-mert'));
   if (arti) fireEvent.press(screen.getByTestId('davet-arti'));
   fireEvent.press(screen.getByText('gidis-sec'));
@@ -280,7 +280,7 @@ describe('#614 madde 7–8: kilitli çekmece', () => {
     let bitir: (v: Awaited<ReturnType<typeof mockYeni>>) => void = () => undefined;
     mockYeni.mockImplementationOnce(() => new Promise((r) => (bitir = r)));
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     const kapat = () => screen.getByLabelText(t('geziKur.kapat'));
     expect(screen.UNSAFE_getByType(CekilenSayfa).props.kilitli).toBe(false);
     expect(kapat().props.accessibilityState).toMatchObject({ disabled: false });
@@ -313,7 +313,10 @@ describe('#710 KK2: arkadaş rotası çekmecesinde "bugün" kaynak seyahatin dil
   it('hazır gezide dilim şehrin seçiminden gelir (değişmedi)', () => {
     mockPaylasimlar = [{ ...paylasim('p1', 'u-ayse', 'Ayşe', 'Tokyo', null, 3), tz: 'Asia/Tokyo' }];
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     expect(screen.getByTestId('takvim-tz').props.children).toBe('Europe/Istanbul');
   });
 });
+
+// #1571: popüler şehirlerin tema isteği bu testlerde yok (QueryClient yok).
+jest.mock('@/features/geziKur/populer', () => ({ ...jest.requireActual<object>('@/features/geziKur/populer'), useIlTemalari: () => ({ data: undefined }) }));

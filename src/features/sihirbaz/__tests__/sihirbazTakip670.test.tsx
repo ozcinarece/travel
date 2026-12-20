@@ -145,7 +145,7 @@ const yerlerleBasla = async () => {
   mockParams = { sehir: 's-bolu', yerler: 'y1,y2', n: '1' };
   const ekran = render(<SihirbazEkrani />);
   fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-  fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+  fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
   return ekran;
 };
 
@@ -156,7 +156,7 @@ describe('#670 KK2 ilk kurulumda kaydedilen yerler gelmediyse', () => {
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     expect(await screen.findByText(t('sihirbaz.nereye.veriBekleniyor'))).toBeTruthy();
     // Hâlâ Ne zaman adımında; yer eklenmedi.
-    expect(screen.getByText(t('sihirbaz.nezaman.baslik'))).toBeTruthy();
+    expect(screen.getByText(t('sihirbaz.nezaman.belliMi'))).toBeTruthy();
     expect(mockOlustur).toHaveBeenCalledTimes(1);
     expect(mockYerEkle.mutateAsync).not.toHaveBeenCalled();
     mockYerlerGeldi = true;
@@ -173,7 +173,7 @@ describe('#670 KK3 ekleme düşerse plan kalır', () => {
     const ucuncuAdim = () => screen.findByText(t('sihirbaz.onerilenler.baslik'));
     const ikinciAdimaDon = async () => {
       fireEvent.press(screen.getByLabelText(t('sihirbaz.geri')));
-      expect(await screen.findByText(t('sihirbaz.nezaman.baslik'))).toBeTruthy();
+      expect(await screen.findByText(t('sihirbaz.nezaman.belliMi'))).toBeTruthy();
     };
     mockYerEkle.mutateAsync.mockRejectedValueOnce(new Error('ağ'));
     await yerlerleBasla();

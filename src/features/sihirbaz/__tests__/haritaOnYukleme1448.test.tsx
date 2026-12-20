@@ -113,7 +113,7 @@ describe('#1448 Maps JS ön yüklemesi', () => {
     mockParams = { sehir: 's-bolu', yerler: 'y1,y2', n: '1' };
     render(<SihirbazEkrani />);
     fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     // Tarih seçilirken henüz yüklenmez.
     expect(screen.queryByTestId('harita-on-yukleme')).toBeNull();
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));

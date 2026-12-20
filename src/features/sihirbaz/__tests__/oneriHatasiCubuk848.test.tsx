@@ -95,7 +95,7 @@ jest.mock('@/features/yerler/api', () => {
 const ucuncuAdim = async () => {
   render(<SihirbazEkrani />);
   fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-  fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+  fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
   fireEvent.press(screen.getByText(t('sihirbaz.devam')));
   expect(await screen.findByText(t('sihirbaz.onerilenler.baslik'))).toBeTruthy();
 };

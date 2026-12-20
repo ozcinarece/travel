@@ -1077,6 +1077,11 @@
     },
     "nezaman": {
       "baslik": "Ne zaman?",
+      "belliMi": "Tarihlerin belli mi?",
+      "belli": "Tarihim belli",
+      "belliAlt": "Gidiş gününü seç",
+      "belliDegil": "Henüz belli değil",
+      "belliDegilAlt": "Plan gün sayısıyla kurulur, tarihi sonra eklersin",
       "atla": "Tarihim belli değil",
       "ozetYok": "Gidiş gününe dokun",
       "donusIpucu": "Dönüş günü? En çok {n} gün.",
@@ -1148,6 +1153,21 @@
       "ozetSigmiyor": "{k} yer sığmıyor",
       "dolulukEtiketTam": "{gun} gün dolu",
       "dolulukEtiketTasma": "{gun} gün doldu, {k} yer sığmıyor"
+    },
+    "tm": {
+      "rozet": "TRIPMATE ÖNERİLERİ",
+      "baslik": "{ilde} başlamak için",
+      "baslikEksiz": "{il} için başlangıç",
+      "rozetEtiket": "Tripmate önerileri",
+      "alt": "Beğendiklerini seç, günlere biz dağıtalım. Başka yerleri plan kurulduktan sonra istediğin zaman eklersin.",
+      "hepsi": "Hepsi",
+      "sec": "Seç",
+      "secildi": "Seçildi",
+      "secEtiket": "{ad}, seç",
+      "secildiEtiket": "{ad}, seçildi. Çıkarmak için dokun",
+      "secilen": "{n} yer seçtin",
+      "secilenYok": "Beğendiklerini seç",
+      "ilGun": "{il} · {gun} gün"
     },
     "kapat": "Kapat",
     "sayac": "{n}/{toplam}"
@@ -2134,8 +2154,11 @@
     }
   },
   "geziKur": {
-    "baslik": "Nasıl bir gezi?",
-    "sehirYer": "Hangi şehir?",
+    "baslik": "Nereye gidiyorsun?",
+    "sehirYer": "Şehir, ilçe ya da bölge ara",
+    "populer": "POPÜLER ŞEHİRLER",
+    "hazirGeziler": "Hazır geziler",
+    "istegeBagli": "isteğe bağlı",
     "sehirEtiket": "Şehir",
     "sehirTemizle": "Şehri temizle",
     "suzgec": {

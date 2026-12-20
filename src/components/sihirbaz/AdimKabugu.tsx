@@ -31,9 +31,11 @@ type Props = {
   hata?: string | null;
   /** İçerik kaydırmasız (adım 6'da kartlar kendi listesinde). */
   kaydirmasiz?: boolean;
+  /** #1571 KK3: başlığın üstünde rozet ("TRIPMATE ÖNERİLERİ"). */
+  rozet?: ReactNode;
 };
 
-export function AdimKabugu({ adim, baslik, alt, onGeri, geriPasif, children, devam, atla, altIcerik, hata, kaydirmasiz, altNot }: Props) {
+export function AdimKabugu({ adim, baslik, alt, onGeri, geriPasif, children, devam, atla, altIcerik, hata, kaydirmasiz, altNot, rozet }: Props) {
   const aktif = adimIndeksi(adim);
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
@@ -50,6 +52,7 @@ export function AdimKabugu({ adim, baslik, alt, onGeri, geriPasif, children, dev
           <Text style={s.sayac}>{t('sihirbaz.sayac', { n: aktif + 1, toplam: ADIMLAR.length })}</Text>
         </View>
         <View style={s.basliklar}>
+          {rozet}
           <Text accessibilityRole="header" style={s.baslik}>
             {baslik}
           </Text>

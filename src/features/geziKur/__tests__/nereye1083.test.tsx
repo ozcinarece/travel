@@ -117,7 +117,7 @@ describe('#1083 KK1 üst kısım (kanvas Kur_v39_Nereye)', () => {
   it('kutuda konum ikonu yerine büyüteç (20 pt, r 7 daire + sap)', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     const kutu = within(screen.getByTestId('kur-sehir-kutu'));
-    expect(kutu.UNSAFE_getByType(Svg).props).toMatchObject({ width: 20, height: 20, strokeWidth: 2.4 });
+    expect(kutu.UNSAFE_getByType(Svg).props).toMatchObject({ width: 22, height: 22, strokeWidth: 2.4 });
     expect(kutu.UNSAFE_getByType(Circle).props).toMatchObject({ cx: 11, cy: 11, r: 7 });
     expect(kutu.UNSAFE_getAllByType(Path).map((p) => p.props.d)).toEqual(['M20 20l-3.5-3.5']);
   });
@@ -301,3 +301,6 @@ describe('#1083 KK9 hazır gezi kartı alt satırı', () => {
     expect(within(screen.getByTestId('nereye-gezi-bolu-eski')).getByText('2 gün · 9 durak')).toBeTruthy();
   });
 });
+
+// #1571: popüler şehirlerin tema isteği bu testlerde yok (QueryClient yok).
+jest.mock('@/features/geziKur/populer', () => ({ ...jest.requireActual<object>('@/features/geziKur/populer'), useIlTemalari: () => ({ data: undefined }) }));

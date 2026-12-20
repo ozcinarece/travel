@@ -46,7 +46,7 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'b
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), canGoBack: () => true },
 }));
-const { router: mockRouter } = jest.requireMock<{ router: { replace: jest.Mock; navigate: jest.Mock } }>('expo-router');
+const { router: mockRouter } = jest.requireMock<{ router: { replace: jest.Mock; navigate: jest.Mock; push: jest.Mock } }>('expo-router');
 
 const gezi = (id: string, sehirId: string, sehir: string, gun: number, amaclar: string[], baslik = `${sehir} rotası ${id}`): AkisGezisi => ({
   id,
@@ -170,7 +170,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-const kartlar = () => screen.queryAllByTestId(/^rota-/).map((k) => k.props.testID as string);
+const kartlar = () => screen.queryAllByTestId(/^hazir-kart-/).map((k) => k.props.testID as string);
 
 describe('#574 saf yardımcılar', () => {
   it('KK2: gün süzgeçleri gün sayısıyla, diğerleri amaçlarla süzer; sıra korunur', () => {
@@ -227,68 +227,60 @@ describe('#574 saf yardımcılar', () => {
   it('KK8: yeni metinler tr.json\'da; "Kaçamak" kelimesi geçmez', () => {
     const metin = JSON.stringify(tr);
     expect(metin.toLocaleLowerCase('tr')).not.toContain('kaçamak');
-    expect(tr.geziKur.baslik).toBe('Nasıl bir gezi?');
-    expect(tr.geziKur.sehirYer).toBe('Hangi şehir?');
+    // #1571 KK1 (kanvas `Kur_v52_Nereye`).
+    expect(tr.geziKur.baslik).toBe('Nereye gidiyorsun?');
+    expect(tr.geziKur.sehirYer).toBe('Şehir, ilçe ya da bölge ara');
     expect(tr.geziKur.olustur).toBe('Geziyi oluştur');
   });
 });
 
-describe('#574 KK2 açılış', () => {
-  it('başlık, 56 pt şehir kutusu, çipler, hazır geziler Keşfet sırasıyla, Arkadaşlarından ve en altta Kendi rotanı kur', () => {
+describe('#574 KK2 açılış → #1571 KK1 (kanvas `Kur_v52_Nereye`)', () => {
+  it('başlık, 58 pt Gece kenarlı şehir kutusu, popüler şehirler, hazır geziler Keşfet sırasıyla, Arkadaşlarından; çip ve "Kendi rotanı kur" yok', () => {
     mockPaylasimlar = [paylasim('p1', 'u-ayse', 'Ayşe', 'Mardin', null, 3)];
     const onKendi = jest.fn();
     render(<GeziKurEkrani onKendiRota={onKendi} />);
-    expect(screen.getByText('Nasıl bir gezi?')).toBeTruthy();
+    expect(screen.getByText('Nereye gidiyorsun?')).toBeTruthy();
     const kutu = screen.getByLabelText(t('geziKur.sehirEtiket'));
-    expect(kutu.props.placeholder).toBe('Hangi şehir?');
-    expect(screen.getByTestId('kur-sehir-kutu').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ height: 56 })]));
-    for (const c of ['2 gün', '3–5 gün', 'Lezzet', 'Doğa', 'Kültür']) expect(screen.getByText(c)).toBeTruthy();
-    expect(kartlar()).toEqual(['rota-urla', 'rota-esk3', 'rota-bolu', 'rota-esk2']);
+    expect(kutu.props.placeholder).toBe('Şehir, ilçe ya da bölge ara');
+    expect(screen.getByTestId('kur-sehir-kutu').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ height: 58, borderColor: '#152A6B' })]));
+    for (const c of ['2 gün', '3–5 gün', 'Lezzet', 'Kültür']) expect(screen.queryByText(c)).toBeNull();
+    expect(screen.queryByTestId('kendi-rota')).toBeNull();
+    expect(screen.getByText(t('geziKur.populer'))).toBeTruthy();
+    expect(screen.getByText(t('geziKur.hazirGeziler'))).toBeTruthy();
+    expect(screen.getByText(t('geziKur.istegeBagli'))).toBeTruthy();
+    expect(kartlar()).toEqual(['hazir-kart-urla', 'hazir-kart-esk3', 'hazir-kart-bolu', 'hazir-kart-esk2']);
     expect(screen.getByText('Arkadaşlarından')).toBeTruthy();
     expect(screen.getByText('Mardin, 3 gün')).toBeTruthy();
     expect(screen.getByText("Ayşe'nin rotası")).toBeTruthy();
-    fireEvent.press(screen.getByText(t('anasayfa.tumu')));
+    fireEvent.press(within(screen.getByTestId('arkadaslardan')).getByText(t('anasayfa.tumu')));
     expect(mockRouter.navigate).toHaveBeenCalledWith('/(tabs)/arkadaslar');
-    fireEvent.press(screen.getByText('Kendi rotanı kur'));
-    expect(onKendi).toHaveBeenCalledWith(null, undefined);
+    // Popüler şehre dokunmak sihirbazı o şehirle açar.
+    fireEvent.press(screen.getByTestId('populer-s-esk'));
+    expect(onKendi).toHaveBeenCalledWith({ sehirId: 's-esk' }, undefined);
   });
 
-  it('gün çipi gün sayısıyla, amaç çipi amaçlarla süzer; ikinci dokunuş kaldırır', () => {
+  it('hazır geziler rafının "Tümü"sü hazır gezi listesini açar', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(screen.getByText('2 gün'));
-    expect(kartlar()).toEqual(['rota-urla', 'rota-esk2']);
-    fireEvent.press(screen.getByText('Kültür'));
-    expect(kartlar()).toEqual(['rota-esk2']);
-    fireEvent.press(screen.getByText('2 gün'));
-    expect(kartlar()).toEqual(['rota-esk3', 'rota-esk2']);
-    fireEvent.press(screen.getByText('Kültür'));
-    fireEvent.press(screen.getByText('3–5 gün'));
-    expect(kartlar()).toEqual(['rota-esk3', 'rota-bolu']);
-    fireEvent.press(screen.getByText('Doğa'));
-    expect(kartlar()).toEqual(['rota-bolu']);
+    fireEvent.press(screen.getByTestId('hazir-tumu'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/geziler');
   });
 });
 
-describe('#574 KK4 rota kartı', () => {
-  it('"N gün · M durak · Editör seçimi", beyaz "Bunu seç"; yüzler yalnız gerçek arkadaş aldıysa', () => {
-    mockPaylasimlar = [paylasim('p1', 'u-ayse', 'Ayşe', 'İzmir', 'Urla bağ rotası'), paylasim('p2', 'u-mert', 'Mert', 'İzmir', 'Urla bağ rotası')];
+describe('#574 KK4 rota kartı → #1571 KK1 hazır gezi kartı', () => {
+  it('"N gün · M durak · Editör seçimi"; karta dokunmak çekmeceyi açar', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    const urla = screen.getByTestId('rota-urla');
+    const urla = screen.getByTestId('hazir-kart-urla');
     expect(within(urla).getByText('Urla bağ rotası')).toBeTruthy();
     expect(within(urla).getByText('2 gün · 8 durak · Editör seçimi')).toBeTruthy();
-    expect(within(urla).getByText('Bunu seç')).toBeTruthy();
-    expect(within(urla).getByText('Ayşe ve Mert bu rotayla gitti')).toBeTruthy();
-    // Kimse almadıysa yüz satırı gizli.
-    const bolu = screen.getByTestId('rota-bolu');
-    expect(within(bolu).queryByTestId('gidenler-bolu')).toBeNull();
-    expect(within(bolu).queryByText(/bu rotayla gitti/)).toBeNull();
+    fireEvent.press(urla);
+    expect(screen.getByText(t('geziKur.olustur'))).toBeTruthy();
   });
 });
 
 describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
   it('3 dokunuş: Bunu seç → gidiş → Geziyi oluştur; "Seyahatime al" aktarımı, #667 KK1 "Planın hazır" açılır', async () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     // Özet: ad ve "N gün · M durak"; "Ne zaman?" ve "Tarihim belli değil".
     expect(screen.getByText('2 gün · 8 durak')).toBeTruthy();
     expect(screen.getByText('Ne zaman?')).toBeTruthy();
@@ -305,7 +297,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
 
   it('takvim hesaplanan dönüşle bantlı seçili görünür; dönüş günü dokunuşu gerçek seçimle; ipucu yalnız dönüş beklenirken', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-esk3')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-esk3'));
     expect(screen.getByTestId('takvim-aralik').props.children).toBe('-');
     fireEvent.press(screen.getByText('gidis-sec'));
     // 3 günlük rota: 5 → 7 Aralık seçili görünür; dönüş henüz seçilmedi → ipucu.
@@ -319,7 +311,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
   it('gezi verisi yüklenirken Geziyi oluştur meşgul; hata yazmaz, istek gitmez', () => {
     mockGeziYukleniyor = true;
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     fireEvent.press(screen.getByText('gidis-sec'));
     const dugme = screen.getByTestId('geziyi-olustur');
     expect(dugme.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
@@ -330,7 +322,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
 
   it('"Tarihim belli değil" gün sayacını açar (varsayılan rotanın gün sayısı); tarihsiz seyahat', async () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-esk3')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-esk3'));
     fireEvent.press(screen.getByText('Tarihim belli değil'));
     expect(screen.getByTestId('takvim-durum').props.children).toBe('tarihsiz:3');
     expect(screen.queryByText('Tarihim belli değil')).toBeNull();
@@ -340,7 +332,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
 
   it('tarih seçilmeden Geziyi oluştur pasif', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     expect(mockYeni).not.toHaveBeenCalled();
   });
@@ -348,7 +340,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
   it('hiçbir mekan çözülemezse çekmece açık kalır ve sebep yazılır', async () => {
     mockYeni.mockResolvedValueOnce({ seyahatId: null, gun: 2, eklenenDurak: 0, eklenenMekan: 0, cozumsuz: 3, cozumsuzler: [] });
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     expect(await screen.findByText(t('gezi.hicEklenmedi'))).toBeTruthy();
@@ -403,7 +395,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
 
   it('PR #612 inceleme 1: misafir girişte verilse de seçili gelmez ve davet listesine girmez', async () => {
     render(<GeziKurEkrani arkadas="u-misafir,u-ayse" onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     expect(screen.queryByTestId('kimlerle-u-misafir')).toBeNull();
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
@@ -414,7 +406,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     let bitir: (v: Awaited<ReturnType<typeof mockYeni>>) => void = () => undefined;
     mockYeni.mockImplementationOnce(() => new Promise((r) => (bitir = r)));
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     await waitFor(() => expect(mockYeni).toHaveBeenCalledTimes(1));
@@ -432,7 +424,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
 
   it('PR #612 inceleme 2: gönderim yokken arka plan çekmeceyi kapatır', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     expect(screen.getByText('Ne zaman?')).toBeTruthy();
     fireEvent.press(screen.getByLabelText(t('geziKur.kapat')));
     expect(screen.queryByText('Ne zaman?')).toBeNull();
@@ -440,7 +432,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
 
   it('son gezilen 3 arkadaş seçilebilir + "+"; Geziyi oluştur seçilenlere davet gönderir ve "{Gezi} hazır" çekmecesi açılır', async () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     for (const id of ['u-ayse', 'u-mert', 'u-deniz']) expect(screen.getByTestId(`kimlerle-${id}`).props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.queryByTestId('kimlerle-u-can')).toBeNull();
     expect(screen.getByTestId('davet-arti')).toBeTruthy();
@@ -465,7 +457,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockGonder.mockRejectedValueOnce(new Error('ağ'));
     render(<GeziKurEkrani arkadas="u-ayse" onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1' } }));
@@ -476,7 +468,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
 
   it('yalnız "+" seçilirse davet gitmez; "Planın hazır" link paylaşımıyla açılır (#667 KK1)', async () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     fireEvent.press(screen.getByTestId('davet-arti'));
     expect(screen.getByTestId('davet-arti').props.accessibilityState).toMatchObject({ selected: true });
     fireEvent.press(screen.getByText('gidis-sec'));
@@ -487,20 +479,20 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
 
   it('#687 KK7: 5 kişilik ekip ("Bu ekiple yine git") — en çok 3 yuvarlak, ama 5 kişinin hepsine davet gider', async () => {
     render(<GeziKurEkrani arkadas="u-ayse,u-mert,u-deniz,u-can,u-zeynep" onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     expect(screen.getAllByTestId(/^kimlerle-/).map((x) => x.props.testID)).toEqual(['kimlerle-u-ayse', 'kimlerle-u-mert', 'kimlerle-u-deniz']);
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     await waitFor(() => expect(mockGonder).toHaveBeenCalledWith({ tripId: 'yeni-gezi', kisiler: ['u-ayse', 'u-mert', 'u-deniz', 'u-can', 'u-zeynep'] }));
   });
 
-  it('#687 öz-inceleme 2: arkadaslarim() gelmeden "Kendi rotanı kur" — ekip girişteki kimliklerle sihirbaza geçer', () => {
+  it('#687 öz-inceleme 2: arkadaslarim() gelmeden popüler şehir — ekip girişteki kimliklerle sihirbaza geçer (#1571: "Kendi rotanı kur" kalktı)', () => {
     mockArkadaslarBekliyor = true;
     try {
       const onKendi = jest.fn();
       render(<GeziKurEkrani arkadas="u-ayse,u-mert,u-deniz,u-can" onKendiRota={onKendi} />);
-      fireEvent.press(screen.getByText('Kendi rotanı kur'));
-      expect(onKendi).toHaveBeenCalledWith(null, 'u-ayse,u-mert,u-deniz,u-can');
+      fireEvent.press(screen.getByTestId('populer-s-bolu'));
+      expect(onKendi).toHaveBeenCalledWith({ sehirId: 's-bolu' }, 'u-ayse,u-mert,u-deniz,u-can');
     } finally {
       mockArkadaslarBekliyor = false;
     }
@@ -525,7 +517,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     // #1058: kutu doluyken hazır geziler Nereye listesinde; çekmece açılış kartlarından (✕ ile kutu boşalınca).
     expect(screen.getByTestId('nereye-gezi-esk3')).toBeTruthy();
     fireEvent.press(screen.getByLabelText(t('geziKur.sehirTemizle')));
-    fireEvent.press(within(screen.getByTestId('rota-esk3')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-esk3'));
     const ids = screen.getAllByTestId(/^kimlerle-/).map((x) => x.props.testID as string);
     expect(ids).toEqual(['kimlerle-u-can', 'kimlerle-u-ayse', 'kimlerle-u-mert']);
     const can = screen.getByTestId('kimlerle-u-can');
@@ -536,7 +528,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     // Seçim ekranda tutulur: çekmece kapanıp açılınca korunur.
     fireEvent.press(screen.getByTestId('kimlerle-u-ayse'));
     fireEvent.press(screen.getByLabelText(t('geziKur.kapat')));
-    fireEvent.press(within(screen.getByTestId('rota-esk3')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-esk3'));
     expect(screen.getByTestId('kimlerle-u-ayse').props.accessibilityState).toMatchObject({ selected: true });
   });
 });
@@ -575,7 +567,7 @@ describe('#649 çekmecede sınır kaynağa göre, tarih hatası söylenir', () =
   it('KK1: hazır gezide takvim 30, arkadaş rotasında 60 gün sınırıyla; sınır gerçek seçimden (yalnız gidiş)', () => {
     mockPaylasimlar = [paylasim('p1', 'u-ayse', 'Ayşe', 'Mardin', 'Mardin taş evler', 3)];
     const { unmount } = render(<GeziKurEkrani onKendiRota={jest.fn()} />);
-    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    fireEvent.press(screen.getByTestId('hazir-kart-urla'));
     expect(screen.getByTestId('takvim-sinir').props.children).toBe('30/-');
     fireEvent.press(screen.getByText('gidis-sec'));
     // Takvim hesaplanan dönüşü gösterir, sınır gerçek seçimden (dönüş bekleniyor) hesaplanır.
@@ -614,3 +606,6 @@ describe('#649 çekmecede sınır kaynağa göre, tarih hatası söylenir', () =
     uyari.mockRestore();
   });
 });
+
+// #1571: popüler şehirlerin tema isteği bu testlerde yok (QueryClient yok).
+jest.mock('@/features/geziKur/populer', () => ({ ...jest.requireActual<object>('@/features/geziKur/populer'), useIlTemalari: () => ({ data: undefined }) }));
