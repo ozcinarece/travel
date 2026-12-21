@@ -10589,7 +10589,8 @@ select pg_temp.hata_bekle($$insert into public.il_ilgi_alani_yerleri (ilgi_alani
 select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 9, ' tarihi yapılar ')$$, '23505');
 insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values
   ('il-1574', 1, 'ilce_kumesi', 'Günler ilçe kümelerine göre', '{"kumeler": [["Merkez"], ["Ahlat", "Adilcevaz"]]}'),
-  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null);
+  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null),
+  ('il-1574b', 1, 'otel_ussu', 'Taslak ilin üssü', null);
 select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin) values ('il-1574', 3, 'hava', 'X')$$, '23514');
 select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values ('il-1574', 3, 'diger', 'X', '[1]')$$, '23514');
 -- Taslak il: okuma fonksiyonları boş döner.
@@ -10597,6 +10598,7 @@ set role anon;
 do $$ begin
   assert public.il_tanitimi_oku('il-1574') = '{}'::jsonb, '#1574 B1: taslak ilin tanıtımı anon''a boş';
   assert public.il_ilgi_alanlari_oku('il-1574') = '[]'::jsonb, '#1574 B1: taslak ilin ilgi alanları anon''a boş';
+  assert public.il_otel_usleri_oku('il-1574') = '[]'::jsonb, '#1574 otel üssü: taslak ilin üsleri anon''a boş';
 end $$;
 select pg_temp.hata_bekle($$select 1 from public.il_tanitim$$, '42501');
 select pg_temp.hata_bekle($$select 1 from public.il_ilgi_alanlari$$, '42501');
@@ -10621,6 +10623,11 @@ begin
   assert (select array_agg(e ->> 'ad' order by n) from jsonb_array_elements(i -> 0 -> 'yerler') with ordinality x(e, n)) = '{Kale,"Küçük cami"}',
     '#1574 B1: yerler sırayla';
   assert (i -> 0 -> 'yerler' -> 1 ->> 'oncelik') = 'yer_kalirsa', '#1574 B1: öncelik döner';
+  assert jsonb_array_length(public.il_otel_usleri_oku('il-1574')) = 1
+     and (public.il_otel_usleri_oku('il-1574') -> 0 ->> 'metin') = 'Otel üssü önerisi: Tatvan',
+    '#1574 otel üssü: yayındaki ilde yalnız otel_ussu kuralı döner (ilçe kümesi dönmez)';
+  assert public.il_otel_usleri_oku('il-1574b') = '[]'::jsonb and public.il_otel_usleri_oku('yok') = '[]'::jsonb,
+    '#1574 otel üssü: taslak ilin (kuralı olsa da) ya da olmayan ilin üsleri boş';
   assert not exists (select 1 from public.il_oneriler where il_slug = 'il-1574' and ad = 'Küçük cami'),
     '#1574 B1: aday yer uygulamanın öneri listesinde görünmez';
 end $$;
@@ -10638,6 +10645,7 @@ do $$ begin
   assert not exists (select 1 from public.il_ilgi_alani_yerleri), '#1574 B1: sıradan hesap eşlemeyi görmez';
   assert not exists (select 1 from public.il_plan_kurallari), '#1574 B1: sıradan hesap plan kurallarını görmez';
   assert public.il_tanitimi_oku('il-1574') ? 'tema', '#1574 B1: sıradan hesap onaylı tanıtımı okur';
+  assert jsonb_array_length(public.il_otel_usleri_oku('il-1574')) = 1, '#1574 otel üssü: sıradan hesap üsleri okur';
 end $$;
 select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, onayli) values ('il-1574', 'bolge', '"x"')$$, '42501');
 select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 8, 'X')$$, '42501');
@@ -10666,6 +10674,13 @@ update public.il_ilgi_alanlari set durum = 'onayli' where il_slug = 'il-1574' an
 do $$ begin
   assert (select count(*) from public.il_tanitim where il_slug = 'il-1574') = 5, '#1574 B1: admin tanıtımı okur';
   assert (select count(*) from public.il_plan_kurallari where il_slug = 'il-1574') = 2, '#1574 B1: admin plan kurallarını okur';
+end $$;
+insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values
+  ('il-1574', 4, 'otel_ussu', 'Ahlat da olur', '{"ilce": "Ahlat"}'), ('il-1574', 3, 'yemek', 'Büryan kebabı', null);
+do $$ begin
+  assert (select array_agg(e ->> 'metin' order by n) from jsonb_array_elements(public.il_otel_usleri_oku('il-1574')) with ordinality x(e, n))
+     = '{"Otel üssü önerisi: Tatvan","Ahlat da olur"}', '#1574 otel üssü: admin eklediği üs sırayla döner, yemek dönmez';
+  assert (public.il_otel_usleri_oku('il-1574') -> 1 -> 'ayrinti' ->> 'ilce') = 'Ahlat', '#1574 otel üssü: ayrinti döner';
   assert public.il_tanitimi_oku('il-1574') ? 'havalimani', '#1574 B1: admin onayı uygulamaya geçer';
   assert jsonb_array_length(public.il_ilgi_alanlari_oku('il-1574')) = 2, '#1574 B1: onaylanan ilgi alanı döner';
   assert (public.il_ilgi_alanlari_oku('il-1574') -> 0 ->> 'yer_sayisi') = '3', '#1574 B1: adaya çevrilen yer ilgi alanına girer';
