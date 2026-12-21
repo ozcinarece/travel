@@ -1438,7 +1438,7 @@ function ProgramSekmesi({
     </View>
   );
 
-  // #55 §B7 → #140 (kanvas 11): alt sayfa üst şeridi. Katlı: ilerleme çizgisi + "Sırayı gör ve düzenle ˄". Açık: gün karesi
+  // #55 §B7 → #140 (kanvas 11): alt sayfa üst şeridi. Katlı: ilerleme çizgisi + "Sırayı gör ve düzenle ˄". Açık: gün noktası
   // (gün rengi) · "Cmt 26 Aralık" (#1439) · "09:45 – 13:00 · 3 durak · 26 dk yol" · ··· · [Haritaya dön] + "Kaydedildi ✓".
   const yolDk = prog ? prog.canli.satirlar.reduce((t0, x) => t0 + (x.yuruyus ? yuruyusDk(x.yuruyus) : 0), 0) + (prog.canli.oteleDonus ? yuruyusDk(prog.canli.oteleDonus) : 0) : 0;
   // #1439 KK3: alt satır uzundan kısaya; sütuna sığmayan parça sondan düşer: önce "· {yol} dk yol", sonra "· {n} durak".
@@ -1470,10 +1470,8 @@ function ProgramSekmesi({
       ) : (
         <View style={s.listeBaslik}>
           {gun ? (
-            // #1577: başlık "1. gün, …" okunur; karedeki numara ekran okuyucuda tekrar edilmez.
-            <View style={[s.gunKare, { backgroundColor: gunRengi(gun.index) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-              <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{gun.index}</Text>
-            </View>
+            // #1577 Ürün kararı: numara yok, yalnız gün rengi nokta ("1. gün" başlıkta yazıyor); ekran okuyucu atlar.
+            <View testID="gunNokta" style={[s.gunNokta, { backgroundColor: gunRengi(gun.index) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden />
           ) : null}
           <GunBasligi gun={gun} ozetler={listeOzetleri} kaydedildi={kaydedildi > 0} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('program.diger')} onPress={() => setListeMenuAcik(true)} hitSlop={{ top: 2, bottom: 2 }} style={s.ikonDugme}>
@@ -2480,10 +2478,9 @@ const s = StyleSheet.create({
   // #310 KK4 (kanvas `Harita_GeziGunu`): Konumum sağdan 16.
   konumumSatir: { alignItems: 'flex-end', paddingHorizontal: 16, paddingBottom: 12 },
   // #140 (kanvas 11): liste başlığı.
-  // #1577 KK2: tek ince satır, 44 pt (önce 2 + 58 + 4); gün karesi 28 pt (önce 40).
+  // #1577 KK2: tek ince satır, 44 pt (önce 2 + 58 + 4); gün karesi yerine 10 pt gün rengi nokta (Ürün kararı).
   listeBaslik: { minHeight: GUN_BASLIK_H, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  gunKare: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  gunKareMetin: { fontFamily: yazi.ekstra, fontSize: 13 },
+  gunNokta: { width: 10, height: 10, borderRadius: 5 },
   // #562 KK3 (kanvas 11): 44 pt dokunma alanı ve hizası `haritayaDonYerlesimi`'nde. "Kaydedildi" varken hap üstte:
   // 2 + 40 + 13 = 55 ≤ 58, başlık satırından taşmaz; yokken hap ortalı.
   haritayaDon: { height: HARITAYA_DON_HAP, paddingHorizontal: 12, borderRadius: kose.alan, backgroundColor: renk.yuzey, justifyContent: 'center' },

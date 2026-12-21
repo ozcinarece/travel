@@ -62,9 +62,9 @@ describe('#1439 KK1 · başlık kısa gün adıyla', () => {
 });
 
 describe('#1439 KK2 · 360 ve 390 pt\'de kesilmeden sığar; sığmazsa üç harfli ay', () => {
-  it('eski uzun biçim 390 pt\'de sığmıyordu (hata yeniden üretilir)', () => {
-    // #1439 zamanındaki başlık yazısıyla (19/800); #1577'de başlık 15/700.
-    expect(metinGenisligi(gunEtiketUzun(gun('2026-12-26')), baslikStili(19))).toBeGreaterThan(sutun(390));
+  it('eski uzun biçim 360 pt\'de sığmıyordu (hata yeniden üretilir)', () => {
+    // #1439 zamanındaki başlık yazısıyla (19/800); #1577'de başlık 15/700 ve gün karesi yerine nokta (sütun 18 pt geniş).
+    expect(metinGenisligi(gunEtiketUzun(gun('2026-12-26')), baslikStili(19))).toBeGreaterThan(sutun(360));
   });
   it('ay kısaltmaları tr.json\'dan', () => {
     expect(Array.from({ length: 12 }, (_, i) => t(`takvim.aylarKisa.${i + 1}`))).toEqual(['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']);
@@ -90,9 +90,10 @@ describe('#1439 KK2 · 360 ve 390 pt\'de kesilmeden sığar; sığmazsa üç har
     // Aralık ve Kasım tam ayla sığar.
     if (!kisa.includes('Ağustos')) expect(gorunenBaslik(tarih, 390)).toBe(`1. gün · ${kisa}`);
   });
-  it.each(EN_UZUNLAR)('360 pt: %s → "1. gün · %s" sığmaz, kısa hal sığar', (tarih, kisa) => {
-    expect(metinGenisligi(`1. gün · ${kisa}`, BASLIK) + PAY).toBeGreaterThan(sutun(360));
-    expect(gorunenBaslik(tarih, 360)).toBe(beklenen(tarih, 360));
+  // #1577: gün noktasıyla sütun genişledi; 360 pt'de en uzun tam hal de sığıyor, kısalma en dar ekranda (320 pt) denenir.
+  it.each(EN_UZUNLAR)('320 pt: %s → "1. gün · %s" sığmaz, kısa hal sığar', (tarih, kisa) => {
+    expect(metinGenisligi(`1. gün · ${kisa}`, BASLIK) + PAY).toBeGreaterThan(sutun(320));
+    expect(gorunenBaslik(tarih, 320)).toBe(beklenen(tarih, 320));
   });
   it('ölçülmeden önce tam ay; tarihsiz günde ölçüm yok', () => {
     render(<GunBasligi gun={gun('2026-12-26')} ozetler={['x']} />);
@@ -137,9 +138,9 @@ describe('#1439 KK3 · alt satır; sığmazsa önce "· {yol} dk yol", sonra "·
     expect(metinGenisligi(tam, OZET)).toBeGreaterThan(sutun(390));
     expect(gorunenOzet(390)).toBe('09:00 – 13:28 · 3 durak');
   });
-  it('360 pt: "· 3 durak" da düşer, "09:00 – 13:28" sığar', () => {
-    expect(metinGenisligi(kisa, OZET)).toBeGreaterThan(sutun(360));
-    expect(gorunenOzet(360)).toBe('09:00 – 13:28');
+  it('320 pt: "· 3 durak" da düşer, "09:00 – 13:28" sığar', () => {
+    expect(metinGenisligi(kisa, OZET)).toBeGreaterThan(sutun(320));
+    expect(gorunenOzet(320)).toBe('09:00 – 13:28');
   });
   it('geniş sütunda tam hali kalır', () => {
     expect(gorunenOzet(600)).toBe(tam);

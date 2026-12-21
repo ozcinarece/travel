@@ -77,7 +77,7 @@ export function gunBaslikOkunur(gun: Gun): string {
 }
 
 /**
- * #140 (kanvas 11) → #1439: Program gün haritası alt sayfasının başlık sütunu (gün karesi ile ⋯ arası).
+ * #140 (kanvas 11) → #1439: Program gün haritası alt sayfasının başlık sütunu (gün noktası ile ⋯ arası).
  * Üst satır kısa gün adıyla "Cmt 26 Aralık" (KK1); sütuna sığmazsa üç harfli ay "Cmt 26 Ara" (KK2). Ekran okuyucu her durumda
  * "Cumartesi 26 Aralık" okur (KK4). Alt satır tek satır; sığmayan parçalar sondan düşer (KK3). Sığma ekran genişliğine göre
  * değil, görünmez kopyaların bu sütunun genişliğinde kaç satır tuttuğuyla ölçülür (web ve native'de aynı: `onLayout`).
