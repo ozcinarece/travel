@@ -31,7 +31,7 @@ const adlar: Record<string, HafifYer> = { p1: hafif('p1', 'Google Adı Bir'), p2
 // İl listesi (bizim içeriğimiz): yalnız 1. durak listede.
 const icerik = new Map([['p1', 'İçerik Adı Bir']]);
 const icerikAdi = (placeId: string) => icerik.get(placeId) ?? null;
-// Alt sayfadaki listenin ad sırası (program.tsx `kartlar`: `icerikAdi(placeId) ?? k.ad`).
+// Alt sayfadaki listenin ad sırası (program.tsx `kartlar`: `gorunenAd(icerikAdi(placeId), k.ad)`, #1445).
 const listeAdi = (placeId: string) => icerikAdi(placeId) ?? adlar[placeId]?.ad ?? '…';
 
 describe('#1437 gün haritası: pin adı listedeki adla aynı', () => {

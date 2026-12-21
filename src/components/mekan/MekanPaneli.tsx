@@ -13,6 +13,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Ikon } from '@/components/ui/Ikon';
 import { FotoGalerisi } from '@/components/yerler/FotoGalerisi';
+import { doluAd, gorunenAd } from '@/features/gezi/gorunenAd';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { useYerRehberi } from '@/features/icerik/sorgular';
 import {
@@ -135,7 +136,8 @@ export function MekanPaneli(p: MekanPaneliProps) {
   const yukseklik = panelYukseklikleri(alanH || ekran.height, kenar.top);
   const tam = useTamYer(p.placeId, p.tz);
   const yer = tam.data ?? null;
-  const ad = p.icerikAdi?.trim() || (yer?.ad ?? p.hafif?.ad ?? '');
+  // #1445 KK2: tek kural (gorunenAd); yedek boş, başlık yüklenirken "…", hata olunca hata metni yazar.
+  const ad = gorunenAd(p.icerikAdi, doluAd(yer?.ad) ?? p.hafif?.ad, '');
   const puan = puanMetni(yer?.puan ?? p.hafif?.puan);
   const yorumSayisi = yer?.puan_sayisi ?? p.hafif?.puan_sayisi ?? null;
   const tip = yer?.primary_type ?? p.hafif?.primary_type ?? null;

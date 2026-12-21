@@ -80,6 +80,7 @@ import { useProgramVerisi } from '@/features/program/useProgramVerisi';
 import { HATA_SATIRI_MIN, IZIN_UYARISI_MIN, UYARI_SATIRI_MIN, haritaUyarisiAnahtari, ustUyariPayi, useOlculenYukseklik } from '@/features/program/uyariSatiri';
 import { useBilinenMekanlar, useDurakIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { geziyeGit } from '@/features/gezi/gezinti';
+import { gorunenAd } from '@/features/gezi/gorunenAd';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePuanKaydet, usePuanlar } from '@/features/puanlar/sorgular';
@@ -1055,7 +1056,7 @@ function ProgramSekmesi({
     () =>
       kartListesi({ gunDurak, mekanIle, adlar: yerler.data, satirlar, haftaGunu: kartHaftaGunu }).map((k) => {
         const m = mekanIle.get(k.mekanId);
-        return m ? { ...k, ad: icerikAdi(k.placeId) ?? k.ad, kategori: durakTuruAdi(m, yerler.data?.[k.placeId]?.primary_type ?? m.primary_type) } : k;
+        return m ? { ...k, ad: gorunenAd(icerikAdi(k.placeId), k.ad), kategori: durakTuruAdi(m, yerler.data?.[k.placeId]?.primary_type ?? m.primary_type) } : k;
       }),
     [gunDurak, mekanIle, yerler.data, satirlar, kartHaftaGunu, icerikAdi, durakTuruAdi],
   );
@@ -1297,7 +1298,7 @@ function ProgramSekmesi({
     const hesaplaniyor = !!y && y.kestirim && (y.mod === 'taksi' ? verisi.matrisYukleniyor || verisi.rotaYukleniyor : verisi.matrisYukleniyor);
     return {
       id: x.durak.id,
-      ad: (m && (bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad)) || '…',
+      ad: m ? gorunenAd(bilinen.icerikAdi(m.place_id), yerler.data?.[m.place_id]?.ad) : '…',
       saat: atlandi ? null : dakikaSaat(x.varisDk),
       alt: atlandi ? t('program.atlandi') : t('program.liste.satirAlt', { kategori, sure: sureMetni(d?.minutes ?? 0), saat: saatEkli(dakikaSaat(x.ayrilisDk), 'yonelme') }),
       // #1088 KK4: uyarılı satırda önce tür kısalır.

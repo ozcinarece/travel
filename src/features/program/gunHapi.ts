@@ -1,6 +1,7 @@
 // #91 B: diğer gün noktasına dokunma — saf karar + hap verisi (ekrandan bağımsız; test edilir).
 import type { GunHapi } from '@/components/harita/tipler';
 import { gunHucresi } from '@/components/program/GunKartlari';
+import { gorunenAd } from '@/features/gezi/gorunenAd';
 import type { HafifYer } from '@/features/yerler/api';
 import type { Durak, Gun } from '@/lib/tipler';
 import { gunRengi } from '@/theme';
@@ -45,6 +46,7 @@ export function gunHapiVerisi(secenek: {
   if (!mekanId || !durak || !konum || durak.day_id === seciliGunId) return null;
   const g = gunler.find((x) => x.id === durak.day_id);
   if (!g) return null;
-  const ad = (icerikAdi ?? hafif?.ad)?.trim();
+  // #1445 KK2: boş içerik adı Google adına düşer (yedek yok: ad yoksa hap yalnız günü yazar).
+  const ad = gorunenAd(icerikAdi, hafif?.ad, '');
   return { pinId: `m:${mekanId}`, konum, renk: gunRengi(g.index), metin: ad ? `${gunHucresi(g, 0).ust} · ${ad}` : gunHucresi(g, 0).ust, dugme };
 }

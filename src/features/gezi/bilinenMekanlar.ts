@@ -8,6 +8,7 @@ import { durakTuru, ilEslesmesi, ilYeriHaritasi, useIlYerleri, useYedekIlYerleri
 import { useIcerikMekanDb } from '@/features/icerik/mekanBilgileri';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { hafifOnbellek } from '@/features/yerler/api';
+import { doluAd } from '@/features/gezi/gorunenAd';
 import type { Mekan, Seyahat } from '@/lib/tipler';
 
 import type { AdKaynagi } from './geziOzeti';
@@ -52,7 +53,8 @@ export function useBilinenMekanlar(placeIds: string[], cevrimdisi = false, il: R
   // icerikAdi ve tur yalnız DB'yi ve il listesini okur (Google önbelleği değil): kimlikleri veri değişince değişir, useMemo
   // bağımlılığı olabilir.
   /** #248 KK2: yalnız bizim içeriğimizdeki ad (Google içeriği değil). #1256: il listesindeki ad da bizim; #1273 KK4: önce o. */
-  const icerikAdi = useCallback((placeId: string): string | null => il.get(placeId)?.ad ?? db.data?.get(placeId)?.ad ?? null, [db.data, il]);
+  // #1445 KK2: boş ya da yalnız boşluk olan ad yok sayılır (sonraki kaynağa, en son Google adına düşülür).
+  const icerikAdi = useCallback((placeId: string): string | null => doluAd(il.get(placeId)?.ad) ?? doluAd(db.data?.get(placeId)?.ad), [db.data, il]);
   const ad: AdKaynagi = (m) => icerikAdi(m.place_id) ?? (cevrimdisi ? null : (hafifOnbellek.oku(m.place_id)?.ad ?? null));
   const foto = (placeId: string): string | null => (cevrimdisi ? null : (db.data?.get(placeId)?.foto ?? hafifOnbellek.oku(placeId, ['foto'])?.foto_uri ?? null));
   /** #1256: durağın türü ("tür · süre"); `primaryType` verilirse (canlı Google tipi) mekanın kaydındaki yerine o okunur. */
