@@ -4,6 +4,7 @@
     "genel": "Genel bakış",
     "geziler": "Geziler",
     "yerler": "Yerler",
+    "ilCalisma": "İl çalışma alanı",
     "ilOnerileri": "İl önerileri",
     "kapaklar": "Kapaklar",
     "sehirler": "Şehirler",
@@ -11,7 +12,8 @@
     "kullanicilar": "Kullanıcılar",
     "ayarlar": "Ayarlar",
     "ac": "Menüyü aç",
-    "kapat": "Menüyü kapat"
+    "kapat": "Menüyü kapat",
+    "yeni": "Yeni"
   },
   "rol": "{ad} · admin",
   "rolEtiket": "Admin",
@@ -860,5 +862,322 @@
     "kopyaYenidenErisim": "{ad}: dosyayı silmeyi yeniden dene",
     "adaylarYuklenemedi": "Fotoğraf adayları yüklenemedi. Sayfayı yenile.",
     "onaylilarYuklenemedi": "Onaylı fotoğraflar yüklenemedi. Sayfayı yenile."
+  },
+  "ilCalisma": {
+    "yayinda": "Yayında",
+    "taslak": "Taslak",
+    "ozet": "{n} yer",
+    "yayinla": "Uygulamada yayınla",
+    "yayinlaOnay": "{il} uygulamada yayınlansın mı? Öneri durumundaki yerler hemen görünür.",
+    "yuklenemedi": "İl çalışma alanı yüklenemedi. Sayfayı yenile.",
+    "ilYok": "Bu ilin listesi yok. İl çalışma alanından bir il seç.",
+    "kaydedilemedi": "Değişiklik kaydedilemedi, tekrar dene.",
+    "sekme": {
+      "yerler": "Yerler · {n}",
+      "onaylar": "Onaylar",
+      "geziler": "Geziler · {n}",
+      "gezilerSayisiz": "Geziler",
+      "arastirma": "Araştırma"
+    },
+    "hepsi": "Hepsi · {n}",
+    "durumSayi": "{durum} · {n}",
+    "durum": {
+      "oneri": "Öneri",
+      "aday": "Aday",
+      "yeni": "Yeni",
+      "elendi": "Elendi"
+    },
+    "durumRozet": {
+      "oneri": "Öneri",
+      "aday": "Aday",
+      "yeni": "Yeni · onayla",
+      "elendi": "Elendi"
+    },
+    "fotoEtiket": "FOTOĞRAF",
+    "fotoSuzgec": {
+      "onayli": "Onaylı",
+      "aday": "Aday var",
+      "yok": "Yok"
+    },
+    "foto": {
+      "onayli": "Onaylı",
+      "aday": "{n} aday",
+      "yok": "Yok"
+    },
+    "kaynak": {
+      "commons": "Commons",
+      "pexels": "Pexels",
+      "openverse": "Openverse",
+      "flickr": "Flickr"
+    },
+    "ara": "Ara",
+    "araYerTutucu": "Yer ya da ilçe adı",
+    "suzgecBos": "Bu süzgeçte yer yok.",
+    "yerYok": "Bu ilde henüz yer yok. + Yer ekle ile ekleyebilirsin.",
+    "yerler": {
+      "sutun": {
+        "yer": "YER",
+        "kategori": "KATEGORİ",
+        "ilce": "İLÇE",
+        "foto": "FOTOĞRAF",
+        "durum": "DURUM"
+      },
+      "satirEtiket": "{ad}: {durum}, fotoğraf {foto}",
+      "yardim": "Burada ilin bütün yerleri var: önerilerimiz, aday ve elenenler, araştırmanın yeni bulduğu yerler. Satıra tıklayınca fotoğraf adayları ve ayrıntı sağda açılır. Google fotoğrafı ve adı saklanmaz."
+    },
+    "panel": {
+      "adaylar": "Fotoğraf adayları · {n}",
+      "lisansNotu": "ücretsiz lisans, atıf otomatik",
+      "adayYok": "Bu yer için bekleyen aday yok.",
+      "anonim": "anonim",
+      "adayErisim": "{ad} için aday: {lisans}, Foto: {yazar}",
+      "seciliOnayla": "Seçileni onayla",
+      "onayli": "Onaylı fotoğraf",
+      "yeniAday": "↻ Yeni aday ara",
+      "yeniAdayErisim": "{ad} için yeni fotoğraf adayı ara",
+      "istek": {
+        "istendi": "İstendi · en geç 1 saat",
+        "bulunamadi": "Aday bulunamadı · 24 saat sonra yeniden aranabilir",
+        "arandi": "Bugün arandı · 24 saat sonra yeniden aranabilir",
+        "oncekiKarar": "Önce bu adaylara karar ver: birini onayla ya da hepsini reddet.",
+        "istenemedi": "İstek kaydedilemedi. Tekrar dene.",
+        "tekrarDene": "Tekrar dene",
+        "tekrarErisim": "{ad} için aday aramayı tekrar dene",
+        "hata": {
+          "yarida": "Arama yarıda kaldı.",
+          "arama": "Arama yapılamadı.",
+          "kova": "Fotoğraflar kaydedilemedi.",
+          "eslesmedi": "Yer listede bulunamadı.",
+          "bilinmiyor": "Arama başarısız."
+        }
+      },
+      "neden": "Neden gidilir",
+      "bos": "—",
+      "ayrintiAc": "Tüm ayrıntılar ›",
+      "ayrintiKapat": "Ayrıntıları kapat",
+      "ayrintiErisim": "{ad}: ad, neden, amaçlar, sil",
+      "konumDogrulanamadi": "Konum doğrulanamadı",
+      "durumDugme": {
+        "oneri": "Öneri",
+        "aday": "Aday bırak",
+        "elendi": "Ele"
+      },
+      "durumErisim": "{ad}: {durum}",
+      "tik": "✓"
+    },
+    "liste": {
+      "ozet": "{n} il · {yayinda} yayında",
+      "yayindaSayi": "Yayında · {n}",
+      "taslakSayi": "Taslak · {n}",
+      "sutun": {
+        "il": "İL",
+        "yer": "YER",
+        "uygulamada": "UYGULAMADA"
+      },
+      "yerAdayli": "{n} + {aday} aday",
+      "ac": "Aç",
+      "acErisim": "{il} çalışma alanını aç"
+    },
+    "kirinti": "İl çalışma alanı ›",
+    "yukleniyor": "Yükleniyor…",
+    "ozetOnay": "{n} yer · {m} onay bekliyor",
+    "onaylar": {
+      "cip": {
+        "yer": "Yeni yer",
+        "foto": "Fotoğraf",
+        "tanitim": "Tanıtım",
+        "ilgi": "İlgi alanı"
+      },
+      "baslik": {
+        "yer": "Yeni yerler",
+        "foto": "Fotoğraflar · {n} yer",
+        "tanitim": "Tanıtım",
+        "ilgi": "İlgi alanları"
+      },
+      "dahaFazla": "{n} tane daha ›",
+      "dahaAz": "Daha az göster",
+      "yayinNotuTaslak": "Onayladığın her şey \"Uygulamada yayınla\" ile birlikte uygulamaya geçer",
+      "yayinNotuYayinda": "Bu il yayında: onayladığın her şey hemen uygulamaya geçer",
+      "bos": "Bu ilde bekleyen onay yok.",
+      "suzgecBos": "Bu süzgeçte bekleyen onay yok.",
+      "yuklenemedi": "Onaylar yüklenemedi. Sayfayı yenile.",
+      "durumDugme": {
+        "oneri": "Öneri",
+        "aday": "Aday",
+        "elendi": "Ele"
+      },
+      "onayla": "Onayla",
+      "reddet": "Reddet",
+      "duzenle": "Düzenle",
+      "vazgec": "Vazgeç",
+      "vazgecErisim": "{alan}: düzenlemeyi bırak",
+      "topluOnay": "Her yerde ilk adayı onayla",
+      "topluOnaySoru": "{n} yerde ilk aday onaylansın mı? Önizlemesi açılmayan yer atlanır.",
+      "topluOnayYok": "Önizlemesi açılan aday yok; biraz bekleyip tekrar dene.",
+      "topluOnayHata": "{n} yerde onay yapılamadı, tekrar dene.",
+      "fotoOnaylaErisim": "{ad}: seçili fotoğrafı onayla",
+      "alan": {
+        "tema": "Tema",
+        "ideal_sure": "İdeal süre",
+        "bolge": "Bölge",
+        "havalimani": "Havalimanı",
+        "iyi_aylar": "İyi aylar",
+        "mevsim_notu": "Mevsim notu",
+        "one_cikan": "Öne çıkan"
+      },
+      "tanitimOnaylaErisim": "{alan}: onayla",
+      "tanitimDuzenleErisim": "{alan}: düzenle",
+      "gun": "{n} gün",
+      "gunEtiket": "Gün (1–14)",
+      "notEtiket": "Not",
+      "temaYerTutucu": "Virgülle ayır: Doğa ve göller, Tarih",
+      "gecersiz": "Bu değer kaydedilemez: uzunluğu ve biçimi kontrol et.",
+      "mevsim": {
+        "ilkbahar": "İlkbahar",
+        "sonbahar": "Sonbahar",
+        "kis": "Kış"
+      },
+      "ay": {
+        "0": "ocak",
+        "1": "şubat",
+        "2": "mart",
+        "3": "nisan",
+        "4": "mayıs",
+        "5": "haziran",
+        "6": "temmuz",
+        "7": "ağustos",
+        "8": "eylül",
+        "9": "ekim",
+        "10": "kasım",
+        "11": "aralık"
+      },
+      "yerSayisi": "{n} yer",
+      "ilgiOnaylaErisim": "{ad} ilgi alanını onayla",
+      "ilgiReddetErisim": "{ad} ilgi alanını reddet (kapanır, uygulamada çıkmaz)",
+      "ilgiReddetSoru": "\"{ad}\" ilgi alanı kapatılsın mı? Kayıt durur, uygulamada çıkmaz."
+    },
+    "geziler": {
+      "baslik": "{il} gezileri",
+      "yeni": "+ Yeni gezi",
+      "yol": {
+        "bos": {
+          "baslik": "Boş başla",
+          "aciklama": "Gezi editöründe durakları kendin dizersin"
+        }
+      },
+      "olusturulamadi": "Gezi açılamadı, tekrar dene.",
+      "sehirYok": "Bu ilin şehir kaydı yok. Gezi açmak için önce Şehirler'den ili ekle.",
+      "bos": "Bu ilde henüz hazır gezi yok. + Yeni gezi ile başla.",
+      "olcu": "{gun} gün · {durak} durak",
+      "duzenle": "Düzenle",
+      "duzenleErisim": "{baslik}: düzenle",
+      "yuklenemedi": "İlin gezileri yüklenemedi. Sayfayı yenile.",
+      "ozet": {
+        "baslik": "Kullanıcıların kurduğu geziler · son {gun} gün",
+        "kurulan": "Kurulan gezi",
+        "ortalamaGun": "Ortalama gün",
+        "enCokEklenen": "En çok eklenen yerler",
+        "gizlilik": "Yalnız toplu sayılar; kimin gezisi olduğu görünmez.",
+        "yuklenemedi": "Özet yüklenemedi.",
+        "azKisi": "3'ten az"
+      },
+      "bosluk": {
+        "baslik": "Boşluk",
+        "on": "Kullanıcılar ",
+        "son": " ekliyor ama hazır gezide yok."
+      },
+      "yeniKapat": "Yeni gezi seçeneğini kapat"
+    },
+    "arastirma": {
+      "baslat": "Araştırmayı başlat",
+      "yenile": "↻ Araştırmayı yenile",
+      "tekrar": "Tekrar dene",
+      "ozet": "Araştırma {zaman}",
+      "ozetAday": "Araştırma {zaman} · {n} aday yer",
+      "kartBaslik": {
+        "yok": "Araştırma · 6 adım · ~25 dk",
+        "istendi": "Araştırma · {zaman} istendi · sıra bekliyor",
+        "calisiyor": "Araştırma · {zaman} başladı · ~25 dk",
+        "bitti": "Araştırma · {zaman} bitti",
+        "hata": "Araştırma · {zaman} tamamlanamadı"
+      },
+      "adim": {
+        "kimlik": {
+          "baslik": "İl kimliği",
+          "aciklama": "Tema, ideal süre, iyi aylar, ulaşım ve havalimanı, bölge"
+        },
+        "adaylar": {
+          "baslik": "Aday yerler",
+          "aciklama": "Açık kaynaklar (Wikipedia, Vikiveri, OSM, resmi siteler) + mevcut liste"
+        },
+        "ayrinti": {
+          "baslik": "Yer ayrıntıları",
+          "aciklama": "Her yer için: neden gidilir, kalma süresi, en iyi saat, mevsim ve kapalılık, uygun olduğu kişiler"
+        },
+        "konum": {
+          "baslik": "Konum eşleme",
+          "aciklama": "OSM ve Google kimliği (ücretsiz arama)"
+        },
+        "ilgi": {
+          "baslik": "İlgi alanları",
+          "aciklama": "Yerleri \"neler görmek istersin\" seçeneklerine dağıtır"
+        },
+        "plan": {
+          "baslik": "Örnek planlar",
+          "aciklama": "2 ve 3 günlük örnek gezi; kurallar doğru mu diye bakarsın"
+        }
+      },
+      "adayEki": " · {n} aday",
+      "ilerlemeEki": " · {sayac}/{toplam}",
+      "adimErisim": {
+        "bitti": "{no}. adım bitti: {baslik}",
+        "simdi": "{no}. adım sürüyor: {baslik}",
+        "sirada": "{no}. adım sırada: {baslik}",
+        "hata": "{no}. adımda kaldı: {baslik}"
+      },
+      "neYapar": {
+        "baslik": "Bu araştırma ne yapar",
+        "on": "Sonuçlar ",
+        "kalin": "taslak",
+        "son": " olarak gelir; uygulamada hiçbir şey sen onaylamadan değişmez. Yazılar bizim yazımız; kitap ve sitelerden metin ya da fotoğraf kopyalanmaz, yalnız kaynak bağlantısı tutulur."
+      },
+      "maliyet": {
+        "baslik": "Maliyet ve süre",
+        "kimlik": "Google kimlik araması",
+        "kimlikTutar": "ücretsiz",
+        "konum": "Google konum (yalnız OSM'de yoksa)",
+        "konumTutar": "~0,05 $",
+        "ai": "Araştırma (AI)",
+        "aiTutar": "~1–2 $",
+        "sure": "Süre",
+        "sureTutar": "20–30 dk"
+      },
+      "odak": {
+        "baslik": "Odak (isteğe bağlı)",
+        "yemek": "Yemek yerleri az",
+        "ilceler": "İlçeler",
+        "muze": "Müzeler",
+        "kis": "Kış",
+        "not": "Not: \"Kitaptaki Tatvan restoranlarına bak\" gibi bir yönlendirme yazabilirsin.",
+        "notErisim": "Odak notu",
+        "notYerTutucu": "Yönlendirme (isteğe bağlı)",
+        "kilitli": "Bu araştırmanın odağı",
+        "yazilanNot": "Not: {not}"
+      },
+      "onay": "{il} için araştırma başlasın mı? Tahmini maliyet {ai} (AI) + Google konum {konum}, süre {sure}. Sonuçlar taslak gelir.",
+      "bekliyor": "Sıra bekliyor. Araştırma başlayınca adımlar burada ilerler.",
+      "bugun": "Bugün araştırıldı. Yeniden araştırma 24 saat sonra açılır.",
+      "baslatilamadi": "Araştırma başlatılamadı, tekrar dene.",
+      "yuklenemedi": "Araştırma durumu yüklenemedi. Sayfayı yenile.",
+      "hata": {
+        "yarida": "Araştırma yarıda kesildi.",
+        "kaynak": "Kaynaklar okunamadı.",
+        "konum": "Konum eşleme yapılamadı.",
+        "yukleme": "Taslak yüklenemedi.",
+        "bilinmiyor": "Araştırma tamamlanamadı."
+      },
+      "ozetOnay": "{arastirma} · {m} onay bekliyor",
+      "mevcut": "Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi."
+    }
   }
 }

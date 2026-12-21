@@ -192,7 +192,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   // #1504 KK1: `tamam_ms` (dokunuştan "Ne zaman?"a) yanında `cozum_ms` (dokunuştan sihirbazın açılma çağrısına; uygulamanın
   // `__sihirbazAcilis` işareti, sayfa saati). Fark sihirbazın ilk çizimidir. Not: adımdaki Google isteği sayısı (KK3; yalnız sayı).
   await k.adim('2-kur', 'Şehri seç: doğrudan tarih', async () => {
-    const neZaman = page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true });
+    const neZaman = page.getByText(tr.sihirbaz.nezaman.belliMi, { exact: true });
     const nereye = page.getByText(tr.sihirbaz.nereye.baslik, { exact: true });
     const googleOnce = { ...k.google };
     // Dokunuşun sayfa saatindeki anı: yakalama aşamasında ilk `touchstart`/`pointerdown` (ölçümün kendi süresine girmez).
@@ -231,7 +231,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await oneri.waitFor({ timeout: 15_000 });
     await oneri.tap();
     await dugme(tr.sihirbaz.devam).tap();
-    await expect(page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(tr.sihirbaz.nezaman.belliMi, { exact: true })).toBeVisible({ timeout: 20_000 });
     return 'şehir öneriden seçildi (nereye adımı)';
   });
   const gunSec = async (gun: string) => {
@@ -257,10 +257,10 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   });
   await k.adim('2-kur', 'Kur (Devam: gezi oluşur)', async () => {
     // #1448 KK1 · KK4: görüntü haritanın zemini (tilesloaded) gelince ya da en çok 1,5 sn sonra; süre `zemin_ms`, geç ise `zemin: gec`.
-    const zeminOnce = await k.zeminHazirla(tr.sihirbaz.onerilenler.baslik);
+    const zeminOnce = await k.zeminHazirla(tr.sihirbaz.tm.rozet);
     await k.olc(
       () => dugme(tr.sihirbaz.devam).tap(),
-      () => expect(page.getByText(tr.sihirbaz.onerilenler.baslik, { exact: true })).toBeVisible({ timeout: 30_000 }),
+      () => expect(page.getByTestId('tm-rozet').or(page.getByText(tr.sihirbaz.onerilenler.baslik, { exact: true })).first()).toBeVisible({ timeout: 30_000 }),
       30_000,
     );
     await k.zeminBekle(zeminOnce);

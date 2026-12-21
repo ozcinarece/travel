@@ -1,5 +1,5 @@
 // İçerik hattı (docs/07): .github/workflows/icerik.yml'in çalıştırdığı işlemler — sehirler, il (#401 il önerileri), osm, osm-esle (#205 KK3), arastir,
-// yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı), yer-foto-oneri (#1318: il önerilerine Commons fotoğraf adayı). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
+// yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı), yer-foto-oneri (#1318: il önerilerine Commons fotoğraf adayı; #1574 B2c: ikinci kaynak Openverse). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
 // ülke kodu) eksik şehirleri bir kez doldurur (KURU=false); yeni şehirli yükleme kendi şehrini doldurur.
 // Ortam: ISLEM, DOSYA, ISTEK, KURU, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, YONETIM_URL, CIKTI (osm, arastir), GITHUB_RUN_ID;
 // yerel deneme için SUPABASE_API_URL ve SUPABASE_URL.
@@ -7,7 +7,7 @@
 // ve kullanıcı verisi yazılmaz. service_role anahtarı çalışma anında Yönetim API'sinden alınır, maskelenir, hiçbir yere
 // yazılmaz. Yazma yalnız icerik_gezi_taslak_yukle / icerik_gezi_taslak_sil / icerik_il_taslak_yukle (ve #197 icerik_sehir_kimligi_yaz, #1442 icerik_il_place_id_yaz) ile; KURU=true iken
 // işlem hatayla geri alınır, `sehirler` Google'a gitmez.
-import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -56,13 +56,18 @@ import {
   HAVUZ,
   hedefYerler,
   ilKovaDosyalariSql,
+  istekSonuclari,
   kategorileriAl,
+  KUYRUK_EN_COK,
+  kuyrukDurumu,
+  kuyrukIlleri,
   manifestDenetle,
   secim,
   yazimVerisi,
   yerFotoYolu,
   yetimYollari,
 } from './yerFoto.mjs';
+import { havuzBirlestir, openverseAdaylariBul, openverseAyrinti } from './openverse.mjs';
 
 const ortam = process.env;
 const REF = ortam.SUPABASE_PROJECT_REF ?? '';
@@ -553,7 +558,7 @@ async function yukle() {
     throw new HatHatasi('OSM adayı bulunamadı ya da Google konumundan uzak; yüklenmedi');
   }
 
-  const gun = gunleriDenetle(plan, detaylar);
+  const gun = gunleriDenetle(plan, detaylar, { osmKonumlari });
   const tumUyarilar = [...uyarilar, ...durumUyarilari, ...gun.uyarilar];
   duyuru('warning', `UYARI (${tumUyarilar.length}) · ${plan.gezi.slug}`, tumUyarilar);
 
@@ -1041,62 +1046,44 @@ async function yetimleriSil({ icerik, aday }) {
   return { silinemeyen, sebepler: [...sebepler] };
 }
 
-async function yerFotoOneri() {
-  const dosya = (ortam.DOSYA ?? '').trim();
-  if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
-  const { kategoriler, hata } = kategorileriAl(ortam.KATEGORI);
-  if (hata) throw new HatHatasi(hata);
-  const veri = JSON.parse(await readFile(dosya, 'utf8'));
-  const il = path.basename(dosya, '.json');
-  if (veri?.slug !== il) throw new HatHatasi('il dosyasının slug alanı dosya adıyla aynı olmalı');
-  const yerler = hedefYerler(veri, kategoriler);
-  const baslik = `${KURU ? 'Kuru yer fotoğrafı' : 'Yer fotoğrafı'} · ${il}`;
-
-  if (KURU) {
-    let konumlar = new Map();
-    try {
-      konumlar = await osmKonumlariOku(ilOsmIdleri({ oneriler: yerler }));
-    } catch {
-      // OSM düşerse yalnız adla aranır.
-    }
-    const bulunan = await adaylariBul(yerler, { il: veri.il, konumlar });
-    const satir = [
-      `KURU: ${yerler.length} yer (${kategoriler.join(', ')}) · ${bulunan.filter((y) => y.adaylar.length).length} yerde aday var · indirilmedi, yazılmadı`,
-      ...bulunan.map((y) => `sıra ${y.sira}: ${Math.min(y.adaylar.length, 3)} aday${y.adaylar.length > 3 ? ` (havuz ${y.adaylar.length})` : ''}`),
-    ];
-    duyuru('notice', baslik, satir);
-    await ozet([`### ${baslik}`, ...satir.map((x) => `- ${x}`)]);
-    return;
-  }
-
-  const dizin = ortam.KAPAK_DIZIN;
-  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok (indirme ve çevirme adımları çalışmadı)');
-  let liste;
-  try {
-    liste = JSON.parse(await readFile(path.join(dizin, 'yer-foto.json'), 'utf8'));
-  } catch {
-    throw new HatHatasi('aday listesi yok (indirme adımı çalışmadı)');
-  }
+/**
+ * #1318 adım (c), #1574 B2d ile ortak: listeyi (adım a) denetler, bilgiyi Commons ve Openverse'ten yeniden alır, veritabanı
+ * durumuyla seçer, WebP'leri kovaya koyar ve adayları yazar. `yerler` hattın güvendiği kaynaktan (il dosyası ya da kuyruk
+ * veritabanı); listede yalnız onlarla aynı ad ve OSM'li yerler kullanılır. Döner {secilen, r, sorun}.
+ */
+async function yerFotoAdaylariniYaz({ il, yerler, liste, durum, dizin, anahtar }) {
   const bozuk = manifestDenetle(liste, il);
   if (bozuk) throw new HatHatasi(bozuk);
-  // Yalnız dosyadaki yerler (adım a'nın listesi il dosyasıyla aynı olmalı).
-  const istenen = liste.yerler.filter((y) => yerler.some((h) => h.ad === y.ad && h.osm === y.osm));
+  // Yalnız dosyadaki yerler (adım a'nın listesi il dosyasıyla aynı olmalı). #1574 B2d: yer kimliği listeden değil, güvenilen
+  // `yerler`den (kuyrukta veritabanı) alınır.
+  const istenen = liste.yerler
+    .filter((y) => yerler.some((h) => h.ad === y.ad && h.osm === y.osm))
+    .map(({ oneri_id: _, ...y }) => {
+      const h = yerler.find((x) => x.sira === y.sira && x.ad === y.ad && x.osm === y.osm);
+      return h?.oneri_id ? { ...y, oneri_id: h.oneri_id } : y;
+    });
   let bilgi;
   try {
     bilgi = await adayBilgisi(istenen.flatMap((y) => y.basliklar));
   } catch (e) {
     throw new HatHatasi(`Commons bilgisi alınamadı (${e.message.slice(0, 120)})`);
   }
+  // #1574 B2c: Openverse adaylarının bilgisi kimlikle yeniden alınır; düşerse yalnız Commons adayları yazılır.
+  const { bilgi: ovBilgi, hata: ovHata } = await openverseAyrinti(istenen.flatMap((y) => y.openverse ?? []));
+  const ovSorun = ovHata ? [`Openverse bilgisi yarıda kaldı: ${ovHata}; okunamayan Openverse adayları yazılmadı`] : [];
   // Yalnız WebP'si hazır adaylar (çevrilemeyenin yerine havuzdaki sıradaki gelsin; inceleme 8).
   const hazir = new Set((await readdir(path.join(dizin, 'webp')).catch(() => [])).filter((d) => d.endsWith('.webp')));
+  const hazirMi = (a) => a && hazir.has(`${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.webp`);
   const yerAdaylari = istenen.map((y) => ({
     ...y,
-    adaylar: adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter((a) => a && hazir.has(`${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.webp`))).slice(0, HAVUZ),
+    adaylar: havuzBirlestir(
+      adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter(hazirMi)),
+      (y.openverse ?? []).map((k) => ovBilgi.get(k)).filter(hazirMi),
+      HAVUZ,
+    ),
   }));
-  const durum = jsonAl((await sql(`select public.icerik_yer_foto_durumu('${il}') as r`))[0].r);
   const secilen = secim(il, yerAdaylari, durum);
-  const anahtar = await servisAnahtari();
-  const sorun = [];
+  const sorun = [...ovSorun];
   for (const y of secilen) {
     const konan = [];
     for (const o of y.oneriler) {
@@ -1119,7 +1106,8 @@ async function yerFotoOneri() {
         sorun.push(`sıra ${y.sira} aday ${o.sira}: ${e.message}`);
       }
     }
-    // Kovaya konamayan aday yazılmaz; sıra 1'den ardışık kalır.
+    // Kovaya konamayan aday yazılmaz; sıra 1'den ardışık kalır. #1574 B2d: adayı vardı ama hiçbiri konamadıysa işaretlenir.
+    if (y.oneriler.length && !konan.length) y.kovaHatasi = true;
     y.oneriler = konan.map((o, i) => ({ ...o, sira: i + 1 }));
   }
   const yazim = yazimVerisi(il, secilen);
@@ -1129,6 +1117,55 @@ async function yerFotoOneri() {
     const e = dolarEtiketi(metin);
     r = jsonAl((await sql(`select public.icerik_yer_foto_onerisi_yaz(${e}${metin}${e}::jsonb) as r`))[0].r);
   }
+  return { secilen, r, sorun };
+}
+
+async function yerFotoOneri() {
+  const dosya = (ortam.DOSYA ?? '').trim();
+  if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
+  const { kategoriler, hata } = kategorileriAl(ortam.KATEGORI);
+  if (hata) throw new HatHatasi(hata);
+  const veri = JSON.parse(await readFile(dosya, 'utf8'));
+  const il = path.basename(dosya, '.json');
+  if (veri?.slug !== il) throw new HatHatasi('il dosyasının slug alanı dosya adıyla aynı olmalı');
+  const yerler = hedefYerler(veri, kategoriler);
+  const baslik = `${KURU ? 'Kuru yer fotoğrafı' : 'Yer fotoğrafı'} · ${il}`;
+
+  if (KURU) {
+    let konumlar = new Map();
+    try {
+      konumlar = await osmKonumlariOku(ilOsmIdleri({ oneriler: yerler }));
+    } catch {
+      // OSM düşerse yalnız adla aranır.
+    }
+    let bulunan = await adaylariBul(yerler, { il: veri.il, konumlar });
+    // #1574 B2c: Openverse ikinci kaynak (yalnız metinle; düşerse yalnız Commons sayılır).
+    let ovNot = '';
+    {
+      const { adaylar: ov, hata: ovHata } = await openverseAdaylariBul(yerler, { il: veri.il });
+      const toplam = [...ov.values()].reduce((n, l) => n + l.length, 0);
+      bulunan = bulunan.map((y) => ({ ...y, adaylar: havuzBirlestir(y.adaylar, ov.get(y.sira) ?? [], HAVUZ) }));
+      ovNot = ` · ${toplam} Openverse adayı${ovHata ? ` (yarıda kaldı: ${ovHata})` : ''}`;
+    }
+    const satir = [
+      `KURU: ${yerler.length} yer (${kategoriler.join(', ')}) · ${bulunan.filter((y) => y.adaylar.length).length} yerde aday var${ovNot} · indirilmedi, yazılmadı`,
+      ...bulunan.map((y) => `sıra ${y.sira}: ${Math.min(y.adaylar.length, 3)} aday${y.adaylar.length > 3 ? ` (havuz ${y.adaylar.length})` : ''}`),
+    ];
+    duyuru('notice', baslik, satir);
+    await ozet([`### ${baslik}`, ...satir.map((x) => `- ${x}`)]);
+    return;
+  }
+
+  const dizin = ortam.KAPAK_DIZIN;
+  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok (indirme ve çevirme adımları çalışmadı)');
+  let liste;
+  try {
+    liste = JSON.parse(await readFile(path.join(dizin, 'yer-foto.json'), 'utf8'));
+  } catch {
+    throw new HatHatasi('aday listesi yok (indirme adımı çalışmadı)');
+  }
+  const durum = jsonAl((await sql(`select public.icerik_yer_foto_durumu('${il}') as r`))[0].r);
+  const { secilen, r, sorun } = await yerFotoAdaylariniYaz({ il, yerler, liste, durum, dizin, anahtar: await servisAnahtari() });
   const say = (d) => secilen.filter((y) => y.durum === d).length;
   const adaysiz = secilen.filter((y) => y.durum === 'aday-yok' || (y.durum === 'secildi' && !y.oneriler.length));
   const satir = [
@@ -1142,7 +1179,79 @@ async function yerFotoOneri() {
   await ozet([`### ${baslik}`, ...satir.map((x) => `- ${x}`), ...sorun.map((x) => `- UYARI: ${x}`)]);
 }
 
-const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, 'il-kimlik': ilKimlik, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc, 'yer-foto-oneri': yerFotoOneri };
+// ── #1574 B2d: "Yeni aday ara" kuyruğu (.github/workflows/yer-foto-kuyruk.yml) ──────────────────────────────────────────
+// Üç adım: kuyruk-al (secret: en çok 20 isteği `calisiyor` yapar, yerleri secret'sız adıma dosyayla verir), yer-foto-kuyruk
+// (secret: yerleri ve durumu YİNE veritabanından alır, adım a'nın listesine yalnız aday kimlikleri için bakar; sonucu
+// yazar), yer-foto-kuyruk-hata (iş düşerse açık istekler `hata`). Loga yalnız il slug'ı, sıra ve sayı.
+
+const kuyrukOku = async () => jsonAl((await sql('select public.icerik_yer_foto_kuyrugu() as r'))[0].r) ?? [];
+
+async function istekleriBitir(sonuc) {
+  if (!sonuc.length) return 0;
+  const metin = JSON.stringify(sonuc);
+  const e = dolarEtiketi(metin);
+  return jsonAl((await sql(`select public.icerik_yer_foto_istekleri_bitir(${e}${metin}${e}::jsonb) as r`))[0].r);
+}
+
+async function yerFotoKuyrukAl() {
+  const dizin = ortam.KAPAK_DIZIN;
+  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok');
+  const satirlar = jsonAl((await sql(`select public.icerik_yer_foto_kuyrugu_al(${KUYRUK_EN_COK}) as r`))[0].r) ?? [];
+  const iller = kuyrukIlleri(satirlar);
+  await mkdir(dizin, { recursive: true });
+  await writeFile(path.join(dizin, 'kuyruk.json'), JSON.stringify({ iller }));
+  if (ortam.GITHUB_OUTPUT) await appendFile(ortam.GITHUB_OUTPUT, `bos=${satirlar.length ? 'false' : 'true'}\n`);
+  const satir = satirlar.length ? [`${satirlar.length} istek · ${iller.map((i) => `${i.il_slug} (${i.yerler.length})`).join(', ')}`] : ['kuyruk boş'];
+  duyuru('notice', 'Yer fotoğrafı kuyruğu', satir);
+}
+
+async function yerFotoKuyruk() {
+  const dizin = ortam.KAPAK_DIZIN;
+  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok (indirme ve çevirme adımları çalışmadı)');
+  const satirlar = await kuyrukOku();
+  if (!satirlar.length) return duyuru('notice', 'Yer fotoğrafı kuyruğu', ['çalışan istek yok']);
+  let listeler = [];
+  try {
+    listeler = JSON.parse(await readFile(path.join(dizin, 'yer-foto-kuyruk.json'), 'utf8'))?.iller ?? [];
+  } catch {
+    // Liste yoksa her il "arama" hatası alır.
+  }
+  const anahtar = await servisAnahtari();
+  const secilenler = new Map();
+  const ilHatasi = new Map();
+  const satir = [];
+  const sorunlar = [];
+  for (const k of kuyrukIlleri(satirlar)) {
+    const liste = Array.isArray(listeler) ? listeler.find((x) => x?.il_slug === k.il_slug) : null;
+    try {
+      if (!liste) throw new HatHatasi('aday listesi yok (arama düştü)');
+      const durum = kuyrukDurumu(satirlar.filter((s) => s.il_slug === k.il_slug));
+      const { secilen, r, sorun } = await yerFotoAdaylariniYaz({ il: k.il_slug, yerler: k.yerler, liste, durum, dizin, anahtar });
+      secilenler.set(k.il_slug, secilen);
+      satir.push(`${k.il_slug}: ${k.yerler.length} yer · ${r.eklenen} yeni aday`);
+      sorunlar.push(...sorun.map((x) => `${k.il_slug} ${x}`));
+    } catch (e) {
+      ilHatasi.set(k.il_slug, 'arama');
+      sorunlar.push(`${k.il_slug}: ${e instanceof HatHatasi ? e.message : `beklenmeyen hata (${e?.name ?? 'Error'})`}`);
+    }
+  }
+  const sonuc = istekSonuclari(satirlar, secilenler, ilHatasi);
+  const n = await istekleriBitir(sonuc);
+  const hatali = sonuc.filter((x) => x.durum === 'hata').length;
+  satir.unshift(`${satirlar.length} istek · ${n} kapandı · ${hatali} hata`);
+  duyuru(sorunlar.length || hatali ? 'warning' : 'notice', 'Yer fotoğrafı kuyruğu', [...satir, ...sorunlar]);
+  await ozet(['### Yer fotoğrafı kuyruğu', ...satir.map((x) => `- ${x}`), ...sorunlar.map((x) => `- UYARI: ${x}`)]);
+}
+
+/** İş akışı düştüyse (adım a, b ya da c): açık kalan istekler "arama" hatasıyla kapanır; panelde "Tekrar dene" çıkar. */
+async function yerFotoKuyrukHata() {
+  const satirlar = await kuyrukOku();
+  const n = await istekleriBitir(satirlar.map((s) => ({ istek_id: s.istek_id, durum: 'hata', hata: 'arama' })));
+  duyuru('warning', 'Yer fotoğrafı kuyruğu', [`iş düştü · ${n} istek hata olarak kapandı`]);
+}
+
+const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, 'il-kimlik': ilKimlik, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc, 'yer-foto-oneri': yerFotoOneri,
+  'yer-foto-kuyruk-al': yerFotoKuyrukAl, 'yer-foto-kuyruk': yerFotoKuyruk, 'yer-foto-kuyruk-hata': yerFotoKuyrukHata };
 
 if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href) {
   const is = ISLEMLER[ortam.ISLEM];

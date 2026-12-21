@@ -56,7 +56,7 @@ import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, typ
 import { onerilerdeKalanlar, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { v40BolgeSayisi, v40ListedeSayisi, v40SayfaBasligi, v40SayfaBilgisi } from '@/features/yerler/haritaV40Baslik';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { BOLGE_KADRAJ_EN_COK_ZOOM, bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40GriKip, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { BOLGE_KADRAJ_EN_COK_ZOOM, DIGER_PINLERI_KAPALI, bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40GriKip, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { useGriGecisi } from '@/components/haritaListe/griGecisi';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
@@ -578,7 +578,8 @@ export function HaritaListe(p: Props) {
   // #1332 KK1 · KK2: bir bölge seçiliyken de (seçici satırı, bölge hapı, bölge kümesi; hepsi `hapBas`) aynı kip: zemin kapalı,
   // bölgenin "Yakındaki diğer yerler"i gri pin (`griKip` yukarıda; KK6a: sorgu gri kipte hemen kurulur).
   const digerSecili = googlePin ? (googleDokunus?.id ?? googleYer?.place_id ?? null) : null;
-  const digerPinleri = useMemo(() => v40DigerPinleri(digerSatirlari_, griKip, digerSecili), [digerSatirlari_, griKip, digerSecili]);
+  // #1565 KK4: gri "diğer yerler" pinleri haritada yok (Google katmanı açık); liste bölümü aynen.
+  const digerPinleri = useMemo(() => (DIGER_PINLERI_KAPALI ? [] : v40DigerPinleri(digerSatirlari_, griKip, digerSecili)), [digerSatirlari_, griKip, digerSecili]);
   const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
   // #1323: ekranın kenarı (görünen alan + haritanın eni): kenardaki ad ekrandan taşmaz (sola döner ya da noktaya iner). Kenar her
   // kaydırmada değişir; yerleşimi değişmeyen pin aynı nesne kalır (`useKararliPinler`), işaretçiler yeniden kurulmaz (#965).
@@ -1233,7 +1234,7 @@ export function HaritaListe(p: Props) {
           // #909 KK1: Google'ın yer ikonları ve adları görünür, dokunulabilir (yalnız `place_id` alınır, KK6); #964 KK7 okunur gri.
           // #1285 KK9b · #1332 KK1: kategori ya da bölge seçiliyken Google'ın yer etiketleri kapalı (Google yerleri gri pin); web'de
           // KK9b'nin mapId yolu (`webMapId`, `reuseMaps`), native'de `poi` kapalı stil + `showsPointsOfInterests` kapalı.
-          stil={v40HaritaStili(!!p.haritadan, griGecisi.zeminKapali)}
+          stil={v40HaritaStili(!!p.haritadan, kategori)}
           onYerBas={p.haritadan ? yerBas : undefined}
           seciliId={seciliId}
           odak={odak}

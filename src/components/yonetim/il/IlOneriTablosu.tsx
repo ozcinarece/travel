@@ -128,20 +128,33 @@ function Satir({
           </Pressable>
         </View>
       </View>
-      {acik ? <Ayrinti oneri={o} onDegis={onDegis} onSil={onSil} /> : null}
+      {acik ? <IlOneriAyrinti oneri={o} onDegis={onDegis} onSil={onSil} /> : null}
     </View>
   );
 }
 
-/** ⋯: adı ve neden metnini düzenle, amaçları seç, sil (kanvas yardım satırı). Ad Ece'nin içerik metni (PRD §7). */
-function Ayrinti({ oneri: o, onDegis, onSil }: { oneri: IlOneri; onDegis: (a: IlOneriAlanlari) => void; onSil: () => void }) {
+/**
+ * ⋯: adı ve neden metnini düzenle, amaçları seç, sil (kanvas yardım satırı). Ad Ece'nin içerik metni (PRD §7).
+ * #1574 B2a: il çalışma alanı panelinin "Tüm ayrıntılar ›" bölümü de bunu kullanır (`gomulu`: tablo girintisi yok).
+ */
+export function IlOneriAyrinti({
+  oneri: o,
+  onDegis,
+  onSil,
+  gomulu,
+}: {
+  oneri: IlOneri;
+  onDegis: (a: IlOneriAlanlari) => void;
+  onSil: () => void;
+  gomulu?: boolean;
+}) {
   const [ad, setAd] = useState(o.ad);
   const [neden, setNeden] = useState(o.neden ?? '');
   const [silOnay, setSilOnay] = useState(false);
   const adDegisti = ad.trim() !== o.ad && ad.trim().length > 0;
   const degisti = neden.trim() !== (o.neden ?? '');
   return (
-    <View style={s.ayrinti}>
+    <View style={gomulu ? s.ayrintiGomulu : s.ayrinti}>
       <Alan etiket={ty('ilOneri.ad')}>
         <View style={s.nedenSatir}>
           <MetinKutusu value={ad} onChangeText={setAd} maxLength={120} accessibilityLabel={ty('ilOneri.ad')} style={s.nedenKutu} />
@@ -211,6 +224,7 @@ const s = StyleSheet.create({
   dugmeSol: { left: 2 },
   menu: { fontSize: 18, color: yIl.ikincil },
   ayrinti: { paddingHorizontal: 16, paddingLeft: 100, paddingBottom: 16, gap: 14 },
+  ayrintiGomulu: { gap: 14 },
   nedenSatir: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nedenKutu: { flex: 1 },
   silSatir: { flexDirection: 'row' },

@@ -11,12 +11,13 @@ jest.mock('expo-updates', () => ({
 }));
 
 describe('#931 eski runtime koruması', () => {
-  it('eşik app.config.ts sürümü 0.2.0 (gömülü ekran logosuz)', () => {
+  it('eşik 0.2.0 (gömülü ekran logosuz); app.config.ts sürümü eşikten eski değil', () => {
     expect(LOGOSUZ_ACILIS_RUNTIME).toBe('0.2.0');
     // runtimeVersion politikası appVersion: yerel derlemenin runtime'ı = derlendiği `version`.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const config = require('../../../app.config').default as { version: string; runtimeVersion: unknown };
-    expect(config.version).toBe(LOGOSUZ_ACILIS_RUNTIME);
+    // #1562: sürüm native değişiklikle yükselir (0.3.0); eşik aynı kalır, animasyon yeni derlemede de oynar.
+    expect(acilisAnimasyonuOynarMi({ platform: 'android', runtimeSurumu: config.version })).toBe(true);
     expect(config.runtimeVersion).toEqual({ policy: 'appVersion' });
   });
 

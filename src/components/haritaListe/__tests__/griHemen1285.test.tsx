@@ -118,7 +118,7 @@ describe('#1285 KK6a · KK6b: gri kipte "Yakındaki diğer yerler" hemen kurulur
     expect(gri()).toHaveLength(0);
   });
 
-  it('bölge seçilince (alt sayfa sürüklenmeden, bölüm hiç görünmeden) sorgu bir kez kurulur ve gri pinler gelir', async () => {
+  it('bölge seçilince (alt sayfa sürüklenmeden, bölüm hiç görünmeden) sorgu bir kez kurulur; #1565 KK4: haritaya gri pin çizilmez', async () => {
     kur();
     fireEvent.press(hapBul('Mudurnu'));
     mudurnuyaSigdi();
@@ -127,7 +127,7 @@ describe('#1285 KK6a · KK6b: gri kipte "Yakındaki diğer yerler" hemen kurulur
     expect(digerCagrilari()).toHaveLength(1);
     expect(digerCagrilari()[0][1].body.diger).toBe('hepsi');
     expect(digerCagrilari()[0][1].body.merkez.lat).toBeLessThan(40.6);
-    expect(gri().map((p) => p.id.slice(2)).sort()).toEqual(['g-carsi', 'g-kaplica', 'g-konak']);
+    expect(gri()).toHaveLength(0);
   });
 
   it('bölge seçiliyken kategori seçilince o sekmenin anahtarıyla hemen bir çağrı; "Hepsi"ye dönüp yeniden seçince yeni istek yok', async () => {
@@ -158,7 +158,7 @@ describe('#1285 KK6a · KK6b: gri kipte "Yakındaki diğer yerler" hemen kurulur
     mudurnuyaSigdi();
     for (let i = 0; i < 20; i++) await bekle();
     expect(digerCagrilari()).toHaveLength(1);
-    expect(gri()).toHaveLength(3);
+    expect(gri()).toHaveLength(0);
   });
 });
 

@@ -6,14 +6,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
-import type { ReactElement, ReactNode } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import type { ReactElement } from 'react';
+import { BackHandler } from 'react-native';
 
 import { bolgeHesapla } from '@/components/harita/geo';
 import { GEZI_ACIK, googleYerleriAcik, webMapId } from '@/components/harita/haritaStili';
 import type { HaritaPini, HaritaProps } from '@/components/harita/tipler';
 import { GRI_SOLMA_ADIM, GRI_SOLMA_MS, griSolmaOpakligi, useGriGecisi } from '@/components/haritaListe/griGecisi';
-import { HaritaListe, type HaritaListeYeri, type V40UstAlan } from '@/components/haritaListe/HaritaListe';
+import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import type { DigerYer } from '@/features/yerler/api';
 import { v40DigerPinleri, v40GoogleIsaretleri, v40GriKip, v40HaritaStili, v40OneriIsaretleri, v40Yerlesim } from '@/features/yerler/haritaV40';
 
@@ -143,40 +143,20 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('#1332 KK1 bölge seçiliyken taban POI kapalı', () => {
-  it('"Tüm {il}"de (Hepsi) zemin açık; bölge hapına basınca kapanır (`haritadanKategori`: native poi kapalı + showsPointsOfInterests kapalı)', () => {
+describe('#1332 → #1565 KK1 bölge seçiliyken Google katmanı açık kalır', () => {
+  it('"Tüm {il}"de ve bölge hapına basınca stil `haritadan` (native poi açık + showsPointsOfInterests açık)', () => {
     kur();
     expect(mockHarita.son.stil).toBe('haritadan');
     fireEvent.press(hapBul('Mudurnu'));
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
-    expect(googleYerleriAcik(mockHarita.son.stil)).toBe(false);
+    expect(mockHarita.son.stil).toBe('haritadan');
+    expect(googleYerleriAcik(mockHarita.son.stil)).toBe(true);
   });
 
-  it('bölge kümesine dokunuş da bölge seçimi: zemin kapanır', () => {
+  it('bölge kümesine dokunuş da bölge seçimi: zemin açık kalır', () => {
     kur();
     const hap = hapBul('Mudurnu');
     const id = String(hap.props.testID).slice('bolge-'.length);
     act(() => mockHarita.son.onPinBas?.(`b:${id}`));
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
-  });
-
-  it('bölge seçici satırı (v40 üst alanı) da bölge seçimi: zemin kapanır, "Tüm Bolu" satırı açar', async () => {
-    kur({
-      ust: (u: V40UstAlan): ReactNode => (
-        <View>
-          <Text>{u.aramaMetni}</Text>
-          {u.bolgeHapi}
-        </View>
-      ),
-    });
-    fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
-    const satir = screen.getAllByTestId(/^v40-secici-/).find((x) => /^v40-secici-(?!tum|perde|kapat|tik)/.test(String(x.props.testID)) && within(x).queryByText(/Mudurnu/) !== null);
-    expect(satir).toBeDefined();
-    fireEvent.press(satir!);
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
-    fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
-    fireEvent.press(screen.getByTestId('v40-secici-tum'));
-    await solmaBitsin();
     expect(mockHarita.son.stil).toBe('haritadan');
   });
 
@@ -187,55 +167,29 @@ describe('#1332 KK1 bölge seçiliyken taban POI kapalı', () => {
   });
 });
 
-describe('#1332 KK2 · KK4 bölgenin Google yerleri gri pin, liste = nokta + pin + gri pin', () => {
-  it('gri pinler "Yakındaki diğer yerler" satırlarının aynısı; önerimizle aynı place_id çizilmez', async () => {
+describe('#1332 KK2 · KK4 → #1565 KK4: bölgenin Google yerleri listede; haritada gri pin yok', () => {
+  it('liste "Yakındaki diğer yerler"i gösterir; haritada yalnız önerilerimiz, gri pin yok', async () => {
     await mudurnudaHazir();
     expect(digerSatirlari().sort()).toEqual(['g-carsi', 'g-kaplica', 'g-konak']);
-    expect(gri().map((p) => p.id.slice(2)).sort()).toEqual(['g-carsi', 'g-kaplica', 'g-konak']);
-    // p8 önerimiz: kendi pini var, gri pini yok.
-    expect(pinler().some((p) => p.id === 'd:p8')).toBe(false);
+    expect(gri()).toHaveLength(0);
     expect(pinler().some((p) => p.id === 'o:p8')).toBe(true);
-    for (const p of gri()) expect(['google', 'googleNokta']).toContain(p.v40Bicim);
-  });
-
-  it('KK4: liste satırı sayısı = nokta + pin (önerilerimiz) + gri pin (diğer yerler), bölge seçiliyken', async () => {
-    await mudurnudaHazir();
     const oneriler = oneriSatirlari();
-    const digerler = digerSatirlari();
-    expect(oneriler.sort()).toEqual(['p10', 'p11', 'p12', 'p7', 'p8', 'p9']);
-    const oneriIsaretleri = v40OneriIsaretleri(pinler());
-    expect(oneriIsaretleri.length + gri().length).toBe(oneriler.length + digerler.length);
-    expect(oneriIsaretleri.map((p) => p.id.slice(2)).sort()).toEqual(oneriler.sort());
-    expect(gri().map((p) => p.id.slice(2)).sort()).toEqual(digerler.sort());
+    expect(v40OneriIsaretleri(pinler()).map((p) => p.id.slice(2)).sort()).toEqual(oneriler.sort());
   });
 
-  it('Places\'e 0 ek istek: gri pin bölümün mevcut (#1020) tek çağrısından; #1285 KK6a: bölge seçilince hemen, sürüklemeden', async () => {
+  it('Places\'e 0 ek istek; #1285 KK6a: bölge seçilince liste sorgusu hemen, sürüklemeden; bölümün görünmesi ikinci çağrı yapmaz', async () => {
     kur();
     fireEvent.press(hapBul('Mudurnu'));
     mudurnuyaSigdi();
     await bekle();
-    // KK6a: gri kipte sorgu bölüm görünmeden kurulur; gri pinler bölgeye girince gelir.
     expect(placesCagrilari()).toHaveLength(1);
-    expect(gri()).toHaveLength(3);
     fireEvent.press(screen.getByTestId('v33-tutamak'));
     ayracOlc();
     await bekle();
     mudurnuyaSigdi();
     await bekle();
-    // KK6b: bölümün görünmesi ikinci çağrı yapmaz.
-    expect(gri()).toHaveLength(3);
     expect(placesCagrilari()).toHaveLength(1);
-    // Tüm'e dönüp yeniden bölgeye: Mudurnu'nun sonucu önbellekten; Mudurnu için ikinci çağrı yok. ("Tüm Bolu"da bölüm açık
-    // kaldığı için il alanının kendi #1020 çağrısı olur; gri pinle ilgisi yok ve her alan + sekme en çok bir kez.)
-    fireEvent.press(hapBul('Tüm'));
-    await solmaBitsin();
-    fireEvent.press(hapBul('Mudurnu'));
-    mudurnuyaSigdi();
-    await solmaBitsin();
-    expect(gri()).toHaveLength(3);
-    const anahtarlar = placesCagrilari().map(([, o]) => JSON.stringify(o.body));
-    expect(new Set(anahtarlar).size).toBe(anahtarlar.length);
-    expect(placesCagrilari().filter(([, o]) => o.body.merkez.lat < 40.6)).toHaveLength(1);
+    expect(gri()).toHaveLength(0);
   });
 
   it('gri pine dokunmak satıra dokunmakla aynı (KK9b yolu): küçük yer kartı', async () => {
@@ -245,16 +199,10 @@ describe('#1332 KK2 · KK4 bölgenin Google yerleri gri pin, liste = nokta + pin
   });
 });
 
-describe('#1332 KK3 "Tüm {il}" ya da elle gezinme eski hale döner', () => {
-  it('"Tüm Bolu": gri pinler kısa solmayla gider, zemin solma bitince açılır; haritadan dokunup ekleme (#909) bağlı', async () => {
+describe('#1332 KK3 → #1565: "Tüm {il}" ya da elle gezinme; stil hep açık', () => {
+  it('"Tüm Bolu": stil `haritadan`, gri pin yok; haritadan dokunup ekleme (#909) bağlı', async () => {
     await mudurnudaHazir();
-    const once = gri().map((p) => p.id).sort();
-    expect(once).toHaveLength(3);
     fireEvent.press(hapBul('Tüm'));
-    // Solma sürerken: zemin hâlâ kapalı (aynı yer iki kez görünmez), gri pinler azalan opaklıkla.
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
-    expect(gri().map((p) => p.id).sort()).toEqual(once);
-    expect(gri().every((p) => (p.opaklik ?? 1) < 1)).toBe(true);
     await solmaBitsin();
     expect(gri()).toHaveLength(0);
     expect(mockHarita.son.stil).toBe('haritadan');
@@ -262,29 +210,13 @@ describe('#1332 KK3 "Tüm {il}" ya da elle gezinme eski hale döner', () => {
     expect(mockHarita.son.onYerBas).toEqual(expect.any(Function));
   });
 
-  it('elle gezinme bölge seçimini düşürür: zemin açılır, gri pin yok', async () => {
-    await mudurnudaHazir();
-    act(() => mockHarita.son.onElle?.());
-    await solmaBitsin();
-    expect(mockHarita.son.stil).toBe('haritadan');
-    expect(gri()).toHaveLength(0);
-  });
-
-  it('hareketi azalt açıkken anında: solma yok', async () => {
-    await mudurnudaHazir();
-    mockAzalt.deger = true;
-    fireEvent.press(hapBul('Tüm'));
-    expect(mockHarita.son.stil).toBe('haritadan');
-    expect(gri()).toHaveLength(0);
-  });
-
-  it('kategori seçiliyken "Tüm {il}"e dönmek zemini açmaz (KK9b kuralı sürer)', async () => {
+  it('kategori seçiliyken bölge ve "Tüm {il}" stili değiştirmez (`haritadan:yemek`)', async () => {
     kur({ kategori: 'yemek' });
     fireEvent.press(hapBul('Mudurnu'));
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
+    expect(mockHarita.son.stil).toBe('haritadan:yemek');
     fireEvent.press(hapBul('Tüm'));
     await solmaBitsin();
-    expect(mockHarita.son.stil).toBe('haritadanKategori');
+    expect(mockHarita.son.stil).toBe('haritadan:yemek');
   });
 });
 
@@ -348,12 +280,10 @@ describe('#1332 KK1 · KK5 saf hesap: kip, stil, mapId', () => {
     expect(v40DigerPinleri(MUDURNU_DIGER, true)).toHaveLength(MUDURNU_DIGER.length);
   });
 
-  it('KK5 web: bölge seçimi KK9b ile aynı mapId (GEZI_ACIK); bütün hallerde yalnız iki mapId (`reuseMaps` önbelleği: oturumda en çok 1 ek yükleme)', () => {
-    const haller = [v40GriKip(null, false), v40GriKip(null, true), v40GriKip('yemek', false), v40GriKip('yemek', true)].map((k) => v40HaritaStili(true, k));
-    expect(webMapId(v40HaritaStili(true, v40GriKip(null, true)), 'YERLER_ID')).toBe(GEZI_ACIK);
-    expect(webMapId(v40HaritaStili(true, v40GriKip('yemek', false)), 'YERLER_ID')).toBe(GEZI_ACIK);
-    expect(new Set(haller.map((s) => webMapId(s, 'YERLER_ID')))).toEqual(new Set(['YERLER_ID', GEZI_ACIK]));
-    // `Harita.web` yalnız bu iki stilde `reuseMaps` verir.
-    for (const s of haller) expect(['haritadan', 'haritadanKategori']).toContain(s);
+  it('#1565 KK5 web: bütün hallerde yerler mapId (poi açık); `reuseMaps` yalnız haritadan stillerinde', () => {
+    const haller = [null, 'yemek'].map((k) => v40HaritaStili(true, k as null | 'yemek'));
+    for (const st of haller) expect(webMapId(st, 'YERLER_ID')).toBe('YERLER_ID');
+    expect(haller).toEqual(['haritadan', 'haritadan:yemek']);
+    expect(GEZI_ACIK).toBe('GEZI_ACIK');
   });
 });

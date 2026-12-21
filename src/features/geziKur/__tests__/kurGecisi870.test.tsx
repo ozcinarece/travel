@@ -9,6 +9,8 @@ import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGec
 import { t } from '@/i18n';
 
 // #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
+// #1572: il tanıtımı yok (B1 öncesi gibi); il seçimi bugünkü yoldan sihirbazı açar.
+jest.mock('@/features/geziKur/ilTanitimi', () => ({ ...jest.requireActual<object>('@/features/geziKur/ilTanitimi'), useIlTanitimi: () => ({ isPending: false, data: null }) }));
 jest.mock('@/ui/hareketTemel', () => ({
   ...jest.requireActual<object>('@/ui/hareketTemel'),
   hareketiAzaltMi: jest.fn(() => false),
@@ -93,7 +95,7 @@ describe('#870 Kur açılışı', () => {
     expect(eskiYerTutucu()).toBeTruthy();
     expect(screen.queryByText(t('anasayfa.v9.ara'))).toBeNull();
     expect(screen.getByText(t('geziKur.baslik'))).toBeTruthy();
-    expect(screen.getByTestId('kendi-rota')).toBeTruthy();
+    expect(screen.getByTestId('kur-sehir-yapiskan')).toBeTruthy();
   });
 
   it('KK5: hareketi azalt açıksa geçiş yok (eski yer tutucu çizilmez)', () => {
@@ -106,7 +108,7 @@ describe('#870 Kur açılışı', () => {
   it('KK6: ölçü yoksa ya da başka girişten gelindiyse kutu oynamaz, ekran aynı', () => {
     const { unmount } = render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: null }} />);
     expect(eskiYerTutucu()).toBeNull();
-    expect(screen.getByTestId('kendi-rota')).toBeTruthy();
+    expect(screen.getByTestId('kur-sehir-yapiskan')).toBeTruthy();
     unmount();
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     expect(eskiYerTutucu()).toBeNull();
@@ -131,10 +133,10 @@ describe('#925 Kur açılışı küçükleri', () => {
     const renkGecisi = jest.spyOn(reanimated, 'interpolateColor').mockImplementation((...a: unknown[]) => (a[2] as string[])[0]);
     try {
       render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
-      expect(renkGecisi).toHaveBeenCalledWith(0, [0, 1], ['#0E1430', '#5B6178']);
+      expect(renkGecisi).toHaveBeenCalledWith(0, [0, 1], ['#0E1430', '#9AA0B4']);
       const yer = screen.getByLabelText(t('geziKur.sehirEtiket'));
       // Son renk Kur yer tutucusunun rengi.
-      expect(yer.props.placeholderTextColor).toBe('#5B6178');
+      expect(yer.props.placeholderTextColor).toBe('#9AA0B4');
       expect(duz(eskiYerTutucu()!.props.style)).toMatchObject({ color: '#0E1430' });
       // #1039 KK2: saydamlık yazıyı saran alanda.
       expect(duz(screen.getByTestId('kur-eski-yer-tutucu', { includeHiddenElements: true }).props.style)).toMatchObject({ opacity: 1 });
@@ -152,3 +154,6 @@ describe('#925 Kur açılışı küçükleri', () => {
   });
 });
 
+
+// #1571: popüler şehirlerin tema isteği bu testlerde yok (QueryClient yok).
+jest.mock('@/features/geziKur/populer', () => ({ ...jest.requireActual<object>('@/features/geziKur/populer'), useIlTemalari: () => ({ data: undefined }) }));

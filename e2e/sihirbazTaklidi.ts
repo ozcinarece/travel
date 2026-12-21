@@ -81,17 +81,18 @@ export async function senaryoTaklidi(page: Page, ilYerleri: ReturnType<typeof il
   return { yazilan, hafifIstenen, gidis, donus };
 }
 
-/** Sihirbaz: şehir seçili Nereye → tarih (iki gün) → Devam (gezi oluşur) → "Neleri görmek istersin?". */
+/** Sihirbaz: şehir seçili Nereye → tarih (iki gün) → Devam (gezi oluşur) → öneriler adımı. */
 export async function onerilereGel(page: Page, gidis: string, donus: string) {
   await page.goto(`/yeni?sehir=${SEHIR_ID}&adim=nezaman`);
   // Nereye listesi şehirle dolu açılır; satıra dokunmak tarih adımını açar (#1058 KK2).
   await page.getByTestId('nereye-satir-0').tap();
-  await expect(page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(tr.sihirbaz.nezaman.belliMi, { exact: true })).toBeVisible({ timeout: 20_000 });
   for (const gun of [gidis, donus]) {
     const hucre = page.getByTestId(`gun-${gun}`);
     for (let i = 0; i < 2 && !(await hucre.isVisible().catch(() => false)); i += 1) await page.getByRole('button', { name: tr.sihirbaz.nezaman.sonrakiAy }).tap();
     await hucre.tap();
   }
   await page.getByRole('button', { name: tr.sihirbaz.devam }).tap();
-  await expect(page.getByText(tr.sihirbaz.onerilenler.baslik, { exact: true })).toBeVisible({ timeout: 30_000 });
+  // #1571: il listesi olan şehirde "Tripmate önerileri" (rozet), olmayanda bugünkü başlık.
+  await expect(page.getByTestId('tm-rozet').or(page.getByText(tr.sihirbaz.onerilenler.baslik, { exact: true })).first()).toBeVisible({ timeout: 30_000 });
 }

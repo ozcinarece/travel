@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -72,6 +73,10 @@ function Yigin({ girisTamam }: { girisTamam: boolean }) {
 function KokLayout() {
   return (
     <GestureHandlerRootView style={k.kok}>
+      {/* Ece 20 Aralık: telefon karanlık temadayken saat ve şarj simgeleri beyaz kalıyor, açık zeminde görünmüyordu.
+          Uygulama hep açık temada (app.config `userInterfaceStyle: 'light'`), durum çubuğu da hep koyu simgeli. Koyu
+          zeminli ekran (3B ada) kendi `StatusBar`ı ile açık simgeye geçer. */}
+      <StatusBar style="dark" />
       <KokSaglayicilari>
         <Kok />
       </KokSaglayicilari>

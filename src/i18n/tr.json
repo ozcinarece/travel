@@ -981,6 +981,8 @@
     "liste": {
       "haritayaDon": "Haritaya dön",
       "kaydedildi": "Kaydedildi ✓",
+      "gunBaslik": "{n}. gün · {tarih}",
+      "gunBaslikOkunur": "{n}. gün, {tarih}",
       "ozet": "{bas} – {bit} · {n} durak · {yol} dk yol",
       "ozetKisa": "{bas} – {bit} · {n} durak",
       "ozetSaat": "{bas} – {bit}",
@@ -1077,6 +1079,11 @@
     },
     "nezaman": {
       "baslik": "Ne zaman?",
+      "belliMi": "Tarihlerin belli mi?",
+      "belli": "Tarihim belli",
+      "belliAlt": "Gidiş gününü seç",
+      "belliDegil": "Henüz belli değil",
+      "belliDegilAlt": "Plan gün sayısıyla kurulur, tarihi sonra eklersin",
       "atla": "Tarihim belli değil",
       "ozetYok": "Gidiş gününe dokun",
       "donusIpucu": "Dönüş günü? En çok {n} gün.",
@@ -1148,6 +1155,117 @@
       "ozetSigmiyor": "{k} yer sığmıyor",
       "dolulukEtiketTam": "{gun} gün dolu",
       "dolulukEtiketTasma": "{gun} gün doldu, {k} yer sığmıyor"
+    },
+    "tm": {
+      "rozet": "TRIPMATE ÖNERİLERİ",
+      "baslik": "{ilde} başlamak için",
+      "baslikEksiz": "{il} için başlangıç",
+      "rozetEtiket": "Tripmate önerileri",
+      "alt": "Beğendiklerini seç, günlere biz dağıtalım. Başka yerleri plan kurulduktan sonra istediğin zaman eklersin.",
+      "hepsi": "Hepsi",
+      "sec": "Seç",
+      "secildi": "Seçildi",
+      "secEtiket": "{ad}, seç",
+      "secildiEtiket": "{ad}, seçildi. Çıkarmak için dokun",
+      "secilen": "{n} yer seçtin",
+      "secilenYok": "Beğendiklerini seç",
+      "ilGun": "{il} · {gun} gün"
+    },
+    "ilTanitim": {
+      "idealSure": "İDEAL SÜRE",
+      "gun": "{n} gün",
+      "mevsimBaslik": "ÖNERİLEN MEVSİM",
+      "mevsim": {
+        "ilkbahar": "🌸 İlkbahar",
+        "sonbahar": "🍂 Sonbahar",
+        "kis": "❄️ Kış"
+      },
+      "havalimani": "HAVALİMANI",
+      "oneCikanlar": "ÖNE ÇIKANLAR",
+      "tripmate": "Planımı Tripmate hazırlasın",
+      "tripmateAlt": "4 kısa soru · 1 dakika",
+      "kendim": "Planımı kendim yapacağım",
+      "yukleniyor": "İl tanıtımı yükleniyor"
+    },
+    "kur": {
+      "ilgi": {
+        "baslik": "{ilde} neler görmek istersin?",
+        "baslikEksiz": "{il} için neler görmek istersin?",
+        "alt": "Birden çok seçebilirsin. Seçenekler {ilde}ki önerilerimizden geliyor.",
+        "altEksiz": "Birden çok seçebilirsin. Seçenekler {il} için önerilerimizden geliyor.",
+        "yerSayisi": "{n} yer",
+        "bos": "{il} için ilgi alanları henüz hazır değil. Devam et; planını önerilerden birlikte kurarız.",
+        "yukleniyor": "İlgi alanları yükleniyor",
+        "secilen": "{n} ilgi alanı seçtin",
+        "secilenYok": "En az birini seç"
+      },
+      "tempo": {
+        "baslik": "Gezin hangi tempoda olsun?",
+        "alt": "Günde kaç yer gezeceğini ve molaları buna göre ayarlarız.",
+        "onerilen": "önerilen",
+        "sakin": {
+          "ad": "Sakin",
+          "buyuk": "SAKİN",
+          "alt": "Günde 3–4 yer · geç başlangıç · uzun molalar"
+        },
+        "dengeli": {
+          "ad": "Dengeli",
+          "buyuk": "DENGELİ",
+          "alt": "Günde 5–6 yer · öğlen ve ikindi molası"
+        },
+        "yogun": {
+          "ad": "Yoğun",
+          "buyuk": "YOĞUN",
+          "alt": "Günde 7+ yer · erken başlangıç · kısa molalar"
+        },
+        "molaBaslik": "MOLA VERMEK İSTER MİSİN?",
+        "mola": {
+          "kahve": "☕ Kahve molası",
+          "tatli": "🍰 Tatlı molası",
+          "cay_bahcesi": "🫖 Çay bahçesi",
+          "uzun_kahvalti": "🥐 Uzun kahvaltı"
+        },
+        "ornekBaslik": "ÖRNEK GÜN · {tempo}",
+        "ornekMola": {
+          "kahve": "☕ kahve molası",
+          "tatli": "🍰 tatlı molası",
+          "cay_bahcesi": "🫖 çay bahçesinde mola",
+          "uzun_kahvalti": "🥐 uzun kahvaltı"
+        },
+        "ozet": "{tempo} · {n} mola",
+        "ozetMolasiz": "{tempo} · molasız"
+      },
+      "otel": {
+        "baslik": "Otelini nasıl istersin?",
+        "alt": "Birden çok seçebilirsin. Planı otele göre kuracağız.",
+        "etiket": {
+          "butce_dostu": "Bütçe dostu",
+          "luks": "Lüks",
+          "kahvalti_dahil": "Kahvaltı dahil",
+          "sehir_merkezi": "Şehir merkezinde",
+          "gol_manzarali": "Göl manzaralı",
+          "aileye_uygun": "Aileye uygun",
+          "otoparkli": "Otoparklı",
+          "butik": "Butik"
+        },
+        "usBaslik": "NEREDE KALMAK İSTERSİN?",
+        "usOnerimiz": "önerimiz",
+        "usOnerimizAciklama": "{aciklama} · önerimiz",
+        "us": {
+          "merkez": {
+            "ad": "{il} merkez",
+            "alt": "Günler merkezden başlar"
+          },
+          "otelim_var": {
+            "ad": "Otelim var",
+            "alt": "Adresini sonra eklersin"
+          }
+        },
+        "dugme": "Planımı hazırla",
+        "ozet": "{il} · {gun} gün · {n} ilgi alanı",
+        "ozetIlgisiz": "{il} · {gun} gün",
+        "hata": "Planın hazırlanamadı. Tekrar dene."
+      }
     },
     "kapat": "Kapat",
     "sayac": "{n}/{toplam}"
@@ -1956,6 +2074,7 @@
     "erisimGoogleBaglanti": "{atif}. Yazarın sayfasını aç",
     "pencereBaslik": "Fotoğraf hakkında",
     "pencereCommons": "Wikimedia Commons’tan, küçültülerek kullanıldı.",
+    "pencereFlickr": "Flickr’dan, küçültülerek kullanıldı.",
     "kaynakAc": "Kaynak sayfasını aç",
     "kapat": "Kapat"
   },
@@ -2134,8 +2253,11 @@
     }
   },
   "geziKur": {
-    "baslik": "Nasıl bir gezi?",
-    "sehirYer": "Hangi şehir?",
+    "baslik": "Nereye gidiyorsun?",
+    "sehirYer": "Şehir, ilçe ya da bölge ara",
+    "populer": "POPÜLER ŞEHİRLER",
+    "hazirGeziler": "Hazır geziler",
+    "istegeBagli": "isteğe bağlı",
     "sehirEtiket": "Şehir",
     "sehirTemizle": "Şehri temizle",
     "suzgec": {
@@ -2528,5 +2650,16 @@
       "sanaVerildi": "Sana verildi",
       "birakildi": "{ad} artık üstlenilmedi"
     }
+  },
+  "ada": {
+    "satir": "3B haritada gör",
+    "baslik": "3B harita",
+    "geri": "Geri",
+    "yok": "Bu şehrin 3B haritası henüz yok.",
+    "yuklenmedi": "Harita açılamadı",
+    "zamanAsimi": "20 saniyede yüklenmedi.",
+    "cokme": "Harita sayfası kapandı.",
+    "tekrarDene": "Tekrar dene",
+    "tarayicidaAc": "Tarayıcıda aç"
   }
 }

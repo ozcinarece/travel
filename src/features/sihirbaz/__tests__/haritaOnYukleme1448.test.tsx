@@ -10,6 +10,7 @@ import SihirbazEkrani from '../../../app/(tabs)/yeni';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/geziKur/kurTercihleri', () => ({ ...jest.requireActual<object>('@/features/geziKur/kurTercihleri'), useIlgiAlanlari: () => ({ data: undefined, isPending: false }), useOnerilenUsler: () => ({ data: undefined, isPending: false }), useKurTercihleriKaydet: () => ({ mutateAsync: jest.fn() }) }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
@@ -113,7 +114,7 @@ describe('#1448 Maps JS ön yüklemesi', () => {
     mockParams = { sehir: 's-bolu', yerler: 'y1,y2', n: '1' };
     render(<SihirbazEkrani />);
     fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     // Tarih seçilirken henüz yüklenmez.
     expect(screen.queryByTestId('harita-on-yukleme')).toBeNull();
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
