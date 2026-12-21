@@ -23,6 +23,17 @@ export const VARSAYILAN_MOLALAR: readonly Mola[] = ['kahve', 'cay_bahcesi'];
 export const OTEL_ETIKETLERI = ['butce_dostu', 'luks', 'kahvalti_dahil', 'sehir_merkezi', 'gol_manzarali', 'aileye_uygun', 'otoparkli', 'butik'] as const;
 export type OtelEtiketi = (typeof OTEL_ETIKETLERI)[number];
 
+/** "Göl" geçen ilgi alanı adı (Türkçe küçük harfle; "Göller", "Sapanca Gölü", "GÖL KIYISI"). */
+export function golIlgiAlaniVar(alanlar: readonly { ad: string }[]): boolean {
+  return alanlar.some((a) => a.ad.normalize('NFC').toLocaleLowerCase('tr').includes('göl'));
+}
+
+/** #1573 Ürün kararı: "Göl manzaralı" yalnız ilin bir göl ilgi alanı varsa görünür; diğer etiketler her ilde. */
+export function otelEtiketleri(alanlar: readonly { ad: string }[]): OtelEtiketi[] {
+  const gol = golIlgiAlaniVar(alanlar);
+  return OTEL_ETIKETLERI.filter((x) => x !== 'gol_manzarali' || gol);
+}
+
 /** KK3 "nerede kalınacak": ilin merkezi ya da "Otelim var". İlin önerdiği üsler (BO plan kuralı `otel_ussu`) okunabilir olunca eklenir. */
 export type Us = 'merkez' | 'otelim_var';
 export const USLER: readonly Us[] = ['merkez', 'otelim_var'];

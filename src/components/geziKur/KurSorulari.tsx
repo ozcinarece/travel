@@ -252,11 +252,26 @@ export function tempoOzeti(tempo: Tempo, molalar: readonly Mola[]): string {
 // ---------------------------------------------------------------- 4/4 otel
 
 /** KK3: otel etiketleri (çoklu) ve nerede kalınacak (tek seçim: ilin merkezi ya da "Otelim var"). */
-export function AdimOtel({ otel, onOtel, us, onUs, il }: { otel: readonly OtelEtiketi[]; onOtel: (x: OtelEtiketi) => void; us: Us; onUs: (x: Us) => void; il: string }) {
+/** `etiketler`: ilde görünen etiketler (`otelEtiketleri`; "Göl manzaralı" yalnız göl ilgi alanı olan ilde). */
+export function AdimOtel({
+  otel,
+  onOtel,
+  us,
+  onUs,
+  il,
+  etiketler = OTEL_ETIKETLERI,
+}: {
+  otel: readonly OtelEtiketi[];
+  onOtel: (x: OtelEtiketi) => void;
+  us: Us;
+  onUs: (x: Us) => void;
+  il: string;
+  etiketler?: readonly OtelEtiketi[];
+}) {
   return (
     <View>
       <View style={s.cipler}>
-        {OTEL_ETIKETLERI.map((x) => (
+        {etiketler.map((x) => (
           <Cip key={x} metin={t(`sihirbaz.kur.otel.etiket.${x}`)} secili={otel.includes(x)} onPress={() => onOtel(x)} testID={`otel-${x}`} />
         ))}
       </View>
