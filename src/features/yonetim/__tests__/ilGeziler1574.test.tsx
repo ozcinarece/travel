@@ -82,11 +82,11 @@ describe('#1574 B5 BO › İl çalışma alanı › Geziler', () => {
     expect(mockPush).toHaveBeenCalledWith('/yonetim/geziler?id=g2&sekme=yazi');
   });
 
-  it('+ Yeni gezi üç yolu açar; Boş başla ilin şehrinde taslak açıp editöre gider, diğer ikisi kapalı', async () => {
+  it('+ Yeni gezi yalnız Boş başla kartını açar (Sorularla / Örnek plandan çizilmez); ilin şehrinde taslak açıp editöre gider', async () => {
     ciz();
     fireEvent.press(screen.getByRole('button', { name: '+ Yeni gezi' }));
-    expect(screen.getByRole('button', { name: /Sorularla oluştur/ }).props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByRole('button', { name: /Örnek plandan/ }).props.accessibilityState.disabled).toBe(true);
+    expect(screen.queryByText('Sorularla oluştur')).toBeNull();
+    expect(screen.queryByText('Örnek plandan')).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: /Boş başla/ }));
     });

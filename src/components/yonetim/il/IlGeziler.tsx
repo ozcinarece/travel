@@ -27,9 +27,10 @@ const editorYolu = (id: string) => `/yonetim/geziler?id=${encodeURIComponent(id)
 
 /**
  * #1574 B5 (kanvas UX önerileri r56 `BO_v53_Geziler`, not `nBO53`): ilin hazır gezileri ve kullanıcı gezilerinin toplu özeti.
- * Sol: "İL GEZİLERİ" + "+ Yeni gezi" (üç yol kartı: 14 köşe, 14 boşluk, seçili 2 px #FF7A1A + #FFFAF5), satırlar 84 × 56 kapak
+ * Sol: "İL GEZİLERİ" + "+ Yeni gezi" (yol kartı: 14 köşe, 14 boşluk, seçili 2 px #FF7A1A + #FFFAF5), satırlar 84 × 56 kapak
  * (10 köşe), 15 px 800 başlık, 13 px gri alt satır, durum rozeti, Düzenle. Sağ 340 px: toplu özet ve boşluk kutuları (14 köşe,
- * 14/16 boşluk). "Boş başla" bugünkü gezi editörünü açar; "Sorularla oluştur" gezi yaratıcıyı (#1570), "Örnek plandan" B4'ü bekler.
+ * 14/16 boşluk). "Boş başla" bugünkü gezi editörünü açar. "Sorularla oluştur" (gezi yaratıcı #1570) ve "Örnek plandan" (B4) kartları
+ * o işler gelene kadar hiç çizilmez (Ürün #1586: soluk kart yok, sadelik).
  */
 export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
   const qc = useQueryClient();
@@ -55,11 +56,7 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
     }
   };
 
-  const yollar = [
-    { anahtar: 'sorular', acik: false, onPress: undefined },
-    { anahtar: 'bos', acik: !!sehirId, onPress: () => void bosBasla() },
-    { anahtar: 'ornek', acik: false, onPress: undefined },
-  ] as const;
+  const yollar = [{ anahtar: 'bos', onPress: () => void bosBasla() }] as const;
 
   return (
     <View style={s.izgara}>
@@ -82,14 +79,13 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
               <Pressable
                 key={y.anahtar}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !y.acik || mesgul, busy: y.anahtar === 'bos' && mesgul }}
-                accessibilityHint={y.acik ? undefined : ty('ilCalisma.geziler.yakinda')}
-                disabled={!y.acik || mesgul}
+                accessibilityState={{ disabled: mesgul, busy: mesgul }}
+                disabled={mesgul}
                 onPress={y.onPress}
-                style={[s.yol, y.acik ? s.yolSecili : s.yolKapali]}>
+                style={[s.yol, s.yolSecili]}>
                 <View style={s.yolUst}>
                   <Text style={s.yolBaslik}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.baslik`)}</Text>
-                  {y.anahtar === 'bos' && mesgul ? <ActivityIndicator size="small" color={yCalisma.metin} /> : null}
+                  {mesgul ? <ActivityIndicator size="small" color={yCalisma.metin} /> : null}
                 </View>
                 <Text style={s.yolAciklama}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.aciklama`)}</Text>
               </Pressable>
@@ -176,7 +172,6 @@ const s = StyleSheet.create({
   yollar: { flexDirection: 'row', gap: 10, marginTop: 12, marginBottom: 6 },
   yol: { flex: 1, borderRadius: 14, padding: 14 },
   yolSecili: { borderWidth: 2, borderColor: yCalisma.vurgu, backgroundColor: yCalisma.seciliSatir },
-  yolKapali: { borderWidth: 1, borderColor: yCalisma.cizgi, backgroundColor: '#FFFFFF', opacity: 0.55 },
   yolUst: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   yolBaslik: { fontFamily: yazi.ekstra, fontSize: 15, color: yCalisma.metin },
   yolAciklama: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: yCalisma.ikincil, marginTop: 4 },

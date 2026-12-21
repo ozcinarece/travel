@@ -1041,19 +1041,10 @@
     "geziler": {
       "baslik": "{il} gezileri",
       "yeni": "+ Yeni gezi",
-      "yakinda": "Henüz hazır değil; gezi yaratıcı ve örnek plan geldiğinde açılır.",
       "yol": {
-        "sorular": {
-          "baslik": "Sorularla oluştur",
-          "aciklama": "İlgi alanı, gün ve otel seç; gezi yaratıcı taslağı kursun, sen düzenle"
-        },
         "bos": {
           "baslik": "Boş başla",
           "aciklama": "Gezi editöründe durakları kendin dizersin"
-        },
-        "ornek": {
-          "baslik": "Örnek plandan",
-          "aciklama": "İlgi alanları sekmesindeki örnek planı geziye çevir"
         }
       },
       "olusturulamadi": "Gezi açılamadı, tekrar dene.",
