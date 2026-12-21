@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { hataVer } from './geziSorgulari';
 import { ADAY_KOVA, onayKapakUrl, onayYolu, oneriSirasi, type KapakOnerisi } from './kapakOneri';
 import { IMZALI_SORGU, imzaliAdresler } from './kapakOneriSorgulari';
+import { YerFotoIstekReddi, type YerFotoIstegi } from './yerFotoIstegi';
 
 export const YER_FOTO_ADAYLARI = ['yonetim', 'yer-foto-adaylari'] as const;
 export const yerFotoAdaylariAnahtari = (il: string | undefined) => [...YER_FOTO_ADAYLARI, il] as const;
@@ -156,4 +157,31 @@ export async function yerFotoAdaylariniReddet(oneriId: string, yollar: string[] 
 export function useYerFotoYenile() {
   const qc = useQueryClient();
   return useCallback(() => qc.invalidateQueries({ queryKey: YER_FOTO_ADAYLARI }), [qc]);
+}
+
+// ── #1574 B2d: "↻ Yeni aday ara" kuyruğu ─────────────────────────────────────────────────────────────────────────────────
+// BO yalnız `yer_foto_iste` ile istek yazar (tabloyu yalnız admin okur; doğrudan yazma yok). Saatlik iş (yer-foto-kuyruk.yml)
+// adayları bulur; panel istek açıkken dakikada bir yeniden okur. Anahtar `YER_FOTO_ADAYLARI` altında: fotoğraf kararı da tazeler.
+export const yerFotoIstegiAnahtari = (oneriId: string) => [...YER_FOTO_ADAYLARI, 'istek', oneriId] as const;
+const ISTEK_ALANLARI = 'id, durum, istendi_at, aday_sayisi, hata';
+
+export function useYerFotoIstegi(oneriId: string) {
+  return useQuery({
+    queryKey: yerFotoIstegiAnahtari(oneriId),
+    queryFn: async (): Promise<YerFotoIstegi | null> =>
+      (await hataVer(
+        supabase.from('yer_foto_istekleri').select(ISTEK_ALANLARI).eq('oneri_id', oneriId).order('istendi_at', { ascending: false }).limit(1).maybeSingle(),
+      )) as YerFotoIstegi | null,
+    refetchInterval: (q) => (q.state.data?.durum === 'istendi' || q.state.data?.durum === 'calisiyor' ? 60_000 : false),
+  });
+}
+
+/** İstek açar (ya da son 24 saatteki isteği döndürür). Bekleyen adaylı ya da fotoğraflı yer: `YerFotoIstekReddi`. */
+export async function yerFotoIste(oneriId: string): Promise<YerFotoIstegi> {
+  const { data, error } = await supabase.rpc('yer_foto_iste', { p_oneri_id: oneriId });
+  if (error) {
+    if (error.code === 'P0001' && (error.message === 'bekleyen' || error.message === 'fotolu')) throw new YerFotoIstekReddi(error.message);
+    throw error;
+  }
+  return data as YerFotoIstegi;
 }

@@ -933,8 +933,23 @@
       "seciliOnayla": "Seçileni onayla",
       "onayli": "Onaylı fotoğraf",
       "yeniAday": "↻ Yeni aday ara",
-      "yeniAdayErisim": "Yeni aday ara: GitHub'da fotoğraf hattını aç",
-      "yeniAdayNot": "GitHub'da: adım yer-foto-oneri, dosya icerik/iller/{il}.json, kategori {kategori}. Dosyada olmayan yer için aday gelmez.",
+      "yeniAdayErisim": "{ad} için yeni fotoğraf adayı ara",
+      "istek": {
+        "istendi": "İstendi · en geç 1 saat",
+        "bulunamadi": "Aday bulunamadı · 24 saat sonra yeniden aranabilir",
+        "arandi": "Bugün arandı · 24 saat sonra yeniden aranabilir",
+        "oncekiKarar": "Önce bu adaylara karar ver: birini onayla ya da hepsini reddet.",
+        "istenemedi": "İstek kaydedilemedi. Tekrar dene.",
+        "tekrarDene": "Tekrar dene",
+        "tekrarErisim": "{ad} için aday aramayı tekrar dene",
+        "hata": {
+          "yarida": "Arama yarıda kaldı.",
+          "arama": "Arama yapılamadı.",
+          "kova": "Fotoğraflar kaydedilemedi.",
+          "eslesmedi": "Yer listede bulunamadı.",
+          "bilinmiyor": "Arama başarısız."
+        }
+      },
       "neden": "Neden gidilir",
       "bos": "—",
       "ayrintiAc": "Tüm ayrıntılar ›",

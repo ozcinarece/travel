@@ -10880,4 +10880,154 @@ select pg_temp.hata_bekle($$update public.il_oneriler set foto_atif = '{"yazar":
   where id = '15740000-0000-4000-8000-0000000000c1'$$, '23514');
 delete from public.il_listeleri where il_slug = 'ov-1574';
 
+-- ---------------------------------------------------------------- #1574 B2d: "Yeni aday ara" kuyruğu (yer_foto_istekleri)
+\set U1574Q '''15740000-0000-4000-8000-0000000000d0'''
+insert into auth.users (id, is_anonymous) values (:U1574Q, false);
+insert into public.il_listeleri (il_slug, il) values ('kuyruk-1574', 'Kuyruk İli');
+insert into public.il_oneriler (id, il_slug, sira, ad, kategori, osm, gorunur) values
+  ('15740000-0000-4000-8000-0000000000d1', 'kuyruk-1574', 1, 'Göl Kıyısı', 'doga', 'way/15741', true),
+  ('15740000-0000-4000-8000-0000000000d2', 'kuyruk-1574', 2, 'BO''dan eklenen cami', 'tarih', null, false),
+  ('15740000-0000-4000-8000-0000000000d3', 'kuyruk-1574', 3, 'Adaylı yer', 'doga', null, true);
+insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif) values
+  ('15740000-0000-4000-8000-0000000000d3', 1, 'yer/kuyruk-1574/0123456789abcdef01234567.webp', 'commons',
+   'https://upload.wikimedia.org/wikipedia/commons/a/ab/Q.jpg', 'https://commons.wikimedia.org/wiki/File:Q.jpg', 'CC0', 'Q', 'Foto: Q · CC0');
+-- Anon ve sıradan hesap: tabloyu görmez, istek açamaz; hattın fonksiyonlarını çalıştıramaz.
+set role anon;
+select pg_temp.hata_bekle($$select count(*) from public.yer_foto_istekleri$$, '42501');
+select pg_temp.hata_bekle($$select public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1')$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_kuyrugu_al(20)$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_user(:U1574Q);
+select pg_temp.hata_bekle($$select public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1')$$, '42501');
+select pg_temp.hata_bekle($$insert into public.yer_foto_istekleri (oneri_id) values ('15740000-0000-4000-8000-0000000000d1')$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_kuyrugu_al(20)$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_kuyrugu()$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_istekleri_bitir('[]')$$, '42501');
+reset role;
+set role service_role;
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_kuyrugu_al(20)$$, '42501');
+select pg_temp.hata_bekle($$select public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1')$$, '42501');
+reset role;
+-- Admin: istek açar (gizli yer de); aynı yer ikinci kez kuyruğa girmez; bekleyen adaylı yer istenemez; doğrudan yazamaz.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$
+declare
+  a jsonb := public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1');
+  b jsonb := public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1');
+  c jsonb := public.yer_foto_iste('15740000-0000-4000-8000-0000000000d2');
+begin
+  assert a ->> 'durum' = 'istendi' and a ->> 'id' = b ->> 'id', '#1574 B2d: aynı yer için ikinci istek kuyruğa girmez';
+  assert c ->> 'durum' = 'istendi', '#1574 B2d: gizli (BO''dan eklenen) yer de istenir';
+  assert (select count(*) from public.yer_foto_istekleri) = 2, '#1574 B2d: admin istekleri okur';
+end $$;
+select pg_temp.hata_bekle($$select public.yer_foto_iste('15740000-0000-4000-8000-0000000000d3')$$, 'P0001');
+reset role;
+insert into public.il_oneriler (id, il_slug, sira, ad, kategori, osm) values
+  ('15740000-0000-4000-8000-0000000000d4', 'kuyruk-1574', 4, 'Fotoğraflı yer', 'doga', null),
+  ('15740000-0000-4000-8000-0000000000d5', 'kuyruk-1574', 5, 'göl kıyısı', 'doga', 'way/15741');
+update public.il_oneriler set foto_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/kuyruk-1574/0123456789abcdef01234567.webp',
+  foto_atif = '{"yazar": "Q", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:Q.jpg"}'
+ where id = '15740000-0000-4000-8000-0000000000d4';
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+select pg_temp.hata_bekle($$select public.yer_foto_iste('15740000-0000-4000-8000-0000000000d4')$$, 'P0001');
+select pg_temp.hata_bekle($$select public.yer_foto_iste(gen_random_uuid())$$, 'P0002');
+select pg_temp.hata_bekle($$insert into public.yer_foto_istekleri (oneri_id) values ('15740000-0000-4000-8000-0000000000d3')$$, '42501');
+select pg_temp.hata_bekle($$update public.yer_foto_istekleri set durum = 'bitti'$$, '42501');
+reset role;
+-- Sıradan hesap admin'in isteklerini görmez.
+set role authenticated;
+select pg_temp.as_user(:U1574Q);
+do $$ begin
+  assert (select count(*) from public.yer_foto_istekleri) = 0, '#1574 B2d: sıradan hesap istekleri görmez';
+end $$;
+reset role;
+-- Aynı işlemde açılan iki istek: sırayı belirli kılmak için ikincisi bir saniye sonra sayılır.
+update public.yer_foto_istekleri set istendi_at = istendi_at + interval '1 second' where oneri_id = '15740000-0000-4000-8000-0000000000d2';
+-- Hat (postgres): en çok N istek alır, yerin ad/OSM/il adını ve fotoğraf durumunu görür; sonuç yazar.
+do $$
+declare
+  k jsonb := public.icerik_yer_foto_kuyrugu_al(1);
+  n integer;
+begin
+  assert jsonb_array_length(k) = 1 and k -> 0 ->> 'ad' = 'Göl Kıyısı' and k -> 0 ->> 'osm' = 'way/15741' and k -> 0 ->> 'il' = 'Kuyruk İli',
+    '#1574 B2d: en eski istek alınır, sınır uygulanır ' || k::text;
+  assert (k -> 0 ->> 'bekleyen') = '0' and (k -> 0 ->> 'fotolu') = 'false', '#1574 B2d: fotoğraf durumu döner';
+  assert (select count(*) from public.yer_foto_istekleri where durum = 'calisiyor') = 1, '#1574 B2d: alınan istek çalışıyor olur';
+  k := public.icerik_yer_foto_kuyrugu_al(50);
+  assert jsonb_array_length(k) = 2, '#1574 B2d: kalan istek de alınır (çalışan iki istek döner)';
+  -- Sıra istendi_at'e göre; aynı anda açılan iki istekte yer kimliğiyle seçilir.
+  if k -> 0 ->> 'oneri_id' <> '15740000-0000-4000-8000-0000000000d1' then
+    k := jsonb_build_array(k -> 1, k -> 0);
+  end if;
+  n := public.icerik_yer_foto_istekleri_bitir(jsonb_build_array(
+    jsonb_build_object('istek_id', k -> 0 ->> 'istek_id', 'durum', 'bitti', 'aday_sayisi', 2),
+    jsonb_build_object('istek_id', k -> 1 ->> 'istek_id', 'durum', 'hata', 'hata', 'arama'),
+    jsonb_build_object('istek_id', gen_random_uuid(), 'durum', 'bitti')));
+  assert n = 2, '#1574 B2d: yalnız çalışan istekler biter';
+  assert (select aday_sayisi = 2 and bitti_at is not null from public.yer_foto_istekleri where oneri_id = '15740000-0000-4000-8000-0000000000d1'),
+    '#1574 B2d: bitti ve aday sayısı';
+  assert (select hata = 'arama' from public.yer_foto_istekleri where oneri_id = '15740000-0000-4000-8000-0000000000d2'), '#1574 B2d: hata kodu';
+  assert public.icerik_yer_foto_kuyrugu_al(20) = '[]'::jsonb, '#1574 B2d: kuyruk boşsa boş döner';
+  assert public.icerik_yer_foto_istekleri_bitir(jsonb_build_array(jsonb_build_object('istek_id', k -> 0 ->> 'istek_id', 'durum', 'hata'))) = 0,
+    '#1574 B2d: biten istek yeniden yazılmaz';
+end $$;
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_istekleri_bitir('{}')$$, '22023');
+-- Admin: biten istek 24 saat içinde yenilenmez; hatalı istek "Tekrar dene" ile yeniden açılır; 24 saati geçen yenilenir.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  assert public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1') ->> 'durum' = 'bitti', '#1574 B2d: 24 saatte ikinci arama yok';
+  assert public.yer_foto_iste('15740000-0000-4000-8000-0000000000d2') ->> 'durum' = 'istendi', '#1574 B2d: hatadan sonra tekrar dene';
+end $$;
+reset role;
+update public.yer_foto_istekleri set istendi_at = now() - interval '25 hours' where oneri_id = '15740000-0000-4000-8000-0000000000d1';
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  assert public.yer_foto_iste('15740000-0000-4000-8000-0000000000d1') ->> 'durum' = 'istendi', '#1574 B2d: 24 saat sonra yeniden aranır';
+end $$;
+reset role;
+-- Açık istek tektir (yarış); yarıda kalan çalışan istek bir sonraki alışta hata olur.
+select pg_temp.hata_bekle($$insert into public.yer_foto_istekleri (oneri_id) values ('15740000-0000-4000-8000-0000000000d1')$$, '23505');
+do $$
+declare
+  k jsonb := public.icerik_yer_foto_kuyrugu_al(20);
+begin
+  assert jsonb_array_length(k) = 2, '#1574 B2d: iki açık istek alınır';
+  update public.yer_foto_istekleri set baslandi_at = now() - interval '3 hours' where durum = 'calisiyor';
+  assert public.icerik_yer_foto_kuyrugu_al(20) = '[]'::jsonb, '#1574 B2d: yarıda kalan istek kuyruğa dönmez';
+  assert (select count(*) from public.yer_foto_istekleri where hata = 'yarida') = 2, '#1574 B2d: yarıda kalan istek hata olur';
+end $$;
+-- Hattın yazması kuyrukta yeri kimliğiyle eşler: aynı OSM'li ve aynı adlı ikinci yere (d5) yazar, ilkine (d1) değil.
+do $$
+declare
+  r jsonb := public.icerik_yer_foto_onerisi_yaz(jsonb_build_object('il_slug', 'kuyruk-1574', 'yerler', jsonb_build_array(
+    jsonb_build_object('oneri_id', '15740000-0000-4000-8000-0000000000d5', 'osm', 'way/15741', 'ad', 'Göl Kıyısı', 'oneriler', jsonb_build_array(
+      '{"sira": 1, "yol": "yer/kuyruk-1574/89abcdef0123456789abcdef.webp", "kaynak": "commons", "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/R.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:R.jpg", "lisans": "CC0", "yazar": "R", "atif": "Foto: R · CC0"}'::jsonb)),
+    jsonb_build_object('oneri_id', '15740000-0000-4000-8000-0000000000d9', 'ad', 'Göl Kıyısı', 'oneriler', jsonb_build_array(
+      '{"sira": 1, "yol": "yer/kuyruk-1574/aaaaaaaaaaaaaaaaaaaaaaaa.webp", "kaynak": "commons", "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/S.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:S.jpg", "lisans": "CC0", "yazar": "S", "atif": "Foto: S · CC0"}'::jsonb)))));
+begin
+  assert r ->> 'eklenen' = '1' and r ->> 'eslesmeyen' = '1', '#1574 B2d: kimlikle eşler, bilinmeyen kimlik adla eşlenmez ' || r::text;
+  assert exists (select 1 from public.yer_foto_onerileri where oneri_id = '15740000-0000-4000-8000-0000000000d5'), '#1574 B2d: aday istenen yere yazılır';
+  assert not exists (select 1 from public.yer_foto_onerileri where oneri_id = '15740000-0000-4000-8000-0000000000d1'), '#1574 B2d: aynı adlı ilk yere yazılmaz';
+end $$;
+-- Çalışan istek sınırı: iptal edilen işin çalışan istekleri dururken yeni alınan sayı sınırı aşmaz.
+update public.yer_foto_istekleri set durum = 'calisiyor', baslandi_at = now(), hata = null, bitti_at = null
+ where id = (select id from public.yer_foto_istekleri where oneri_id = '15740000-0000-4000-8000-0000000000d1' and hata = 'yarida');
+insert into public.yer_foto_istekleri (oneri_id) values ('15740000-0000-4000-8000-0000000000d2');
+do $$ begin
+  assert jsonb_array_length(public.icerik_yer_foto_kuyrugu_al(1)) = 1, '#1574 B2d: çalışan istek sınırdan düşülür';
+  assert (select durum from public.yer_foto_istekleri where oneri_id = '15740000-0000-4000-8000-0000000000d2' and hata is null) = 'istendi',
+    '#1574 B2d: sınır doluyken yeni istek beklemede kalır';
+end $$;
+-- Yer silinince istekleri de gider.
+delete from public.il_listeleri where il_slug = 'kuyruk-1574';
+do $$ begin
+  assert not exists (select 1 from public.yer_foto_istekleri where oneri_id::text like '15740000-0000-4000-8000-0000000000d%'), '#1574 B2d: yer silinince istek gider';
+end $$;
+delete from auth.users where id = :U1574Q;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

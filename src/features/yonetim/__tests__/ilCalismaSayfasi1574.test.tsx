@@ -1,7 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Linking } from 'react-native';
 
 import IlCalismaSayfasi from '@/app/(yonetim)/yonetim/(panel)/il-calisma/[il]';
 import type { IlYeri, YerDurumu } from '@/features/yonetim/ilCalisma';
@@ -10,7 +9,8 @@ const mockDurumYaz = jest.fn(async (..._: unknown[]) => undefined);
 const mockOnayla = jest.fn(async (..._: unknown[]) => undefined);
 const mockReddet = jest.fn(async (..._: unknown[]) => undefined);
 const mockYayinla = jest.fn(async (..._: unknown[]) => undefined);
-const mockAc = jest.fn(async (..._: unknown[]) => true);
+const mockIste = jest.fn(async (..._: unknown[]): Promise<unknown> => ({ id: 'i1', durum: 'istendi', istendi_at: new Date().toISOString(), aday_sayisi: null, hata: null }));
+let mockIstek: Record<string, unknown> | null = null;
 
 const yer = (id: string, ad: string, durum: YerDurumu, sira: number, ek: Partial<IlYeri> = {}): IlYeri => ({
   id,
@@ -118,6 +118,12 @@ jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   yerFotoAdaylariniReddet: (...a: unknown[]) => mockReddet(...a),
   yerFotoKaldir: jest.fn(),
   KopyaSilinemedi: class extends Error {},
+  useYerFotoIstegi: (id: string) => {
+    const { useQuery } = jest.requireActual<typeof import('@tanstack/react-query')>('@tanstack/react-query');
+    return useQuery({ queryKey: ['yer-foto-adaylari', 'istek', id], queryFn: async () => mockIstek });
+  },
+  yerFotoIste: (...a: unknown[]) => mockIste(...a),
+  yerFotoIstegiAnahtari: (id: string) => ['yer-foto-adaylari', 'istek', id],
 }));
 
 // B2b'den beri ilk sekme Onaylar; bu dosya Yerler sekmesini sınar.
@@ -210,12 +216,61 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
     await waitFor(() => expect(mockDurumYaz).toHaveBeenCalledWith('y5', 'elendi'));
   });
 
-  it('Yeni aday ara yalnız GitHub iş akışı sayfasını açar (BO\'da token yok)', () => {
-    jest.spyOn(Linking, 'openURL').mockImplementation((...a: unknown[]) => mockAc(...a));
+  it('#1574 B2d: bekleyen adaylı yerde Yeni aday ara önce karar ister, istek açmaz', async () => {
+    mockIstek = null;
     ciz();
-    fireEvent.press(panel().getByRole('button', { name: "Yeni aday ara: GitHub'da fotoğraf hattını aç" }));
-    expect(mockAc).toHaveBeenCalledWith('https://github.com/ozcinarece/travel/actions/workflows/icerik.yml');
-    expect(panel().getByText(/icerik\/iller\/bitlis\.json, kategori doga/)).toBeTruthy();
+    const dugme = await panel().findByRole('button', { name: 'Nemrut Krater Gölü için yeni fotoğraf adayı ara' });
+    await act(async () => {
+      fireEvent.press(dugme);
+    });
+    expect(mockIste).not.toHaveBeenCalled();
+    expect(panel().getByText('Önce bu adaylara karar ver: birini onayla ya da hepsini reddet.')).toBeTruthy();
+  });
+
+  it('#1574 B2d: adaysız yerde Yeni aday ara kuyruğa yazar; panel "İstendi · en geç 1 saat" der (gizli yer de)', async () => {
+    mockIstek = null;
+    mockIste.mockClear();
+    ciz();
+    fireEvent.press(tablo().getByRole('button', { name: /^Şerefiye Camii:/ }));
+    await act(async () => {
+      fireEvent.press(await panel().findByRole('button', { name: 'Şerefiye Camii için yeni fotoğraf adayı ara' }));
+    });
+    expect(mockIste).toHaveBeenCalledWith('y4');
+    await waitFor(() => expect(panel().getByText('İstendi · en geç 1 saat')).toBeTruthy());
+    expect(panel().queryByRole('button', { name: 'Şerefiye Camii için yeni fotoğraf adayı ara' })).toBeNull();
+  });
+
+  it('#1574 B2d: sunucu reddederse (adaylar bu arada geldi) önce karar istenir', async () => {
+    mockIstek = null;
+    mockIste.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('bekleyen'), { name: 'YerFotoIstekReddi', kod: 'bekleyen' });
+    });
+    ciz();
+    fireEvent.press(tablo().getByRole('button', { name: /^Şerefiye Camii:/ }));
+    const dugme = await panel().findByRole('button', { name: 'Şerefiye Camii için yeni fotoğraf adayı ara' });
+    await act(async () => {
+      fireEvent.press(dugme);
+    });
+    expect(await panel().findByText('Önce bu adaylara karar ver: birini onayla ya da hepsini reddet.')).toBeTruthy();
+  });
+
+  it('#1574 B2d: hatalı istekte kısa mesaj ve Tekrar dene; son 24 saatte bulunamadıysa yeniden istenmez', async () => {
+    mockIste.mockClear();
+    mockIstek = { id: 'i0', durum: 'hata', istendi_at: new Date().toISOString(), aday_sayisi: null, hata: 'yarida' };
+    const r = ciz();
+    fireEvent.press(tablo().getByRole('button', { name: /^Şerefiye Camii:/ }));
+    expect(await panel().findByText('Arama yarıda kaldı.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(panel().getByRole('button', { name: 'Şerefiye Camii için aday aramayı tekrar dene' }));
+    });
+    expect(mockIste).toHaveBeenCalledWith('y4');
+    r.unmount();
+    mockIstek = { id: 'i0', durum: 'bitti', istendi_at: new Date().toISOString(), aday_sayisi: 0, hata: null };
+    ciz();
+    fireEvent.press(tablo().getByRole('button', { name: /^Şerefiye Camii:/ }));
+    expect(await panel().findByText('Aday bulunamadı · 24 saat sonra yeniden aranabilir')).toBeTruthy();
+    expect(panel().queryByRole('button', { name: /yeni fotoğraf adayı ara/ })).toBeNull();
+    mockIstek = null;
   });
 
   it('süzgeçten düşen yer panelde kalır (Yeni süzgecinde Ele)', async () => {
