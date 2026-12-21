@@ -19,7 +19,7 @@ import { Buton } from '@/components/ui/Buton';
 import { davetHataMetni, useDavetGonder } from '@/features/davet/uygulamaIci';
 import { aramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
-import { degistir, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, otelEtiketleri, useIlgiAlanlari, useKurTercihleriKaydet, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
+import { degistir, gorunenUs, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, otelEtiketleri, useIlgiAlanlari, useKurTercihleriKaydet, useOnerilenUsler, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { ilEslesmesi, ilYeriEklemeMekani, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { ILLER } from '@/features/icerik/ilTablosu';
@@ -170,6 +170,10 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   const tmAkis = !!giris.tripmate && !tmOneriye;
   const dizi = tmAkis ? TM_ADIMLARI : ADIMLAR;
   const ilgiAlanlari = useIlgiAlanlari(giris.tripmate);
+  // #1573 KK3: ilin önerdiği üsler; kullanıcı üs seçmediyse ilki seçili görünür ve öyle kaydedilir (kanvas `Kur_v52_Soru3`).
+  const onerilenUsler = useOnerilenUsler(giris.tripmate);
+  const [usSecildi, setUsSecildi] = useState(false);
+  const us = gorunenUs(tercih.us, usSecildi, onerilenUsler.data ?? []);
   const tercihKaydet = useKurTercihleriKaydet();
   const [hazirlaniyor, setHazirlaniyor] = useState(false);
   const hazirlaRef = useRef(false);
@@ -245,6 +249,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
       setHata(null);
       kimlerle.sifirla(giris.arkadas);
       setTercih(varsayilanTercihler(giris.tripmate ?? ''));
+      setUsSecildi(false);
       setTmOneriye(false);
       if (tekrarKaynagi.data && giris.tekrar) {
         setSehir(tekrarKaynagi.data.sehir);
@@ -580,7 +585,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
     try {
       // Görünmeyen etiket (ör. göl ilgi alanı olmayan ilde "Göl manzaralı") kaydedilmez.
       const gorunen = otelEtiketleri(ilgiAlanlari.data ?? []);
-      await tercihKaydet.mutateAsync({ seyahatId: tripId, tercih: { ...tercih, otel: tercih.otel.filter((x) => gorunen.includes(x)) } });
+      await tercihKaydet.mutateAsync({ seyahatId: tripId, tercih: { ...tercih, us, otel: tercih.otel.filter((x) => gorunen.includes(x)) } });
       const yerler = mutlakaYerleri(ilgiAlanlari.data ?? [], tercih.ilgi_alanlari);
       const once = await mekanlar.refetch();
       const listede = new Set((once.data ?? []).map((m) => m.place_id));
@@ -722,10 +727,14 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         <AdimOtel
           otel={tercih.otel}
           onOtel={(x) => setTercih((o) => ({ ...o, otel: degistir(o.otel, x) }))}
-          us={tercih.us}
-          onUs={(us) => setTercih((o) => ({ ...o, us }))}
+          us={us}
+          onUs={(x) => {
+            setUsSecildi(true);
+            setTercih((o) => ({ ...o, us: x }));
+          }}
           il={tmIlAdi}
           etiketler={otelEtiketleri(ilgiAlanlari.data ?? [])}
+          usler={onerilenUsler.data ?? []}
         />
       </AdimKabugu>
     );

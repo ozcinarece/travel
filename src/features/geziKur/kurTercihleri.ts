@@ -34,9 +34,64 @@ export function otelEtiketleri(alanlar: readonly { ad: string }[]): OtelEtiketi[
   return OTEL_ETIKETLERI.filter((x) => x !== 'gol_manzarali' || gol);
 }
 
-/** KK3 "nerede kalınacak": ilin merkezi ya da "Otelim var". İlin önerdiği üsler (BO plan kuralı `otel_ussu`) okunabilir olunca eklenir. */
-export type Us = 'merkez' | 'otelim_var';
-export const USLER: readonly Us[] = ['merkez', 'otelim_var'];
+/** KK3 "nerede kalınacak": ilin merkezi ya da "Otelim var" (sabit seçenekler). */
+export type SabitUs = 'merkez' | 'otelim_var';
+export const USLER: readonly SabitUs[] = ['merkez', 'otelim_var'];
+/** Sabit seçenek ya da ilin önerdiği üssün kimliği (BO plan kuralı `otel_ussu`, `il_plan_kurallari.id`; gezi yaratıcı #1570 okur). */
+export type Us = SabitUs | (string & {});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const usGecerli = (x: unknown): x is Us => typeof x === 'string' && ((USLER as readonly string[]).includes(x) || UUID.test(x));
+
+/** Kanvas `Kur_v52_Soru3` ilk satırı ("Tatvan" / "Nemrut ve göl kıyısına yakın · önerimiz"): ilin önerdiği üs. */
+export type OnerilenUs = { id: string; ad: string; aciklama: string | null };
+
+const metinAl = (x: unknown): string | null => (typeof x === 'string' && x.trim() ? x.trim() : null);
+
+/**
+ * `il_otel_usleri_oku` dönüşü ([{id, metin, ayrinti}], sırayla) → üs satırları. `ayrinti.ilce` varsa ad odur, açıklama
+ * `ayrinti.aciklama` ya da `metin`; yoksa ad `metin`, açıklama `ayrinti.aciklama`. Bozuk satır ve yinelenen kimlik düşer.
+ */
+export function onerilenUsler(v: unknown): OnerilenUs[] {
+  if (!Array.isArray(v)) return [];
+  const gorulen = new Set<string>();
+  return v.flatMap((k): OnerilenUs[] => {
+    if (!k || typeof k !== 'object' || typeof k.id !== 'string' || !UUID.test(k.id) || gorulen.has(k.id)) return [];
+    const metin = metinAl(k.metin);
+    const ayrinti = k.ayrinti && typeof k.ayrinti === 'object' && !Array.isArray(k.ayrinti) ? (k.ayrinti as Record<string, unknown>) : {};
+    const ilce = metinAl(ayrinti.ilce);
+    const aciklama = metinAl(ayrinti.aciklama);
+    const ad = ilce ?? metin;
+    if (!ad) return [];
+    gorulen.add(k.id);
+    return [{ id: k.id, ad, aciklama: ilce ? (aciklama ?? (metin !== ilce ? metin : null)) : aciklama }];
+  });
+}
+
+/** İlin önerdiği üsler (`ilSlug` = `sehirler.slug`). Hata ya da RPC yoksa (#1589 birleşmeden) boş liste: yalnız merkez ve "Otelim var". */
+export function useOnerilenUsler(ilSlug: string | null | undefined) {
+  return useQuery({
+    queryKey: ['il-otel-usleri', ilSlug],
+    enabled: !!ilSlug,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async (): Promise<OnerilenUs[]> => {
+      const { data, error } = await supabase.rpc('il_otel_usleri_oku', { p_il: ilSlug });
+      if (error) return [];
+      return onerilenUsler(data);
+    },
+  });
+}
+
+/**
+ * Ekranda seçili görünen (ve kaydedilen) üs. Kullanıcı seçmediyse ilin ilk önerdiği üs (kanvasta seçili "önerimiz"), öneri
+ * yoksa merkez. Seçtiği önerilen üs listede artık yoksa merkez.
+ */
+export function gorunenUs(us: Us, secildi: boolean, usler: readonly OnerilenUs[]): Us {
+  if (!secildi) return usler[0]?.id ?? 'merkez';
+  if ((USLER as readonly string[]).includes(us) || usler.some((u) => u.id === us)) return us;
+  return 'merkez';
+}
 
 /** `trips.kur_tercihleri` (migration 20270209100000). */
 export type KurTercihleri = {
@@ -66,7 +121,7 @@ export function tercihleriOku(v: unknown): KurTercihleri | null {
     tempo: (TEMPOLAR as readonly unknown[]).includes(o.tempo) ? (o.tempo as Tempo) : VARSAYILAN_TEMPO,
     molalar: dizi(o.molalar, MOLALAR),
     otel: dizi(o.otel, OTEL_ETIKETLERI),
-    us: (USLER as readonly unknown[]).includes(o.us) ? (o.us as Us) : 'merkez',
+    us: usGecerli(o.us) ? o.us : 'merkez',
   };
 }
 
