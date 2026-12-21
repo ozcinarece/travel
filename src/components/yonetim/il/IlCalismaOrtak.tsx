@@ -71,7 +71,7 @@ export function SuzgecCipi({ etiket, secili, onPress }: { etiket: string; secili
 }
 
 /**
- * Düğme: küçük 32 px / 16 köşe / 12 yan / 13 px 800; büyük (başlık) 40 px / 20 köşe / 16 yan / 14 px 800. Vurgu #FF7A1A + beyaz,
+ * Düğme: küçük 32 px / 16 köşe / 12 yan / 13 px 800; büyük (başlık) 40 px / 20 köşe / 16 yan / 14 px 800. Vurgu #FF7A1A + #0E1430 yazı (kontrast, Ürün #1581),
  * diğeri beyaz + 1 px #E4E7EE + #0E1430. `secili`: durum düğmelerinde bulunulan durum (vurgu görünümü).
  */
 export function IlDugme({
@@ -94,7 +94,7 @@ export function IlDugme({
   devreDisi?: boolean;
   erisimEtiketi?: string;
 }) {
-  const metin = vurgu ? '#FFFFFF' : yCalisma.metin;
+  const metin = yCalisma.metin;
   const kapali = !!yukleniyor || !!devreDisi;
   return (
     <Pressable
@@ -131,7 +131,7 @@ export type Sekme<K extends string> = { anahtar: K; etiket: string; rozet?: numb
 
 /**
  * İl sayfası sekmeleri: 20 aralık, alt çizgi 1 px #E4E7EE; sekme 15 px, 10 alt boşluk, 3 px alt çizgi. Seçili 800 #0E1430 +
- * #0E1430 çizgi, diğerleri 600 gri. Rozet (Onaylar sayısı) 11 px 800 beyaz, #FF7A1A, 8 köşe.
+ * #0E1430 çizgi, diğerleri 600 gri. Rozet (Onaylar sayısı) 11 px 800 #0E1430, #FF7A1A, 8 köşe.
  */
 export function IlSekmeleri<K extends string>({ sekmeler, secili, onSec }: { sekmeler: Sekme<K>[]; secili: K; onSec: (k: K) => void }) {
   return (
@@ -176,5 +176,5 @@ const s = StyleSheet.create({
   sekmeMetin: { fontFamily: yazi.yari, fontSize: 15, color: yCalisma.ikincil },
   sekmeMetinAktif: { fontFamily: yazi.ekstra, color: yCalisma.metin },
   sekmeRozet: { backgroundColor: yCalisma.vurgu, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },
-  sekmeRozetMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: '#FFFFFF' },
+  sekmeRozetMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: yCalisma.metin },
 });

@@ -136,7 +136,7 @@ function MenuSatiri({ oge, secili, dar }: { oge: MenuOgesi; secili: boolean; dar
         <Text numberOfLines={1} style={[s.ogeMetin, secili && s.ogeMetinSecili]}>
           {ty(`menu.${oge.anahtar}`)}
         </Text>
-        {/* #1574 (kanvas BO_v53_IlListesi): "Yeni" rozeti 11 px 800 beyaz, #FF7A1A, 8 köşe, 1 / 6 boşluk. */}
+        {/* #1574 (kanvas BO_v53_IlListesi): "Yeni" rozeti 11 px 800 #0E1430 (kontrast, Ürün #1581), #FF7A1A, 8 köşe, 1 / 6 boşluk. */}
         {oge.yeni ? (
           <View style={s.ogeYeni}>
             <Text style={s.ogeYeniMetin}>{ty('menu.yeni')}</Text>
@@ -242,7 +242,7 @@ export const sutun = StyleSheet.create({
 
 const s = StyleSheet.create({
   ogeYeni: { backgroundColor: '#FF7A1A', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginLeft: 4 },
-  ogeYeniMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: '#FFFFFF' },
+  ogeYeniMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: '#0E1430' },
   ekran: { flex: 1, minHeight: '100%', backgroundColor: yRenk.yuzey },
   satir: { flexDirection: 'row' },
   sutun: { flexDirection: 'column' },

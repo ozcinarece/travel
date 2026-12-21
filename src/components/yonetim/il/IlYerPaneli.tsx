@@ -334,7 +334,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tikMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: '#FFFFFF' },
+  tikMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: yCalisma.metin },
   adayAtif: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 14.3, color: yCalisma.ikincil },
   adayLisans: { fontFamily: yazi.kalin, color: yCalisma.metin },
   dugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
