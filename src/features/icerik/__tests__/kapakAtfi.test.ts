@@ -39,6 +39,8 @@ describe('#345 KK4 kapak atfı yardımcıları', () => {
     expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'https://www.flickr.com.example.org/photos/kisi/123/' })).toBeNull();
     expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe('commons');
     expect(kaynakSitesi({ yazar: 'A' })).toBeNull();
+    expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'https://flickr.com/photos/kisi/123/' })).toBe('flickr');
+    expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'bozuk adres' })).toBeNull();
   });
 
   it('atıf kapağın geldiği satırdan alınır', () => {
