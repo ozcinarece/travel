@@ -114,6 +114,7 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   tanitimOnayla: jest.fn(),
   ilgiAlaniKarar: jest.fn(),
 }));
+jest.mock('@/components/yonetim/il/IlAda', () => ({ IlAda: () => null }));
 jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
 jest.mock('@/features/yonetim/ilArastirmaSorgulari', () => ({
   ilArastirmaAnahtari: (s: string) => ['il-arastirma', s],
