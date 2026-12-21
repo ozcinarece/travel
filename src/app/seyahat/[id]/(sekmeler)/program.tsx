@@ -1428,6 +1428,8 @@ function ProgramSekmesi({
           if (gundenAcildi.current) yerEkleyeGidildi.current = true;
           router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: { id: seyahat.id, gun: String(gun.index), n: String(Date.now()) } });
         }}
+        // 40 pt görünür; dokunma alanı 44 pt (kabın üst 8 / alt 12 boşluğuna taşar).
+        hitSlop={{ top: 2, bottom: 2 }}
         style={({ pressed }) => [s.durakEkleDugme, pressed && { opacity: 0.8 }]}>
         <Text style={s.durakEkleMetin} numberOfLines={1}>
           {t('planV13.durakEkle')}
@@ -1468,12 +1470,13 @@ function ProgramSekmesi({
       ) : (
         <View style={s.listeBaslik}>
           {gun ? (
-            <View style={[s.gunKare, { backgroundColor: gunRengi(gun.index) }]}>
+            // #1577: başlık "1. gün, …" okunur; karedeki numara ekran okuyucuda tekrar edilmez.
+            <View style={[s.gunKare, { backgroundColor: gunRengi(gun.index) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
               <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{gun.index}</Text>
             </View>
           ) : null}
           <GunBasligi gun={gun} ozetler={listeOzetleri} kaydedildi={kaydedildi > 0} />
-          <Pressable accessibilityRole="button" accessibilityLabel={t('program.diger')} onPress={() => setListeMenuAcik(true)} style={s.ikonDugme}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('program.diger')} onPress={() => setListeMenuAcik(true)} hitSlop={{ top: 2, bottom: 2 }} style={s.ikonDugme}>
             <Ikon ad="daha" boyut={20} renk={renk.ana} kalinlik={2.4} />
           </Pressable>
           {/* #562 KK3: dokunma alanı 44 pt; görünen hap 36 pt. #1577 KK2: "Kaydedildi" artık başlığın alt satırında, hap hep ortalı. */}

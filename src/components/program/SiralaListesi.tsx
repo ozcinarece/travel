@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderInstance } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderInstance } from 'react-native';
 
 import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
@@ -76,6 +76,15 @@ const KAYMA_HIZI = 7;
  * kayarsa dokunuş kaydırmadır: sürükleme başlamaz, liste kayar.
  */
 export const TUTMA_MS = 200;
+/** #1577 inceleme: web'de fare (ince işaretçi) listeyi sürükleyerek kaydırmaz; orada ≡ eskisi gibi hemen tutar. */
+function tutusGerekli(): boolean {
+  if (Platform.OS !== 'web') return true;
+  try {
+    return !(typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches);
+  } catch {
+    return true;
+  }
+}
 export const TUTMA_TOLERANS = 8;
 
 /** Ölçülen yuva (yürüyüş satırı + durak satırı): içerikteki y ve yükseklik. */
@@ -326,6 +335,11 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
           onPanResponderTerminationRequest: () => !tutus.current.surukluyor,
           onPanResponderGrant: () => {
             tutusuBirak();
+            if (!tutusGerekli()) {
+              tutus.current.surukluyor = true;
+              islem.current.basla(i);
+              return;
+            }
             tutus.current.zaman = setTimeout(() => {
               tutus.current.zaman = null;
               tutus.current.surukluyor = true;

@@ -60,7 +60,8 @@ export class CekmeTakibi {
     this.x0 = x;
     this.y0 = y;
     this.aktif = false;
-    this.kaymistaBasladi = this.yalnizUstten && this.icerikY > 0;
+    // Web'de en üstte küsuratlı konum (ör. 0,33) gelebilir; yarım pikselden azı en üst sayılır.
+    this.kaymistaBasladi = this.yalnizUstten && this.icerikY > 0.5;
   }
 
   /** Aktifken 'yok' (hiçbir şey yapılmaz); değilse karar. 'basla' anındaki konum taşımanın başlangıcı olur. */
