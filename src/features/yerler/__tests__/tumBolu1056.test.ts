@@ -1,8 +1,8 @@
 // #1056 KK4 (kapanış kanıtı, Ürün 4 Aralık 12:14): Bolu ile "Tüm Bolu"da ≥ 20 yer ve en az 4 ilçeden yer görünür. Yer ekle
-// (`kesfet.tsx`) ve sihirbaz (`AdimIlOnerileri`) aynı zinciri kullanır: `ilListesiYerleri` → `bolgeleriTuret` → `bolgeHapSatiri`
+// (`kesfet.tsx`) bu zinciri kullanır: `ilListesiYerleri` → `bolgeleriTuret` → `bolgeHapSatiri`
 // ("Tüm Bolu · N") → `bolgedekiler(…, 'tum')` (liste satırları) → `oneriSayisi`. Bu test o saf zinciri gerçek il listesiyle
-// (`icerik/iller/bolu.json`) dener; ilçe yerleri herhangi bir halkada süzülürse düşer. Bileşen düzeyindeki karşılığı (harita
-// pinleri ve liste, sihirbaz): `components/sihirbaz/__tests__/sihirbazHaritasi1056.test.tsx` KK4.
+// (`icerik/iller/bolu.json`) dener; ilçe yerleri herhangi bir halkada süzülürse düşer. (#1575 sonrası sihirbazın il listesi adımı
+// haritasız `AdimTripmateOnerileri`; eski bileşen düzeyi karşılığı onunla birlikte kaldırıldı.)
 // Fikstür: gerçek satırlar + elle yazılmış yaklaşık noktalar (`testYardim/ilFiksturu`; Google verisi değil).
 import { describe, expect, it } from '@jest/globals';
 

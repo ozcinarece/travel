@@ -2260,15 +2260,6 @@
     "istegeBagli": "isteğe bağlı",
     "sehirEtiket": "Şehir",
     "sehirTemizle": "Şehri temizle",
-    "suzgec": {
-      "iki": "2 gün",
-      "ucBes": "3–5 gün",
-      "lezzet": "Lezzet",
-      "doga": "Doğa",
-      "kultur_tarih": "Kültür"
-    },
-    "kendiKur": "Kendi rotanı kur",
-    "kendiAlt": "Tarihi seç, yerleri sen ekle",
     "nereye": {
       "il": "İl",
       "ilOneri": "İl · {n} öneri · {adlar}",
@@ -2283,12 +2274,10 @@
       "geziIpucu": "Gezi sayfasını açar",
       "sonucBulunamadi": "Sonuç bulunamadı"
     },
-    "suzgecBos": "Bu seçimle hazır rota yok",
     "rotaHata": "Hazır rotalar yüklenemedi.",
     "arkadaslardan": "Arkadaşlarından",
     "kartAlt": "{gun} gün · {durak} durak · Editör seçimi",
     "bunuSec": "Bunu seç",
-    "bunuSecEtiket": "{ad} rotasını seç",
     "gitti1": "{a} bu rotayla gitti",
     "gitti2": "{a} ve {b} bu rotayla gitti",
     "gittiCok": "{a}, {b} ve {n} kişi daha bu rotayla gitti",

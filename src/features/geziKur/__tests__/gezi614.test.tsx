@@ -7,7 +7,7 @@ import { Alert } from 'react-native';
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
-import { ArkadasRotaKarti, kisiYuzu, RotaKarti, YUZLER } from '@/components/geziKur/RotaKarti';
+import { ArkadasRotaKarti, kisiYuzu, YUZLER } from '@/components/geziKur/RotaKarti';
 import { Avatar } from '@/components/ui/Avatar';
 import { CekilenSayfa } from '@/components/ui/sayfaCekme';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
@@ -254,15 +254,12 @@ describe('#614 madde 4: kişinin rengi kimliğinden', () => {
     expect(renkler.size).toBe(3);
   });
 
-  it('rota kartındaki yüz, arkadaş rotası kartı ve "Kimlerle?" yuvarlağı aynı kişiye aynı rengi verir (sıradan bağımsız)', () => {
+  it('arkadaş rotası kartı ve "Kimlerle?" yuvarlağı aynı kişiye aynı rengi verir (sıradan bağımsız)', () => {
     const renk = (el: ReturnType<typeof render>, i = 0) => {
       const a = el.UNSAFE_getAllByType(Avatar)[i].props as { arkaPlan: string; harfRengi: string };
       return [a.arkaPlan, a.harfRengi];
     };
     const [zemin, harf] = kisiYuzu('u-deniz');
-    const kart = render(<RotaKarti id="r" ad="Rota" alt="2 gün" kapak={{ uri: null, atif: null }} gidenler={[{ id: 'u-deniz', ad: 'Deniz', foto: null }]} yukseklik={236} onSec={jest.fn()} />);
-    expect(renk(kart)).toEqual([zemin, harf]);
-    kart.unmount();
     const p = paylasim('p1', 'u-deniz', 'Deniz', 'Mardin', null, 3);
     const ark = render(<ArkadasRotaKarti p={p} onSec={jest.fn()} />);
     expect(renk(ark)).toEqual([zemin, harf]);

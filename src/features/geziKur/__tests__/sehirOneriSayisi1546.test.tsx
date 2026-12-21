@@ -8,7 +8,7 @@ import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing
 import type { ReactNode } from 'react';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
-import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
+import { AdimTripmateOnerileri } from '@/components/sihirbaz/AdimTripmateOnerileri';
 import { useIlYerleri, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
@@ -116,13 +116,13 @@ async function ilSatiriSayisi(): Promise<number> {
   return Number(/^İl · (\d+) öneri/.exec(String(alt.props.children))![1]);
 }
 
-/** Sihirbaz "Neleri görmek istersin?": aynı sorgunun listesiyle ilk hap "Tüm Bolu · N". */
+/** Sihirbaz il listesi adımı (#1575 `AdimTripmateOnerileri`, `yeni.tsx` ile aynı veri): aynı sorgunun listesiyle "Hepsi N" sekmesi. */
 async function sihirbazSayisi(): Promise<number> {
   const { result } = renderHook(() => useIlYerleri({ slug: 'bolu', ad: 'Bolu', ilceler: null }), { wrapper: Sarmal });
   await waitFor(() => expect(result.current.data).toBeDefined());
-  render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={result.current.data!} havuz={[] as never} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
-  const hap = screen.getByText(/^Tüm Bolu · \d+$/);
-  return Number(/(\d+)$/.exec(String(hap.props.children))![1]);
+  render(<AdimTripmateOnerileri seyahat={SEYAHAT} yerler={result.current.data!} havuz={[] as never} onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
+  const hepsi = screen.getByTestId('tm-sekme-hepsi');
+  return Number(new RegExp(`^${t('sihirbaz.tm.hepsi')}, (\\d+)$`).exec(String(hepsi.props.accessibilityLabel))![1]);
 }
 
 describe('#1546 il satırı ile sihirbaz aynı öneri sayısı', () => {

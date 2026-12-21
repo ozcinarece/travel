@@ -73,7 +73,6 @@ jest.mock('@/features/sihirbaz/taslak', () => ({
 }));
 jest.mock('@/features/konaklama/sorgular', () => ({ useKonaklamalar: () => ({ data: [] }) }));
 jest.mock('@/components/mekan/MekanPaneli', () => ({ MekanPaneli: () => null }));
-jest.mock('@/components/sihirbaz/AdimIlOnerileri', () => ({ AdimIlOnerileri: () => null }));
 jest.mock('@/components/sihirbaz/AdimNereye', () => ({ AdimNereye: () => null }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 

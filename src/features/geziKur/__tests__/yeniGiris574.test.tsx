@@ -100,7 +100,6 @@ jest.mock('@/features/icerik/ilOnerileri', () => ({ ilSlugu: () => null, ilEsles
 jest.mock('@/features/sihirbaz/planUygula', () => ({ ...jest.requireActual<object>('@/features/sihirbaz/planUygula'), usePlaniUygula: () => mockMut, usePlanOnizlemeOnceligi: () => undefined }));
 jest.mock('@/features/sihirbaz/taslak', () => ({ ...jest.requireActual<object>('@/features/sihirbaz/taslak'), useTaslakSehri: () => mockMut, useTaslakTarihi: () => mockMut }));
 jest.mock('@/components/mekan/MekanPaneli', () => ({ MekanPaneli: () => null }));
-jest.mock('@/components/sihirbaz/AdimIlOnerileri', () => ({ AdimIlOnerileri: () => null }));
 jest.mock('@/components/sihirbaz/AdimOnerilenler', () => ({ AdimOnerilenler: () => null }));
 jest.mock('@/components/sihirbaz/PlanCubugu', () => ({ PlanCubugu: () => null }));
 jest.mock('@/components/sihirbaz/AdimNereye', () => {
