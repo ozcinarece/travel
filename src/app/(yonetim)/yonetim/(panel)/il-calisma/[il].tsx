@@ -7,6 +7,7 @@ import { MetinKutusu } from '@/components/yonetim/Form';
 import { MekanArama, type MekanKimligi } from '@/components/yonetim/gezi/MekanArama';
 import { IlDugme, IlSekmeleri, Rozet, SuzgecCipi, yCalisma } from '@/components/yonetim/il/IlCalismaOrtak';
 import { IlArastirma } from '@/components/yonetim/il/IlArastirma';
+import { IlAda } from '@/components/yonetim/il/IlAda';
 import { IlGeziler } from '@/components/yonetim/il/IlGeziler';
 import { IlIlgiAlanlari } from '@/components/yonetim/il/IlIlgiAlanlari';
 import { IlOnaylar } from '@/components/yonetim/il/IlOnaylar';
@@ -51,7 +52,7 @@ import { onayliKopyaSil, useYerFotoAdaylari, YER_FOTO_ADAYLARI } from '@/feature
 import { konumu } from '@/lib/konum';
 import { yazi } from '@/theme';
 
-type SekmeAnahtari = 'onaylar' | 'yerler' | 'ilgi' | 'geziler' | 'arastirma';
+type SekmeAnahtari = 'onaylar' | 'yerler' | 'ilgi' | 'geziler' | 'ada' | 'arastirma';
 
 /**
  * #1574 B2a (kanvas UX önerileri r57 `BO_v54_Yerler`, not `nBO54`): /yonetim/il-calisma/<il>. Başlıkta il adı, Taslak/Yayında
@@ -65,6 +66,7 @@ type SekmeAnahtari = 'onaylar' | 'yerler' | 'ilgi' | 'geziler' | 'arastirma';
  * #1574 B4 (`BO_v53_IlgiAlanlari`): İlgi alanları sekmesi; Soru 1 seçenekleri (aç/kapa), plana soktukları yerler, plan
  * kuralları ve açık alanlardan anında 3 günlük örnek plan.
  * #1574 B4b: Geziler'de "Örnek plandan" aynı planı taslak geziye çevirir.
+ * #1574 B6 (`BO_v53_3B`): 3B ada sekmesi; adası olan ilde sayfanın kendisi, olmayanda yer tutucu ve durum.
  */
 export default function IlCalismaSayfasi() {
   const { il: slug } = useLocalSearchParams<{ il: string }>();
@@ -281,6 +283,7 @@ export default function IlCalismaSayfasi() {
     { anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) },
     { anahtar: 'ilgi' as SekmeAnahtari, etiket: ilgiSorgu.data ? ty('ilCalisma.sekme.ilgi', { n: ilgiSorgu.data.length }) : ty('ilCalisma.sekme.ilgiSayisiz') },
     { anahtar: 'geziler' as SekmeAnahtari, etiket: geziSorgu.data ? ty('ilCalisma.sekme.geziler', { n: geziSorgu.data.length }) : ty('ilCalisma.sekme.gezilerSayisiz') },
+    { anahtar: 'ada' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.ada') },
     { anahtar: 'arastirma' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.arastirma') },
   ];
 
@@ -378,6 +381,8 @@ export default function IlCalismaSayfasi() {
                 ornekPlan={geziOrnekPlani}
               />
             )
+          ) : sekme === 'ada' ? (
+            <IlAda ilAdi={liste.il} slug={liste.il_slug} />
           ) : sekme === 'onaylar' ? (
             yerSorgu.isError || tanitimSorgu.isError || ilgiSorgu.isError || fotoSorgu.isError ? (
               <Aciklama>{ty('ilCalisma.onaylar.yuklenemedi')}</Aciklama>

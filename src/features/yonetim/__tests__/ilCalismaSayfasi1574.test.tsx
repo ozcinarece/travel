@@ -114,6 +114,10 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   tanitimOnayla: jest.fn(),
   ilgiAlaniKarar: jest.fn(),
 }));
+jest.mock('@/components/yonetim/il/IlAda', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { IlAda: ({ ilAdi, slug }: { ilAdi: string; slug: string }) => <Text testID="il-ada">{`${ilAdi}|${slug}`}</Text> };
+});
 jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
 jest.mock('@/features/yonetim/ilArastirmaSorgulari', () => ({
   ilArastirmaAnahtari: (s: string) => ['il-arastirma', s],
@@ -295,6 +299,17 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
       fireEvent.press(panel().getByRole('button', { name: 'Meltem Büryan Salonu: Elendi' }));
     });
     expect(panel().getByText('Meltem Büryan Salonu')).toBeTruthy();
+  });
+
+  it('#1574 B6: 3B ada sekmesi Geziler ile Araştırma arasında; ilin adı ve slug ile açılır', () => {
+    ciz();
+    const sekmeler = screen.getAllByRole('tab');
+    const i = sekmeler.findIndex((t) => within(t).queryByText('3B ada'));
+    expect(i).toBeGreaterThan(0);
+    expect(within(sekmeler[i - 1]).queryByText(/^Geziler/)).toBeTruthy();
+    expect(within(sekmeler[i + 1]).queryByText('Araştırma')).toBeTruthy();
+    fireEvent.press(sekmeler[i]);
+    expect(screen.getByTestId('il-ada').props.children).toBe('Bitlis|bitlis');
   });
 
   it('#1574 B3a: Araştırma sekmesinde başlat önce maliyeti sorar, sonra tek ili odakla kuyruğa yazar', async () => {

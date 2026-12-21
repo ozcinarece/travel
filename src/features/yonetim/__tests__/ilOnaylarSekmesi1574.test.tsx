@@ -123,6 +123,7 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   tanitimOnayla: (...a: unknown[]) => mockTanitim(...a),
   ilgiAlaniKarar: (...a: unknown[]) => mockIlgi(...a),
 }));
+jest.mock('@/components/yonetim/il/IlAda', () => ({ IlAda: () => null }));
 jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
 jest.mock('@/features/yonetim/ilArastirmaSorgulari', () => ({
   ilArastirmaAnahtari: (s: string) => ['il-arastirma', s],

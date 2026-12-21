@@ -879,7 +879,8 @@
       "onaylar": "Onaylar",
       "geziler": "Geziler · {n}",
       "gezilerSayisiz": "Geziler",
-      "arastirma": "Araştırma"
+      "arastirma": "Araştırma",
+      "ada": "3B ada"
     },
     "hepsi": "Hepsi · {n}",
     "durumSayi": "{durum} · {n}",
@@ -1221,6 +1222,28 @@
       "sigmayan": "{n} yer {gun} güne sığmadı.",
       "yenile": "Örnek planı yenile",
       "yuklenemedi": "İlgi alanları yüklenemedi."
+    },
+    "ada": {
+      "henuzYok": "{il} adası henüz yok",
+      "ornek": "Bolu örneği uygulamada (#1562). Yeni iller yavaş yavaş eklenecek.",
+      "durum": "Durum",
+      "satir": {
+        "sayfa": "Ada sayfası",
+        "tabela": "Bölge tabelaları",
+        "mevsim": "Mevsim görselleri",
+        "uygulama": "Uygulamada"
+      },
+      "var": "Var",
+      "yok": "Yok",
+      "sayfada": "Sayfada",
+      "acik": "Açık",
+      "kapali": "Kapalı",
+      "ekle": "Ekle",
+      "elle": "Ada sayfası şimdilik elle eklenir: public/ada/{slug}.html. BO'dan yükleme yakında.",
+      "ekleNot": "Tabelalar İlgi alanları ve ilçe kümelerinden gelir; ada yalnız kendi içeriğimizi gösterir (Google verisi yok).",
+      "yakinda": "Yakında",
+      "yakindaMetin": "Adayı içerik hattıyla üretmek (gerçek yükseklik verisi + boyanmış zemin). Şimdilik elle yüklenir.",
+      "sayfaBasligi": "{il} 3B ada sayfası"
     }
   }
 }
