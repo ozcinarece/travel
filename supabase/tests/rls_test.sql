@@ -10589,7 +10589,8 @@ select pg_temp.hata_bekle($$insert into public.il_ilgi_alani_yerleri (ilgi_alani
 select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 9, ' tarihi yapılar ')$$, '23505');
 insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values
   ('il-1574', 1, 'ilce_kumesi', 'Günler ilçe kümelerine göre', '{"kumeler": [["Merkez"], ["Ahlat", "Adilcevaz"]]}'),
-  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null);
+  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null),
+  ('il-1574b', 1, 'otel_ussu', 'Taslak ilin üssü', null);
 select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin) values ('il-1574', 3, 'hava', 'X')$$, '23514');
 select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values ('il-1574', 3, 'diger', 'X', '[1]')$$, '23514');
 -- Taslak il: okuma fonksiyonları boş döner.
@@ -10626,7 +10627,7 @@ begin
      and (public.il_otel_usleri_oku('il-1574') -> 0 ->> 'metin') = 'Otel üssü önerisi: Tatvan',
     '#1574 otel üssü: yayındaki ilde yalnız otel_ussu kuralı döner (ilçe kümesi dönmez)';
   assert public.il_otel_usleri_oku('il-1574b') = '[]'::jsonb and public.il_otel_usleri_oku('yok') = '[]'::jsonb,
-    '#1574 otel üssü: taslak ya da olmayan il boş';
+    '#1574 otel üssü: taslak ilin (kuralı olsa da) ya da olmayan ilin üsleri boş';
   assert not exists (select 1 from public.il_oneriler where il_slug = 'il-1574' and ad = 'Küçük cami'),
     '#1574 B1: aday yer uygulamanın öneri listesinde görünmez';
 end $$;

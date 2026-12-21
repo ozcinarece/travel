@@ -5,7 +5,9 @@
 --
 -- `il_tanitimi_oku` gibi: yalnız YAYINDAKİ il listesi (`il_listeleri.yayinda`); taslak ya da olmayan ilde `[]`. Yalnız
 -- `tur = 'otel_ussu'`; ilçe kümesi, mevsim, yemek ve diğer kurallar bu yoldan dönmez. Tablo yine yalnız admin (RLS değişmez).
--- `ayrinti` biçimini gezi yaratıcı (#1570) tanımlar; bu fonksiyon olduğu gibi döndürür.
+-- `ayrinti` biçimini gezi yaratıcı (#1570) tanımlar; bu fonksiyon olduğu gibi döndürür. Herkese açık olduğu için otel üssü
+-- kuralının `metin` ve `ayrinti`'sine iç not ya da Google içeriği (otel adı, puanı) yazılmaz; yalnız ilçe/semt gibi kendi verimiz.
+-- Plan kurallarında onay adımı yok (B1): admin eklediği an, il yayındaysa uygulamaya geçer.
 --
 -- Google verisi yok (kendi metnimiz). Yeni Google isteği yok. Yalnız fonksiyon, `grant`/`revoke`, `comment`; veri değişmez.
 create function public.il_otel_usleri_oku(p_il text) returns jsonb
