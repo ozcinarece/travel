@@ -873,7 +873,8 @@
     "ilYok": "Bu ilin listesi yok. İl çalışma alanından bir il seç.",
     "kaydedilemedi": "Değişiklik kaydedilemedi, tekrar dene.",
     "sekme": {
-      "yerler": "Yerler · {n}"
+      "yerler": "Yerler · {n}",
+      "onaylar": "Onaylar"
     },
     "hepsi": "Hepsi · {n}",
     "durumSayi": "{durum} · {n}",
@@ -958,6 +959,82 @@
       "acErisim": "{il} çalışma alanını aç"
     },
     "kirinti": "İl çalışma alanı ›",
-    "yukleniyor": "Yükleniyor…"
+    "yukleniyor": "Yükleniyor…",
+    "ozetOnay": "{n} yer · {m} onay bekliyor",
+    "onaylar": {
+      "cip": {
+        "yer": "Yeni yer",
+        "foto": "Fotoğraf",
+        "tanitim": "Tanıtım",
+        "ilgi": "İlgi alanı"
+      },
+      "baslik": {
+        "yer": "Yeni yerler",
+        "foto": "Fotoğraflar · {n} yer",
+        "tanitim": "Tanıtım",
+        "ilgi": "İlgi alanları"
+      },
+      "dahaFazla": "{n} tane daha ›",
+      "dahaAz": "Daha az göster",
+      "yayinNotuTaslak": "Onayladığın her şey \"Uygulamada yayınla\" ile birlikte uygulamaya geçer",
+      "yayinNotuYayinda": "Bu il yayında: onayladığın her şey hemen uygulamaya geçer",
+      "bos": "Bu ilde bekleyen onay yok.",
+      "suzgecBos": "Bu süzgeçte bekleyen onay yok.",
+      "yuklenemedi": "Onaylar yüklenemedi. Sayfayı yenile.",
+      "durumDugme": {
+        "oneri": "Öneri",
+        "aday": "Aday",
+        "elendi": "Ele"
+      },
+      "onayla": "Onayla",
+      "reddet": "Reddet",
+      "duzenle": "Düzenle",
+      "vazgec": "Vazgeç",
+      "vazgecErisim": "{alan}: düzenlemeyi bırak",
+      "topluOnay": "Her yerde ilk adayı onayla",
+      "topluOnaySoru": "{n} yerde ilk aday onaylansın mı? Önizlemesi açılmayan yer atlanır.",
+      "topluOnayYok": "Önizlemesi açılan aday yok; biraz bekleyip tekrar dene.",
+      "topluOnayHata": "{n} yerde onay yapılamadı, tekrar dene.",
+      "fotoOnaylaErisim": "{ad}: seçili fotoğrafı onayla",
+      "alan": {
+        "tema": "Tema",
+        "ideal_sure": "İdeal süre",
+        "bolge": "Bölge",
+        "havalimani": "Havalimanı",
+        "iyi_aylar": "İyi aylar",
+        "mevsim_notu": "Mevsim notu",
+        "one_cikan": "Öne çıkan"
+      },
+      "tanitimOnaylaErisim": "{alan}: onayla",
+      "tanitimDuzenleErisim": "{alan}: düzenle",
+      "gun": "{n} gün",
+      "gunEtiket": "Gün (1–14)",
+      "notEtiket": "Not",
+      "temaYerTutucu": "Virgülle ayır: Doğa ve göller, Tarih",
+      "gecersiz": "Bu değer kaydedilemez: uzunluğu ve biçimi kontrol et.",
+      "mevsim": {
+        "ilkbahar": "İlkbahar",
+        "sonbahar": "Sonbahar",
+        "kis": "Kış"
+      },
+      "ay": {
+        "0": "ocak",
+        "1": "şubat",
+        "2": "mart",
+        "3": "nisan",
+        "4": "mayıs",
+        "5": "haziran",
+        "6": "temmuz",
+        "7": "ağustos",
+        "8": "eylül",
+        "9": "ekim",
+        "10": "kasım",
+        "11": "aralık"
+      },
+      "yerSayisi": "{n} yer",
+      "ilgiOnaylaErisim": "{ad} ilgi alanını onayla",
+      "ilgiReddetErisim": "{ad} ilgi alanını reddet (kapanır, uygulamada çıkmaz)",
+      "ilgiReddetSoru": "\"{ad}\" ilgi alanı kapatılsın mı? Kayıt durur, uygulamada çıkmaz."
+    }
   }
 }
