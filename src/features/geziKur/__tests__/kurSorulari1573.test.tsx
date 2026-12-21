@@ -19,6 +19,7 @@ import {
   varsayilanTercihler,
   type IlgiAlani,
   type IlgiYeri,
+  otelEtiketleri,
 } from '@/features/geziKur/kurTercihleri';
 import { oncekiAdim, sonrakiAdim, TM_ADIMLARI } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
@@ -151,6 +152,16 @@ describe('#1573 tempo ve molalar', () => {
 });
 
 describe('#1573 KK3 otel', () => {
+  it('Ürün kararı: "Göl manzaralı" yalnız ilin göl ilgi alanı varsa', () => {
+    expect(otelEtiketleri([{ ad: 'Tarihi çarşı' }, { ad: 'Doğa yürüyüşü' }])).not.toContain('gol_manzarali');
+    expect(otelEtiketleri([])).not.toContain('gol_manzarali');
+    expect(otelEtiketleri([{ ad: 'Sapanca Gölü kıyısı' }])).toContain('gol_manzarali');
+    expect(otelEtiketleri([{ ad: 'GÖLLER' }])).toContain('gol_manzarali');
+    expect(otelEtiketleri([{ ad: 'Tarih' }])).toHaveLength(7);
+    render(<AdimOtel otel={[]} onOtel={jest.fn()} us="merkez" onUs={jest.fn()} il="Deneme" etiketler={otelEtiketleri([{ ad: 'Tarih' }])} />);
+    expect(screen.queryByTestId('otel-gol_manzarali')).toBeNull();
+    expect(screen.getByTestId('otel-luks')).toBeTruthy();
+  });
   it('etiketler çoklu, üs tek seçim (ilin merkezi ya da "Otelim var")', () => {
     const onOtel = jest.fn();
     const onUs = jest.fn();

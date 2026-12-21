@@ -19,7 +19,7 @@ import { Buton } from '@/components/ui/Buton';
 import { davetHataMetni, useDavetGonder } from '@/features/davet/uygulamaIci';
 import { aramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
-import { degistir, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, useIlgiAlanlari, useKurTercihleriKaydet, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
+import { degistir, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, otelEtiketleri, useIlgiAlanlari, useKurTercihleriKaydet, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { ilEslesmesi, ilYeriEklemeMekani, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { ILLER } from '@/features/icerik/ilTablosu';
@@ -578,7 +578,9 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
     setHazirlaniyor(true);
     setHata(null);
     try {
-      await tercihKaydet.mutateAsync({ seyahatId: tripId, tercih });
+      // Görünmeyen etiket (ör. göl ilgi alanı olmayan ilde "Göl manzaralı") kaydedilmez.
+      const gorunen = otelEtiketleri(ilgiAlanlari.data ?? []);
+      await tercihKaydet.mutateAsync({ seyahatId: tripId, tercih: { ...tercih, otel: tercih.otel.filter((x) => gorunen.includes(x)) } });
       const yerler = mutlakaYerleri(ilgiAlanlari.data ?? [], tercih.ilgi_alanlari);
       const once = await mekanlar.refetch();
       const listede = new Set((once.data ?? []).map((m) => m.place_id));
@@ -723,6 +725,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
           us={tercih.us}
           onUs={(us) => setTercih((o) => ({ ...o, us }))}
           il={tmIlAdi}
+          etiketler={otelEtiketleri(ilgiAlanlari.data ?? [])}
         />
       </AdimKabugu>
     );
