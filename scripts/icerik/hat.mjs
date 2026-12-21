@@ -1272,7 +1272,8 @@ async function ilArastirma() {
   if (istek.is === 'al') {
     const acik = acikAnahtarAl(ham);
     const r = jsonAl((await sql(`select ${arastirmaCagrisi(istek)} as r`))[0].r);
-    await sifreliYaz({ zaman: new Date().toISOString(), istek: r ?? null }, acik);
+    // Kuyruk boşsa şifreli dosya yazılmaz: iş akışı geçici dal açmaz (saatlik turda boş dal birikmez).
+    if (r) await sifreliYaz({ zaman: new Date().toISOString(), istek: r }, acik);
     const satir = r ? [`istek alındı · il ${r.il_slug} · istek ${r.istek_id} · 1. adım`, `şifreli istek: icerik-sonuc/${ortam.GITHUB_RUN_ID}`] : ['kuyruk boş (ya da bir il çalışıyor)'];
     duyuru('notice', 'Araştırma kuyruğu', satir);
     return;

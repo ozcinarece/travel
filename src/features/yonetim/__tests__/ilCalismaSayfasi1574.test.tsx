@@ -335,7 +335,7 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
     await act(async () => {
       fireEvent.press(baslat);
     });
-    expect(screen.getByText('Bu ay 10 il araştırıldı. Yeni il araştırması gelecek ay açılır.')).toBeTruthy();
+    expect(screen.getByText('Bu ay 10 il için araştırma açıldı. Bu ay araştırılan illeri yeniden isteyebilirsin; yeni il gelecek ay.')).toBeTruthy();
   });
 
   it('#1574 B3a: maliyet onayı verilmezse istek yazılmaz', async () => {

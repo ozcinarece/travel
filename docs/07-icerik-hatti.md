@@ -152,7 +152,8 @@ yoktur. Köprü yine `icerik.yml`'dir (`islem=il-arastirma`); BO'dan iş akış�
 girmez.
 
 **Tavan ve sıra (veritabanında):** bir turda tek il (aynı anda tek çalışan istek), aynı il için 24 saatte bir, ayda en çok
-10 il (İstanbul ayı; hatayla biten sayılmaz; tavan dolunca BO "Bu ay 10 il araştırıldı" der). 81 il birden istenemez. 3 saattir
+10 il (İstanbul ayı; sıradaki ve çalışan istek sayılır, hatayla biten sayılmaz; bu ay araştırılmış il yeniden istenebilir;
+tavan dolunca BO "Bu ay 10 il için araştırma açıldı" der). 81 il birden istenemez. 3 saattir
 `calisiyor` kalan istek bir sonraki `al`'da `hata` (yarıda) olur.
 
 **Editörün her turu** (`<A>` = `gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches`; her
@@ -161,17 +162,19 @@ girmez.
 0. Açık anahtarı al (`node scripts/icerik/anahtar.mjs`).
 1. **Al (adım 1 · İl kimliği):** `<A> -f ref=main -f 'inputs[islem]=il-arastirma' -f 'inputs[istek]={"is":"al","acik_anahtar":"<base64>"}'`.
    Duyuru "kuyruk boş" ise tur biter (masaya yazılmaz). Değilse duyuruda il slug'ı ve `istek_id`; odak ve Ece'nin notu
-   şifreli dalda: `node scripts/icerik/coz.mjs <run_id> --cikti <repo dışı klasör>`. Not yalnız oturumda kalır; loga,
-   commit'e, PR'a yazılmaz.
+   şifreli dalda: `node scripts/icerik/coz.mjs <run_id> --cikti <repo dışı klasör>` (dalı da siler; silinemezse
+   `temizle` + run id). Not yalnız oturumda kalır; loga, commit'e, PR'a yazılmaz. Kuyruk boşsa dal açılmaz.
 2. **Aday yerler (adım 2):** `osm` (il merkezi, ücretsiz) + ilin mevcut listesi (`icerik/iller/<il>.json`, BO'daki liste) +
    kaynak okuma. Odak varsa (yemek, ilçeler, müze, kış) oraya ağırlık. Süz: konaklama, alt kayıt, il dışı elenir. Sonra
    `<A> … -f 'inputs[istek]={"is":"adim","istek_id":"<id>","adim":2,"aday":<N>}'` (`aday` = BO başlığındaki "N aday yer").
 3. **Yer ayrıntıları (adım 3):** her aday için kategori, amaçlar, ilçe ve **kendi cümlemizle** `neden` (≤ 90). Kaynak
    metni ve fotoğrafı kopyalanmaz; yalnız bağlantı (tanıtım `kaynaklar`'ı). İlerleme: `{"is":"adim","istek_id":"<id>","adim":3,"sayac":k,"toplam":N}`
    (gerekirse birkaç kez).
-4. **Konum eşleme (adım 4):** OSM kimliği adaydan gelir; `place_id` için `arastir` `kimlik` (IDs Only, ücretsiz; ≤ 80).
-   `puan` (ücretli) bu akışta istenmez. İlerleme `adim: 4` + `sayac/toplam`. OSM'si olmayan yer konumsuz yazılır, BO'da
-   "konum doğrulanamadı" olarak çıkar; Google konum isteği yapılmaz.
+4. **Konum eşleme (adım 4):** OSM kimliği adaydan gelir; `place_id` için `arastir` `kimlik` (IDs Only, ücretsiz; ≤ 80),
+   her sorgu OSM konumuyla ve `yaricap_m: 100`. Google ilk sırada başka bir işletme döndürebilir (#1442): ad uymuyorsa ya da
+   alan büyükse `place_id` yazılmaz (OSM yeter). `puan` (ücretli) bu akışta istenmez. İlerleme `adim: 4` + `sayac/toplam`.
+   OSM'si olmayan yer konumsuz yazılır, BO'da "konum doğrulanamadı" olarak çıkar; Google konumu istenmez (Ece haritadan
+   işaretler ya da öneriye aldığı yayındaki ilde `il_google_konum_isaretle`, #984).
 5. **İlgi alanları (adım 5):** Kur Soru 1 seçenekleri (≤ 12; ad ≤ 40, açıklama ≤ 80) ve her birinin yerleri
    (`mutlaka` / `tercihen` / `yer_kalirsa`); tanıtım taslağı (tema, ideal_sure, bolge, havalimani, iyi_aylar, mevsim_notu;
    biçim B1 `il_tanitim_degeri_gecerli`, kaynaklar yalnız https). `one_cikan`'ı Ece seçer, dosyaya konmaz. `adim: 5`.
@@ -186,8 +189,10 @@ girmez.
 ilde de çalışır). `icerik_il_arastirma_yaz`:
 - yer: aynı OSM kimliği ya da aynı `place_id` listede varsa dokunulmaz (Ece'nin Öneri / Aday / Ele kararı, fotoğrafları,
   ilgi alanı eşlemesi ve BO düzenlemesi kalır); yoksa sona **Yeni** durumunda eklenir (uygulamada görünmez, Onaylar'a düşer);
-- tanıtım: yalnız `taslak` ve `kaynaklar` yazılır, `onayli` değişmez;
-- ilgi alanı: aynı adda varsa dokunulmaz; yoksa `bekliyor` açılır ve yerleri (OSM ya da `place_id` ile) eşlenir.
+- tanıtım: yalnız `taslak` ve `kaynaklar` yazılır (kaynak verilmezse var olanlar kalır), `onayli` değişmez; BO'da onaylanmamış
+  bir taslak varsa yeni araştırma onu değiştirir (B1 kuralı);
+- ilgi alanı: aynı adda varsa dokunulmaz; yoksa `bekliyor` açılır ve yerleri (OSM ya da `place_id` ile; Elendi yer
+  eşlenmez) eşlenir.
 Dönüş ve duyuru yalnız sayı.
 
 **Dosya** (`icerik/arastirma/<il>.json`; Google alanı yok — ad, puan, adres, saat, fotoğraf, konum yazılmaz):
@@ -216,6 +221,9 @@ Sınırlar: yer ≤ 80 (her biri `osm` ya da `place_id`), ilgi alanı ≤ 12, il
 **Maliyet (il başına):** araştırma (AI) **ek ücret yok (Claude planı içinde)** · Overpass 0 $ · Google kimlik (IDs Only)
 ücretsiz · Google puan/detay/konum istenmez → **0 $**. BO kartındaki "Google konum ~0,05 $" üst sınırdır; bu akış OSM'siz yere
 Google konumu istemez.
+
+**Güvenlik notu:** editör oturumu `icerik.yml`'i saatte bir tetikler (repoda yeni zamanlanmış iş akışı yok; mevcut Hat
+adımı ve `SUPABASE_ACCESS_TOKEN`, yeni secret yok). `al` şifreli sonucu geçici dala koyar (git kimliği yalnız bu işte).
 
 
 ## 2. Plan dosyası

@@ -1168,7 +1168,7 @@
       "bekliyor": "Sıra bekliyor. Editör kuyruğa saatte bir bakar; araştırma başlayınca adımlar burada ilerler.",
       "bugun": "Bugün araştırıldı. Yeniden araştırma 24 saat sonra açılır.",
       "baslatilamadi": "Araştırma başlatılamadı, tekrar dene.",
-      "tavan": "Bu ay 10 il araştırıldı. Yeni il araştırması gelecek ay açılır.",
+      "tavan": "Bu ay 10 il için araştırma açıldı. Bu ay araştırılan illeri yeniden isteyebilirsin; yeni il gelecek ay.",
       "yuklenemedi": "Araştırma durumu yüklenemedi. Sayfayı yenile.",
       "hata": {
         "yarida": "Araştırma yarıda kesildi.",

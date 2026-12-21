@@ -26,7 +26,7 @@ on:
         required: false
         type: string
       kuru:
-        description: 'yer-foto-oneri: yalnız aday sayısını yazar · il-kimlik dar yazım: fark listesini yazar, yazmaz · yukle/il/sil/osm-esle/kapak-oneri/il-arastirma yaz: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
+        description: 'yer-foto-oneri: yalnız aday sayısını yazar · il-kimlik dar yazım: fark listesini yazar, yazmaz · yukle/il/sil/osm-esle/kapak-oneri/il-arastirma yaz: her şeyi dener, yazmaz (il-arastirma al, adim ve bitir kurudan bağımsız istek satırını yazar) · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
         default: true
         type: boolean
 
@@ -50,8 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Git kimliği yalnız dal işlemlerinde (osm, arastir, il-arastirma, temizle) kalır.
-          persist-credentials: ${{ inputs.islem == 'osm' || inputs.islem == 'arastir' || inputs.islem == 'il-arastirma' || inputs.islem == 'temizle' }}
+          # Git kimliği yalnız dal işlemlerinde (osm, arastir, il-arastirma al, temizle) kalır.
+          persist-credentials: ${{ inputs.islem == 'osm' || inputs.islem == 'arastir' || (inputs.islem == 'il-arastirma' && contains(inputs.istek, '"al"')) || inputs.islem == 'temizle' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -116,7 +116,7 @@ jobs:
           ISLEM: ${{ inputs.islem }}
           CIKTI: ${{ runner.temp }}/sonuc.enc
         run: |
-          if [ ! -f "$CIKTI" ]; then echo "şifreli sonuç yok"; exit 0; fi
+          if [ "$ISLEM" = "il-arastirma" ] && [ ! -f "$CIKTI" ]; then echo "şifreli sonuç yok (kuyruk boş ya da al değil)"; exit 0; fi
           dal="icerik-sonuc/${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -11028,6 +11028,7 @@ delete from public.il_listeleri where il_slug = 'kuyruk-1574';
 do $$ begin
   assert not exists (select 1 from public.yer_foto_istekleri where oneri_id::text like '15740000-0000-4000-8000-0000000000d%'), '#1574 B2d: yer silinince istek gider';
 end $$;
+delete from auth.users where id = :U1574Q;
 
 -- ---------------------------------------------------------------- #1574 B3a: "Araştırmayı başlat" kuyruğu (il_arastirma_istekleri)
 \set U1574R '''15740000-0000-4000-8000-0000000000e0'''
@@ -11143,10 +11144,10 @@ delete from auth.users where id = :U1574R;
 -- ---------------------------------------------------------------- #1574 B3b: kuyruğu editör işler (#1592 A)
 insert into public.il_listeleri (il_slug, il, yayinda) values ('kuyruk-1574', 'Kuyruk İli', true);
 insert into public.il_listeleri (il_slug, il) select 'tavan-1574-' || n, 'Tavan ' || n from generate_series(1, 10) n;
-insert into public.il_oneriler (il_slug, sira, ad, kategori, osm, lat, lng, konum_kaynagi, yer_durumu)
-  values ('kuyruk-1574', 1, 'Eski Kale', 'tarih', 'way/1574001', 38.4, 42.1, 'osm', 'oneri'),
-         ('kuyruk-1574', 2, 'Küçük Cami', 'tarih', 'node/1574002', 38.41, 42.11, 'osm', 'aday'),
-         ('kuyruk-1574', 3, 'Elenen Yer', 'doga', null, null, null, null, 'elendi');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, osm, lat, lng, konum_kaynagi, yer_durumu, merkeze_km)
+  values ('kuyruk-1574', 1, 'Eski Kale', 'tarih', 'way/1574001', 38.4, 42.1, 'osm', 'oneri', 0.5),
+         ('kuyruk-1574', 2, 'Küçük Cami', 'tarih', 'node/1574002', 38.41, 42.11, 'osm', 'aday', 1.2),
+         ('kuyruk-1574', 3, 'Elenen Yer', 'doga', null, null, null, null, 'elendi', null);
 update public.il_oneriler set place_id = 'ChIJ1574elenen0' where il_slug = 'kuyruk-1574' and ad = 'Elenen Yer';
 insert into public.il_tanitim (il_slug, alan, taslak, onayli) values ('kuyruk-1574', 'bolge', '"Eski taslak"', '"Onaylı bölge"');
 insert into public.il_ilgi_alanlari (il_slug, sira, ad, durum) values ('kuyruk-1574', 1, 'Tarih', 'onayli');
@@ -11215,13 +11216,15 @@ begin
       jsonb_build_object('ad', 'Göller', 'aciklama', 'Kıyı ve manzara', 'yerler', jsonb_build_array(
         jsonb_build_object('osm', 'node/1574010', 'oncelik', 'mutlaka'),
         jsonb_build_object('osm', 'node/1574002', 'oncelik', 'yer_kalirsa'),
-        jsonb_build_object('osm', 'node/9999999', 'oncelik', 'tercihen'))))));
+        jsonb_build_object('osm', 'node/9999999', 'oncelik', 'tercihen'),
+        jsonb_build_object('place_id', 'ChIJ1574elenen0', 'oncelik', 'tercihen'))))));
   assert r = '{"il_slug": "kuyruk-1574", "yer_yeni": 2, "yer_korunan": 2, "yer_konumsuz": 1, "tanitim": 2, "ilgi_yeni": 1,
-               "ilgi_korunan": 1, "ilgi_yer": 2, "ilgi_eslesmeyen": 1}'::jsonb, '#1574 B3b: sayılar ' || r::text;
+               "ilgi_korunan": 1, "ilgi_yer": 2, "ilgi_eslesmeyen": 2}'::jsonb, '#1574 B3b: sayılar ' || r::text;
   assert (select string_agg(ad || ':' || durum, ',' order by sira) from public.il_oneriler where il_slug = 'kuyruk-1574')
          = 'Eski Kale:oneri,Küçük Cami:aday,Elenen Yer:elendi,Göl Kıyısı:yeni,Konumsuz Han:yeni', '#1574 B3b: kararlar korunur, yeni sona';
   assert (select not gorunur and konum_kaynagi = 'osm' and not konum_dogrulanamadi and google_fetched_at is null and neden = 'Gün batımı'
-            from public.il_oneriler where osm = 'node/1574010'), '#1574 B3b: yeni yer OSM konumlu, görünmez';
+                 and merkeze_km is not null
+            from public.il_oneriler where osm = 'node/1574010'), '#1574 B3b: yeni yer OSM konumlu, merkeze uzaklığı var, görünmez';
   assert (select konum_dogrulanamadi and lat is null and konum_kaynagi is null from public.il_oneriler where place_id = 'ChIJ1574konumsuz'),
     '#1574 B3b: konumsuz yer işaretli';
   assert (select taslak = '"Yeni bölge"' and onayli = '"Onaylı bölge"' and kaynaklar = array['https://example.org/il']
@@ -11232,6 +11235,9 @@ begin
             from public.il_ilgi_alani_yerleri y join public.il_ilgi_alanlari a on a.id = y.ilgi_alani_id join public.il_oneriler o on o.id = y.oneri_id
            where a.il_slug = 'kuyruk-1574' and a.ad = 'Göller' and a.durum = 'bekliyor') = 'Göl Kıyısı:mutlaka,Küçük Cami:yer_kalirsa',
     '#1574 B3b: yeni ilgi alanı bekliyor, yerleri eşlendi';
+  r := public.icerik_il_arastirma_yaz(id1, '{"tanitim": {"bolge": {"deger": "Daha yeni bölge"}}}');
+  assert (select taslak = '"Daha yeni bölge"' and kaynaklar = array['https://example.org/il'] from public.il_tanitim
+           where il_slug = 'kuyruk-1574' and alan = 'bolge'), '#1574 B3b: kaynak verilmeyince var olan bağlantı kalır';
   -- İkinci yazım (ör. adım adım): aynı yerler yeniden eklenmez.
   r := public.icerik_il_arastirma_yaz(id1, jsonb_build_object('yerler', jsonb_build_array(
     jsonb_build_object('ad', 'Göl Kıyısı', 'kategori', 'doga', 'osm', 'node/1574010'))));

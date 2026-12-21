@@ -9,16 +9,16 @@
 --    (`icerik_il_taslak_yukle` kullanılmaz): var olan yer (aynı OSM kimliği ya da aynı place_id) olduğu gibi kalır; Ece'nin
 --    Öneri / Aday / Ele kararı, fotoğrafları, ilgi alanı eşlemeleri ve BO düzenlemeleri korunur. Yayındaki ilde de çalışır
 --    (yeni satır `yeni` durumunda, uygulamada görünmez).
---    - `yerler` (≤ 80): yeni yer `yer_durumu = 'yeni'`; konum yalnız OSM'den (`konum_kaynagi = osm`), konumsuz yer
---      `konum_dogrulanamadi`. Sıra listenin sonuna.
---    - `tanitim`: alan başına `taslak` ve `kaynaklar` (yalnız bağlantı); `onayli`'ya dokunulmaz. `one_cikan` araştırmadan
+--    - `yerler` (≤ 80): yeni yer `yer_durumu = 'yeni'`; konum yalnız OSM'den (`konum_kaynagi = osm`, `merkeze_km` türetilir),
+--      konumsuz yer `konum_dogrulanamadi` (Google konumu istenmez). Sıra listenin sonuna.
+--    - `tanitim`: alan başına `taslak` ve `kaynaklar` (yalnız bağlantı; boşsa var olanlar kalır); `onayli`'ya dokunulmaz. `one_cikan` araştırmadan
 --      gelmez (Ece seçer).
 --    - `ilgi_alanlari` (≤ 12): aynı adda ilgi alanı varsa dokunulmaz; yoksa `bekliyor` açılır ve yerleri (OSM ya da place_id
---      ile, aynı ilden) eşlenir.
+--      ile, aynı ilden, Elendi yer eşlenmez) eşlenir.
 --    Döner yalnız sayılar. Google verisi yok: place_id, OSM kimliği ve konumu, editörün kendi metni.
 --
 -- Yetki: `icerik_il_arastirma_yaz` yalnız postgres (anon, authenticated, service_role çalıştıramaz). RLS değişmedi. Veri
--- silen ya da var olan satırı güncelleyen ifade yok: fonksiyon (yeniden) tanımı, `grant`/`revoke`, `comment`.
+-- silen ya da var olan satırı güncelleyen ifade yok (migration'da çalışan): fonksiyon (yeniden) tanımı, `grant`/`revoke`, `comment`.
 
 create or replace function public.il_arastirma_iste(p_il text, p_odak text[] default '{}', p_not text default null) returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -78,6 +78,7 @@ declare
   v_ilgi_yer integer := 0;
   v_eslesmeyen integer := 0;
   v_yer_sira integer;
+  v_yeni_idler uuid[] := '{}';
 begin
   select i.il_slug into v_il from public.il_arastirma_istekleri i where i.id = p_istek and i.durum = 'calisiyor' for update;
   if not found then
@@ -124,12 +125,19 @@ begin
     values (v_il, v_yer_sira, btrim(v_y ->> 'ad'), v_y ->> 'kategori', public.amac_dizisi(coalesce(v_y -> 'amaclar', '[]')),
             nullif(btrim(v_y ->> 'ilce'), ''), nullif(btrim(v_y ->> 'neden'), ''), v_y ->> 'osm', v_y ->> 'place_id',
             (v_y ->> 'lat')::double precision, (v_y ->> 'lng')::double precision,
-            case when v_y ->> 'lat' is not null then 'osm' end, 'yeni', v_y ->> 'lat' is null);
+            case when v_y ->> 'lat' is not null then 'osm' end, 'yeni', v_y ->> 'lat' is null)
+    returning id into v_oneri;
+    v_yeni_idler := v_yeni_idler || v_oneri;
     v_yer_yeni := v_yer_yeni + 1;
     if v_y ->> 'lat' is null then
       v_konumsuz := v_konumsuz + 1;
     end if;
   end loop;
+
+  -- Yükleme işaretiyle `il_oneri_merkeze_km` eklemede durur; konumlu yeni yerlerde merkeze uzaklık burada türetilir
+  -- (aynı konum yeniden yazılır, tetikleyici hesaplar). Konumsuz place_id'li yer `google_30g` işaretlenmez: Google konumu
+  -- istenmez, Ece BO'da haritadan işaretler ya da öneriye alınca `il_google_konum_isaretle` (docs/07).
+  update public.il_oneriler o set lat = o.lat where o.id = any (v_yeni_idler) and o.lat is not null;
 
   -- ── Tanıtım: yalnız taslak ve kaynaklar ────────────────────────────────────────────────────────────────────────────
   for v_t in select k, v from jsonb_each(coalesce(p_veri -> 'tanitim', '{}')) as t(k, v) loop
@@ -144,7 +152,10 @@ begin
     insert into public.il_tanitim as t (il_slug, alan, taslak, kaynaklar)
     values (v_il, v_t.k, v_t.v -> 'deger',
             coalesce((select array_agg(e) from jsonb_array_elements_text(v_t.v -> 'kaynaklar') e), '{}'))
-    on conflict (il_slug, alan) do update set taslak = excluded.taslak, kaynaklar = excluded.kaynaklar;
+    -- Kaynak verilmediyse var olan bağlantılar kalır (onaylı değerin kaynağı silinmez).
+    on conflict (il_slug, alan) do update
+      set taslak = excluded.taslak,
+          kaynaklar = case when cardinality(excluded.kaynaklar) > 0 then excluded.kaynaklar else t.kaynaklar end;
     v_tanitim := v_tanitim + 1;
   end loop;
 
@@ -174,9 +185,10 @@ begin
       end if;
       select o.id into v_oneri from public.il_oneriler o
        where o.il_slug = v_il
+         and o.durum <> 'elendi'
          and ((v_ay ->> 'osm' is not null and o.osm = v_ay ->> 'osm')
-              or (v_ay ->> 'osm' is null and v_ay ->> 'place_id' is not null and o.place_id = v_ay ->> 'place_id'))
-       order by o.sira limit 1;
+              or (v_ay ->> 'place_id' is not null and o.place_id = v_ay ->> 'place_id'))
+       order by (o.osm is not distinct from v_ay ->> 'osm') desc, o.sira limit 1;
       if v_oneri is null or exists (select 1 from public.il_ilgi_alani_yerleri x where x.ilgi_alani_id = v_id and x.oneri_id = v_oneri) then
         v_eslesmeyen := v_eslesmeyen + 1;
         continue;

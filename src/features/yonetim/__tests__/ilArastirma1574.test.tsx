@@ -108,7 +108,7 @@ describe('#1574 B3a Araştırma sekmesi', () => {
   });
   it('#1574 B3b: aylık tavan metni', () => {
     ciz({ hata: true, tavan: true });
-    expect(screen.getByText('Bu ay 10 il araştırıldı. Yeni il araştırması gelecek ay açılır.')).toBeTruthy();
+    expect(screen.getByText('Bu ay 10 il için araştırma açıldı. Bu ay araştırılan illeri yeniden isteyebilirsin; yeni il gelecek ay.')).toBeTruthy();
     expect(screen.queryByText('Araştırma başlatılamadı, tekrar dene.')).toBeNull();
   });
 });
