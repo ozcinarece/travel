@@ -588,8 +588,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // #1440 KK2: süre yalnız bırakmadan ölçülür (`sure_ms`: bırakış → ilk görünür değişiklik, `tamam_ms`: sayfa yerine oturdu);
     // koşu 28'deki 3.937 ms'nin neredeyse tamamı betiğin kendi parmak hareketiydi (~70 adım × 25 ms + CDP gidiş-dönüşü). Parmak
     // hedefe varmadan bırakılır (`birakmaUst`): sayfa en yakın yüksekliğe kendisi oturur (KK1). "+ Ekle"den sonraki güne yerleştir
-    // bildirimi sekme çubuğunun 12 pt üstünde, kısa sayfanın başlığının üstündedir; açıkken dokunuş sayfaya değil bildirime gider.
-    // Önce kapanması beklenir, beklenen süre adımın notuna yazılır.
+    // bildirimi sekme çubuğunun 12 pt üstünde, kısa sayfanın başlığının üstündedir. #1459 KK3: "N. güne eklendi" halinde bildirim
+    // dokunuşu geçirir (#1440, `pointer-events: none`); betik beklemeden sürükler, böylece o düzeltme koşuda gerçekten sınanır.
+    // Yalnız soru halinde (Geri al, gün kutuları: dokunuşu bildirim alır) kapanması beklenir, beklenen süre adımın notuna yazılır.
     const alanKutusu = () => page.getByTestId('harita-liste').boundingBox();
     const halOku = async () => {
       const a = await alanKutusu();
@@ -639,7 +640,13 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     };
     const sayfayiGetir = async (hedef: 'kisa' | 'yarim' | 'tam') => {
       const bildirimT0 = Date.now();
-      await page.getByTestId('gune-yerlestir-bildirimi').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+      const bildirim = page.getByTestId('gune-yerlestir-bildirimi').filter({ visible: true });
+      const durum = await bildirim
+        .evaluateAll((el) => ({ acik: el.length > 0, soruyor: el.some((d) => getComputedStyle(d).pointerEvents !== 'none') }))
+        .catch(() => ({ acik: false, soruyor: false }));
+      if (durum.soruyor) await bildirim.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+      // #1459 KK3: "eklendi" bildirimi açıkken sürüklendiyse notta görünür (koşu düzeltmeyi gerçekten sınadı mı).
+      const eklendiAcik = durum.acik && !durum.soruyor;
       const bildirimMs = Date.now() - bildirimT0;
       const ilk = await sayfa.boundingBox();
       const once = await halOku();
@@ -673,7 +680,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const sonra = await sayfa.boundingBox();
       // Tutamağın erişilebilir metni bölge adı içerebilir; kayda yalnız yükseklik adı ve üst kenar (px) yazılır.
       const kayma = await kapKaydirmasi();
-      const bildirimNotu = bildirimMs > 100 ? `; güne yerleştir bildiriminin kapanması ${bildirimMs} ms beklendi` : '';
+      const bildirimNotu = bildirimMs > 100 ? `; güne yerleştir bildiriminin kapanması ${bildirimMs} ms beklendi` : eklendiAcik ? '; "eklendi" bildirimi açıkken sürüklendi' : '';
       const metin = `${once ? HAL_ADI[once] : '?'} → ${son ? HAL_ADI[son] : '?'}; üst kenar ${Math.round(ilk?.y ?? 0)} → ${Math.round(sonra?.y ?? 0)} px; ${yollar.length ? yollar.join(', ') : 'zaten bu yükseklikte'}${bildirimNotu}${kayma ? `; kap kaydırması ${kayma} px` : ''}`;
       if (son !== hedef) throw new Error(`sayfa ${HAL_ADI[hedef]} olmadı (${metin})`);
       return metin;

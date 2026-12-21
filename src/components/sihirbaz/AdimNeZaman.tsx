@@ -1,6 +1,7 @@
 // #98 KK3 → #139 (kanvas 5): 2. adım "Ne zaman?" — tek ay kartı (önceki / sonraki ay), iki dokunuş = aralık (gidiş · dönüş
 // Gece kare, arası Buz şerit, bugün Mandalina çerçeve); altta Gece özet kartı "16 – 19 Ekim · Cuma – Pazartesi" + "4 gün · 3 gece".
 // #581 KK1: ilk dokunuştan sonra üstte "Dönüş günü?" ipucu (satır yeri hep ayrılı; takvim parmağın altında kaymaz).
+// #1453 KK1: dönüş günü beklenirken özet kartındaki süre rozeti ("N gün · M gece") gizli; ipucuyla çelişmez.
 // #581 KK2: "Tarihim belli değil" seçilince özet kartının yerinde "Kaç gün? − N +" sayacı (#583 "Seyahatime al" sayacıyla
 // aynı dil); takvimde bir güne dokunmak tarihli seçime döner. #581 KK3: tarih kilidi kalktı.
 // #1571 KK2 (UX önerileri kanvası r55 `Kur_v52_Soru2`, not `nKur52`): sihirbazda en üstte iki seçenek, "Tarihim belli" ve
