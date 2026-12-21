@@ -876,7 +876,8 @@
       "yerler": "Yerler · {n}",
       "onaylar": "Onaylar",
       "geziler": "Geziler · {n}",
-      "gezilerSayisiz": "Geziler"
+      "gezilerSayisiz": "Geziler",
+      "arastirma": "Araştırma"
     },
     "hepsi": "Hepsi · {n}",
     "durumSayi": "{durum} · {n}",
@@ -1086,6 +1087,97 @@
         "son": " ekliyor ama hazır gezide yok."
       },
       "yeniKapat": "Yeni gezi seçeneğini kapat"
+    },
+    "arastirma": {
+      "baslat": "Araştırmayı başlat",
+      "yenile": "↻ Araştırmayı yenile",
+      "tekrar": "Tekrar dene",
+      "ozet": "Araştırma {zaman}",
+      "ozetAday": "Araştırma {zaman} · {n} aday yer",
+      "kartBaslik": {
+        "yok": "Araştırma · 6 adım · ~25 dk",
+        "istendi": "Araştırma · {zaman} istendi · sıra bekliyor",
+        "calisiyor": "Araştırma · {zaman} başladı · ~25 dk",
+        "bitti": "Araştırma · {zaman} bitti",
+        "hata": "Araştırma · {zaman} tamamlanamadı"
+      },
+      "adim": {
+        "kimlik": {
+          "baslik": "İl kimliği",
+          "aciklama": "Tema, ideal süre, iyi aylar, ulaşım ve havalimanı, bölge"
+        },
+        "adaylar": {
+          "baslik": "Aday yerler",
+          "aciklama": "Açık kaynaklar (Wikipedia, Vikiveri, OSM, resmi siteler) + mevcut liste"
+        },
+        "ayrinti": {
+          "baslik": "Yer ayrıntıları",
+          "aciklama": "Her yer için: neden gidilir, kalma süresi, en iyi saat, mevsim ve kapalılık, uygun olduğu kişiler"
+        },
+        "konum": {
+          "baslik": "Konum eşleme",
+          "aciklama": "OSM ve Google kimliği (ücretsiz arama)"
+        },
+        "ilgi": {
+          "baslik": "İlgi alanları",
+          "aciklama": "Yerleri \"neler görmek istersin\" seçeneklerine dağıtır"
+        },
+        "plan": {
+          "baslik": "Örnek planlar",
+          "aciklama": "2 ve 3 günlük örnek gezi; kurallar doğru mu diye bakarsın"
+        }
+      },
+      "adayEki": " · {n} aday",
+      "ilerlemeEki": " · {sayac}/{toplam}",
+      "adimErisim": {
+        "bitti": "{no}. adım bitti: {baslik}",
+        "simdi": "{no}. adım sürüyor: {baslik}",
+        "sirada": "{no}. adım sırada: {baslik}",
+        "hata": "{no}. adımda kaldı: {baslik}"
+      },
+      "neYapar": {
+        "baslik": "Bu araştırma ne yapar",
+        "on": "Sonuçlar ",
+        "kalin": "taslak",
+        "son": " olarak gelir; uygulamada hiçbir şey sen onaylamadan değişmez. Yazılar bizim yazımız; kitap ve sitelerden metin ya da fotoğraf kopyalanmaz, yalnız kaynak bağlantısı tutulur."
+      },
+      "maliyet": {
+        "baslik": "Maliyet ve süre",
+        "kimlik": "Google kimlik araması",
+        "kimlikTutar": "ücretsiz",
+        "konum": "Google konum (yalnız OSM'de yoksa)",
+        "konumTutar": "~0,05 $",
+        "ai": "Araştırma (AI)",
+        "aiTutar": "~1–2 $",
+        "sure": "Süre",
+        "sureTutar": "20–30 dk"
+      },
+      "odak": {
+        "baslik": "Odak (isteğe bağlı)",
+        "yemek": "Yemek yerleri az",
+        "ilceler": "İlçeler",
+        "muze": "Müzeler",
+        "kis": "Kış",
+        "not": "Not: \"Kitaptaki Tatvan restoranlarına bak\" gibi bir yönlendirme yazabilirsin.",
+        "notErisim": "Odak notu",
+        "notYerTutucu": "Yönlendirme (isteğe bağlı)",
+        "kilitli": "Bu araştırmanın odağı",
+        "yazilanNot": "Not: {not}"
+      },
+      "onay": "{il} için araştırma başlasın mı? Tahmini maliyet {ai} (AI) + Google konum {konum}, süre {sure}. Sonuçlar taslak gelir.",
+      "bekliyor": "Sıra bekliyor. Araştırma başlayınca adımlar burada ilerler.",
+      "bugun": "Bugün araştırıldı. Yeniden araştırma 24 saat sonra açılır.",
+      "baslatilamadi": "Araştırma başlatılamadı, tekrar dene.",
+      "yuklenemedi": "Araştırma durumu yüklenemedi. Sayfayı yenile.",
+      "hata": {
+        "yarida": "Araştırma yarıda kesildi.",
+        "kaynak": "Kaynaklar okunamadı.",
+        "konum": "Konum eşleme yapılamadı.",
+        "yukleme": "Taslak yüklenemedi.",
+        "bilinmiyor": "Araştırma tamamlanamadı."
+      },
+      "ozetOnay": "{arastirma} · {m} onay bekliyor",
+      "mevcut": "Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi."
     }
   }
 }

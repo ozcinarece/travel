@@ -11030,4 +11030,115 @@ do $$ begin
 end $$;
 delete from auth.users where id = :U1574Q;
 
+-- ---------------------------------------------------------------- #1574 B3a: "Araştırmayı başlat" kuyruğu (il_arastirma_istekleri)
+\set U1574R '''15740000-0000-4000-8000-0000000000e0'''
+insert into auth.users (id, is_anonymous) values (:U1574R, false);
+insert into public.il_listeleri (il_slug, il) values ('arastirma-1574', 'Araştırma İli'), ('arastirma-1574b', 'İkinci İl');
+-- Anon, sıradan hesap ve service_role: tabloyu görmez, istek açamaz; çalıştıranın fonksiyonlarını çalıştıramaz.
+set role anon;
+select pg_temp.hata_bekle($$select count(*) from public.il_arastirma_istekleri$$, '42501');
+select pg_temp.hata_bekle($$select public.il_arastirma_iste('arastirma-1574')$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_al()$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_user(:U1574R);
+select pg_temp.hata_bekle($$select public.il_arastirma_iste('arastirma-1574')$$, '42501');
+select pg_temp.hata_bekle($$insert into public.il_arastirma_istekleri (il_slug) values ('arastirma-1574')$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_al()$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_ilerleme(gen_random_uuid(), 2::smallint)$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_bitir(gen_random_uuid(), 'bitti')$$, '42501');
+reset role;
+set role service_role;
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_al()$$, '42501');
+select pg_temp.hata_bekle($$select public.il_arastirma_iste('arastirma-1574')$$, '42501');
+reset role;
+-- Admin: tek il için istek açar (odak tekilleşir, boş not kalmaz); aynı il ikinci kez açılmaz; geçersiz odak ve uzun not
+-- reddedilir; olmayan il yok; doğrudan yazamaz.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$
+declare
+  a jsonb := public.il_arastirma_iste('arastirma-1574', array['muze', 'kis', 'muze'], '  Tatvan restoranlarına bak  ');
+  b jsonb := public.il_arastirma_iste('arastirma-1574', '{}', null);
+  c jsonb := public.il_arastirma_iste('arastirma-1574b', '{}', '   ');
+begin
+  assert a ->> 'durum' = 'istendi' and (a ->> 'adim')::int = 0 and a ->> 'id' = b ->> 'id', '#1574 B3a: aynı il için ikinci istek açılmaz';
+  assert a -> 'odak' = '["kis", "muze"]'::jsonb and a ->> 'odak_notu' = 'Tatvan restoranlarına bak', '#1574 B3a: odak ve not ' || a::text;
+  assert c ->> 'odak_notu' is null, '#1574 B3a: boş not yazılmaz';
+  assert (select count(*) from public.il_arastirma_istekleri) = 2, '#1574 B3a: admin istekleri okur';
+end $$;
+select pg_temp.hata_bekle($$select public.il_arastirma_iste('yok-1574')$$, 'P0002');
+select pg_temp.hata_bekle($$insert into public.il_arastirma_istekleri (il_slug) values ('arastirma-1574b')$$, '42501');
+select pg_temp.hata_bekle($$update public.il_arastirma_istekleri set durum = 'bitti'$$, '42501');
+select pg_temp.hata_bekle($$delete from public.il_arastirma_istekleri$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_al()$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_ilerleme(gen_random_uuid(), 2::smallint)$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_bitir(gen_random_uuid(), 'bitti')$$, '42501');
+reset role;
+set role service_role;
+select pg_temp.hata_bekle($$select count(*) from public.il_arastirma_istekleri$$, '42501');
+reset role;
+-- Sıradan hesap admin'in isteklerini görmez.
+set role authenticated;
+select pg_temp.as_user(:U1574R);
+do $$ begin
+  assert (select count(*) from public.il_arastirma_istekleri) = 0, '#1574 B3a: sıradan hesap istekleri görmez';
+end $$;
+reset role;
+-- Kısıtlar: bilinmeyen odak, 300'den uzun not, ilde ikinci açık istek.
+select pg_temp.hata_bekle($$insert into public.il_arastirma_istekleri (il_slug, odak) values ('arastirma-1574b', array['google'])$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_arastirma_istekleri (il_slug, odak_notu) values ('arastirma-1574b', repeat('a', 301))$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_arastirma_istekleri (il_slug) values ('arastirma-1574')$$, '23505');
+update public.il_arastirma_istekleri set istendi_at = istendi_at + interval '1 second' where il_slug = 'arastirma-1574b';
+-- Çalıştıran (postgres): aynı anda tek il alır; ilerleme ileri gider; biter; yarıda kalan hata olur.
+do $$
+declare
+  k jsonb := public.icerik_il_arastirma_al();
+  id1 uuid := (k ->> 'istek_id')::uuid;
+  k2 jsonb;
+begin
+  assert k ->> 'il_slug' = 'arastirma-1574' and k ->> 'il' = 'Araştırma İli' and k -> 'odak' = '["kis", "muze"]'::jsonb
+     and k ->> 'odak_notu' = 'Tatvan restoranlarına bak', '#1574 B3a: en eski istek alınır ' || k::text;
+  assert (select durum = 'calisiyor' and adim = 1 from public.il_arastirma_istekleri where id = id1), '#1574 B3a: alınan istek 1. adımda';
+  assert public.icerik_il_arastirma_al() is null, '#1574 B3a: bir il çalışırken ikincisi alınmaz';
+  assert public.icerik_il_arastirma_ilerleme(id1, 2::smallint, null, null, 41::smallint), '#1574 B3a: 2. adım';
+  assert public.icerik_il_arastirma_ilerleme(id1, 4::smallint, 39::smallint, 41::smallint), '#1574 B3a: 4. adım ilerlemesi';
+  assert (select adim = 4 and adim_sayac = 39 and adim_toplam = 41 and aday_sayisi = 41 from public.il_arastirma_istekleri where id = id1),
+    '#1574 B3a: ilerleme ve aday sayısı tutulur';
+  assert not public.icerik_il_arastirma_ilerleme(id1, 3::smallint), '#1574 B3a: adım geri gitmez';
+  assert public.icerik_il_arastirma_bitir(id1, 'bitti'), '#1574 B3a: biter';
+  assert (select adim = 6 and adim_sayac is null and bitti_at is not null from public.il_arastirma_istekleri where id = id1), '#1574 B3a: biten 6. adımda';
+  assert not public.icerik_il_arastirma_bitir(id1, 'hata'), '#1574 B3a: biten istek yeniden yazılmaz';
+  assert not public.icerik_il_arastirma_ilerleme(id1, 6::smallint), '#1574 B3a: biten istekte ilerleme yok';
+  k2 := public.icerik_il_arastirma_al();
+  assert k2 ->> 'il_slug' = 'arastirma-1574b', '#1574 B3a: sıradaki il alınır';
+  update public.il_arastirma_istekleri set baslandi_at = now() - interval '4 hours' where id = (k2 ->> 'istek_id')::uuid;
+  assert public.icerik_il_arastirma_al() is null, '#1574 B3a: kuyruk boş';
+  assert (select durum = 'hata' and hata = 'yarida' from public.il_arastirma_istekleri where id = (k2 ->> 'istek_id')::uuid),
+    '#1574 B3a: yarıda kalan hata olur';
+end $$;
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_ilerleme(gen_random_uuid(), 7::smallint)$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_bitir(gen_random_uuid(), 'iptal')$$, '22023');
+-- Admin: biten il 24 saat içinde yeniden araştırılmaz; hatalı il "Tekrar dene" ile açılır; 24 saati geçen yenilenir.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  assert public.il_arastirma_iste('arastirma-1574') ->> 'durum' = 'bitti', '#1574 B3a: 24 saatte ikinci araştırma yok';
+  assert public.il_arastirma_iste('arastirma-1574b') ->> 'durum' = 'istendi', '#1574 B3a: hatadan sonra tekrar dene';
+end $$;
+reset role;
+update public.il_arastirma_istekleri set istendi_at = now() - interval '25 hours' where il_slug = 'arastirma-1574' and durum = 'bitti';
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  assert public.il_arastirma_iste('arastirma-1574') ->> 'durum' = 'istendi', '#1574 B3a: 24 saat sonra yeniden araştırılır';
+end $$;
+reset role;
+-- İl listesi silinince istekleri de gider.
+delete from public.il_listeleri where il_slug in ('arastirma-1574', 'arastirma-1574b');
+do $$ begin
+  assert not exists (select 1 from public.il_arastirma_istekleri where il_slug like 'arastirma-1574%'), '#1574 B3a: il silinince istek gider';
+end $$;
+delete from auth.users where id = :U1574R;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
