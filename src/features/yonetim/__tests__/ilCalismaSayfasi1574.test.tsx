@@ -310,6 +310,19 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
     expect(mockArastirmaIste).toHaveBeenCalledWith('bitlis', ['muze'], 'Tatvan');
   });
 
+  it('#1574 B3a: sunucu var olan isteği döndürürse odak korunur ve söylenir', async () => {
+    mockArastirma = null;
+    mockArastirmaIste.mockImplementationOnce(async () => ({ id: 'a0', durum: 'bitti', adim: 6, odak: [], odak_notu: null, istendi_at: new Date().toISOString(), bitti_at: new Date().toISOString() }));
+    (globalThis as { window?: unknown }).window = { ...(globalThis.window ?? {}), confirm: jest.fn(() => true) };
+    ciz();
+    fireEvent.press(screen.getByRole('tab', { name: 'Araştırma' }));
+    const baslat = await screen.findByRole('button', { name: 'Araştırmayı başlat' });
+    await act(async () => {
+      fireEvent.press(baslat);
+    });
+    expect(screen.getByText('Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi.')).toBeTruthy();
+  });
+
   it('#1574 B3a: maliyet onayı verilmezse istek yazılmaz', async () => {
     mockArastirma = null;
     mockArastirmaIste.mockClear();

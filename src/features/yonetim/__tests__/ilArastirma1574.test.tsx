@@ -86,7 +86,8 @@ describe('#1574 B3a Araştırma sekmesi', () => {
     expect(screen.getByLabelText('4. adım sürüyor: Konum eşleme · 39/41')).toBeTruthy();
     expect(screen.getByLabelText('2. adım bitti: Aday yerler · 41 aday')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Müzeler' })).toBeNull();
-    expect(screen.getByText('Tatvan restoranlarına bak')).toBeTruthy();
+    expect(screen.getByText('Not: Tatvan restoranlarına bak')).toBeTruthy();
+    expect(screen.getByText('Müzeler')).toBeTruthy();
     expect(screen.queryByLabelText('Odak notu')).toBeNull();
   });
   it('hatada mesaj ve Tekrar dene', () => {
@@ -94,6 +95,11 @@ describe('#1574 B3a Araştırma sekmesi', () => {
     expect(screen.getByText('Araştırma yarıda kesildi.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
     expect(onTekrar).toHaveBeenCalled();
+  });
+  it('başlat var olan isteği döndürdüyse söylenir', () => {
+    ciz({ istek: istek({ durum: 'bitti', adim: 6, bitti_at: '2026-12-20T17:05:00Z' }), mevcut: true });
+    expect(screen.getByText('ARAŞTIRMA · 20 ARALIK 20:05 BİTTİ')).toBeTruthy();
+    expect(screen.getByText('Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi.')).toBeTruthy();
   });
   it('sıra bekliyor ve başlatılamadı metinleri', () => {
     ciz({ istek: istek({ durum: 'istendi', adim: 0, baslandi_at: null }), hata: true });

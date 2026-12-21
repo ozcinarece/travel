@@ -49,7 +49,7 @@ comment on table public.il_arastirma_istekleri is
   '#1574 B3a: BO "Araştırmayı başlat" kuyruğu ve 6 adımlı ilerleme. Yalnız admin okur; yazma il_arastirma_iste ile. Çalıştıran: #1592.';
 
 alter table public.il_arastirma_istekleri enable row level security;
-revoke all on public.il_arastirma_istekleri from anon, authenticated;
+revoke all on public.il_arastirma_istekleri from anon, authenticated, service_role;
 grant select on public.il_arastirma_istekleri to authenticated;
 create policy il_arastirma_istekleri_admin_oku on public.il_arastirma_istekleri for select to authenticated
   using ((select public.is_admin()));
@@ -94,6 +94,8 @@ as $$
 declare
   v_istek public.il_arastirma_istekleri;
 begin
+  -- Aynı anda iki çalıştıran iki ayrı il almasın: denetim ve alış tek kilit altında (işlem sonunda bırakılır).
+  perform pg_advisory_xact_lock(hashtext('icerik_il_arastirma_al'));
   update public.il_arastirma_istekleri i set durum = 'hata', hata = 'yarida', bitti_at = now()
    where i.durum = 'calisiyor' and i.baslandi_at < now() - interval '3 hours';
   if exists (select 1 from public.il_arastirma_istekleri c where c.durum = 'calisiyor') then

@@ -11070,6 +11070,13 @@ end $$;
 select pg_temp.hata_bekle($$select public.il_arastirma_iste('yok-1574')$$, 'P0002');
 select pg_temp.hata_bekle($$insert into public.il_arastirma_istekleri (il_slug) values ('arastirma-1574b')$$, '42501');
 select pg_temp.hata_bekle($$update public.il_arastirma_istekleri set durum = 'bitti'$$, '42501');
+select pg_temp.hata_bekle($$delete from public.il_arastirma_istekleri$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_al()$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_ilerleme(gen_random_uuid(), 2::smallint)$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_bitir(gen_random_uuid(), 'bitti')$$, '42501');
+reset role;
+set role service_role;
+select pg_temp.hata_bekle($$select count(*) from public.il_arastirma_istekleri$$, '42501');
 reset role;
 -- Sıradan hesap admin'in isteklerini görmez.
 set role authenticated;

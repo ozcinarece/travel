@@ -1099,7 +1099,7 @@
         "istendi": "Araştırma · {zaman} istendi · sıra bekliyor",
         "calisiyor": "Araştırma · {zaman} başladı · ~25 dk",
         "bitti": "Araştırma · {zaman} bitti",
-        "hata": "Araştırma · {zaman} yarıda kaldı"
+        "hata": "Araştırma · {zaman} tamamlanamadı"
       },
       "adim": {
         "kimlik": {
@@ -1161,9 +1161,10 @@
         "not": "Not: \"Kitaptaki Tatvan restoranlarına bak\" gibi bir yönlendirme yazabilirsin.",
         "notErisim": "Odak notu",
         "notYerTutucu": "Yönlendirme (isteğe bağlı)",
-        "kilitli": "Bu araştırmanın odağı"
+        "kilitli": "Bu araştırmanın odağı",
+        "yazilanNot": "Not: {not}"
       },
-      "onay": "{il} için araştırma başlasın mı? Tahmini maliyet ~1–2 $ (AI) + Google konum ~0,05 $, süre 20–30 dk. Sonuçlar taslak gelir.",
+      "onay": "{il} için araştırma başlasın mı? Tahmini maliyet {ai} (AI) + Google konum {konum}, süre {sure}. Sonuçlar taslak gelir.",
       "bekliyor": "Sıra bekliyor. Araştırma başlayınca adımlar burada ilerler.",
       "bugun": "Bugün araştırıldı. Yeniden araştırma 24 saat sonra açılır.",
       "baslatilamadi": "Araştırma başlatılamadı, tekrar dene.",
@@ -1175,7 +1176,8 @@
         "yukleme": "Taslak yüklenemedi.",
         "bilinmiyor": "Araştırma tamamlanamadı."
       },
-      "ozetOnay": "{arastirma} · {m} onay bekliyor"
+      "ozetOnay": "{arastirma} · {m} onay bekliyor",
+      "mevcut": "Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi."
     }
   }
 }

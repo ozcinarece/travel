@@ -103,6 +103,7 @@ export default function IlCalismaSayfasi() {
   const [odakNotu, setOdakNotu] = useState('');
   const [arastirmaMesgul, setArastirmaMesgul] = useState(false);
   const [arastirmaHata, setArastirmaHata] = useState(false);
+  const [arastirmaMevcut, setArastirmaMevcut] = useState(false);
 
   const onay = useMemo(() => {
     const g = {
@@ -201,14 +202,22 @@ export default function IlCalismaSayfasi() {
 
   /** Maliyetli iş: önce tahmini maliyet ve süre onaylanır; istek yalnız kuyruğa yazılır. */
   const arastirmaBaslat = async () => {
-    if (!slug || arastirmaMesgul || !window.confirm(ty('ilCalisma.arastirma.onay', { il: liste?.il ?? slug }))) return;
+    const m = (k: string) => ty(`ilCalisma.arastirma.maliyet.${k}`);
+    if (!slug || arastirmaMesgul || !window.confirm(ty('ilCalisma.arastirma.onay', { il: liste?.il ?? slug, ai: m('aiTutar'), konum: m('konumTutar'), sure: m('sureTutar') }))) return;
     setArastirmaMesgul(true);
     setArastirmaHata(false);
+    setArastirmaMevcut(false);
     try {
       const g = istekGirdisi(odak, odakNotu);
-      qc.setQueryData(ilArastirmaAnahtari(slug), await ilArastirmaIste(slug, g.odak, g.not));
-      setOdak([]);
-      setOdakNotu('');
+      const onceki = arastirma?.id;
+      const donen = await ilArastirmaIste(slug, g.odak, g.not);
+      qc.setQueryData(ilArastirmaAnahtari(slug), donen);
+      // Sunucu var olan isteği döndürdüyse (başka admin açtı ya da bugün bitti) odak eklenmedi: söylenir, kutular kalır.
+      if (donen.durum !== 'istendi' || donen.id === onceki) setArastirmaMevcut(true);
+      else {
+        setOdak([]);
+        setOdakNotu('');
+      }
     } catch {
       setArastirmaHata(true);
     } finally {
@@ -224,8 +233,8 @@ export default function IlCalismaSayfasi() {
   const arastirmaOzeti =
     sekme === 'arastirma' && arastirma
       ? arastirma.aday_sayisi != null
-        ? ty('ilCalisma.arastirma.ozetAday', { zaman: arastirmaZamani(arastirma.istendi_at), n: arastirma.aday_sayisi })
-        : ty('ilCalisma.arastirma.ozet', { zaman: arastirmaZamani(arastirma.istendi_at) })
+        ? ty('ilCalisma.arastirma.ozetAday', { zaman: arastirmaZamani(arastirma.baslandi_at ?? arastirma.istendi_at), n: arastirma.aday_sayisi })
+        : ty('ilCalisma.arastirma.ozet', { zaman: arastirmaZamani(arastirma.baslandi_at ?? arastirma.istendi_at) })
       : null;
 
   const sekmeler = [
@@ -293,6 +302,7 @@ export default function IlCalismaSayfasi() {
                 onTekrar={() => void arastirmaBaslat()}
                 mesgul={arastirmaMesgul}
                 hata={arastirmaHata}
+                mevcut={arastirmaMevcut}
               />
             )
           ) : sekme === 'geziler' ? (
