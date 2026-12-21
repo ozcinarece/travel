@@ -185,7 +185,7 @@ describe('#517 KK1: paylaşım linki kaydı', () => {
 
 describe('#1549 değişiklik metinleri tr.json\'da', () => {
   const ad = (id: string | null | undefined) => (id === 'p1' ? 'Sazova Parkı' : '…');
-  // Alan satırlarında `old` dolu; geri alma dallarında ikisi de boş. Boş `old` ekleme, boş `new` silme sayılıyor (#1553, kapsam dışı).
+  // Alan satırlarında `old` dolu; geri alma dallarında ikisi de boş. Boş `old`/`new`'li alan kayıtları #1553 bloğunda.
   const m = (ek: Partial<Degisiklik>) => degisiklikMetni(d(1, ek), ad);
   it('KK1: her dalın cümlesi bugünküyle aynı', () => {
     expect([
@@ -306,5 +306,45 @@ describe('#1549 KK2 adlı harcama değişikliği', () => {
   it('KK3: adsız, taslak, listede olmayan ya da kaynak verilmeyen harcama "bir harcamayı değiştirdi"', () => {
     for (const id of ['h2', 'h3', 'yok']) expect(degisiklikMetni(degisti(id), ad, harcama)).toBe('bir harcamayı değiştirdi');
     expect(degisiklikMetni(degisti('h1'), ad)).toBe('bir harcamayı değiştirdi');
+  });
+});
+
+describe('#1553 alan kaydında boş old/new ekleme ya da silme sayılmaz', () => {
+  const ad = (id: string | null | undefined) => (id === 'p1' ? 'Sazova Parkı' : '…');
+  const m = (ek: Partial<Degisiklik>, harcama?: Parameters<typeof degisiklikMetni>[2]) => degisiklikMetni(d(1, ek), ad, harcama);
+  const an = '2026-10-13T08:00:00Z';
+
+  it('KK2: durak ve gün alan kayıtları kendi cümlesini verir', () => {
+    expect(m({ field: 'arrived_at', old: null, new: an })).toBe('bir durağa vardı');
+    expect(m({ field: 'arrived_at', old: an, new: null })).toBe('varış işaretini geri aldı');
+    expect(m({ field: 'completed_at', old: null, new: an })).toBe('bir durağı tamamladı');
+    expect(m({ field: 'completed_at', old: an, new: null })).toBe('tamamlamayı geri aldı');
+    expect(m({ field: 'skipped', old: false, new: true })).toBe('bir durağı atladı');
+    expect(m({ field: 'skipped', old: true, new: false })).toBe('atlamayı geri aldı');
+    expect(m({ entity: 'days', field: 'order_manual', old: true, new: false })).toBe('en kısa rotaya dizdi');
+    expect(m({ entity: 'days', field: 'order_manual', old: false, new: true })).toBe('sırayı elle düzenledi');
+    expect(m({ entity: 'days', field: 'start_stay_id', old: null, new: 'k1' })).toBe('günün otelini değiştirdi');
+    expect(m({ entity: 'days', field: 'end_stay_id', old: 'k1', new: null })).toBe('günün otelini değiştirdi');
+    expect(m({ entity: 'places', entity_id: 'p1', field: 'note', old: null, new: 'a' })).toBe('Sazova Parkı için not yazdı');
+    expect(m({ entity: 'members', field: 'role', old: null, new: 'owner' })).toBe('üyeliği değişti');
+    expect(m({ entity: 'odesmeler', field: 'tl_kurus', old: null, new: 2 })).toBe('bir ödeşmeyi değiştirdi');
+  });
+
+  it('KK2: varış grubu (arrived_at + arrived_by) "bir durağa vardı"', () => {
+    const g = degisiklikGruplari([
+      d(1, { field: 'arrived_at', old: null, new: an, at: an }),
+      d(2, { field: 'arrived_by', old: null, new: 'u1', at: an }),
+    ]);
+    expect(g).toHaveLength(1);
+    expect(grupMetni(g[0], { mekanAdi: ad, gunNo: () => null, durakMekani: () => 'p1' })).toBe('bir durağa vardı');
+  });
+
+  it('KK3: harcama alan kaydı boştan doluya değiştirme cümlesi verir; adlıda tırnaklı kalıp', () => {
+    const harcama = (id: string) => (id === 'h1' ? { aciklama: 'Tramvay' } : undefined);
+    for (const field of ['stop_id', 'fis_yolu', 'aciklama']) {
+      expect(m({ entity: 'harcamalar', entity_id: 'h1', field, old: null, new: 'x' }, harcama)).toBe('"Tramvay" harcamasını değiştirdi');
+      expect(m({ entity: 'harcamalar', entity_id: 'h9', field, old: null, new: 'x' }, harcama)).toBe('bir harcamayı değiştirdi');
+      expect(m({ entity: 'harcamalar', entity_id: 'h1', field, old: 'x', new: null }, harcama)).toBe('"Tramvay" harcamasını değiştirdi');
+    }
   });
 });
