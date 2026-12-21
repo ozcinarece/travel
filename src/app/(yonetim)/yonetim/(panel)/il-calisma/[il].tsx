@@ -6,12 +6,24 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MetinKutusu } from '@/components/yonetim/Form';
 import { MekanArama, type MekanKimligi } from '@/components/yonetim/gezi/MekanArama';
 import { IlDugme, IlSekmeleri, Rozet, SuzgecCipi, yCalisma } from '@/components/yonetim/il/IlCalismaOrtak';
+import { IlOnaylar } from '@/components/yonetim/il/IlOnaylar';
 import { IlYerPaneli } from '@/components/yonetim/il/IlYerPaneli';
 import { IlYerTablosu } from '@/components/yonetim/il/IlYerTablosu';
 import { Aciklama, YonetimSayfasi } from '@/components/yonetim/Kabuk';
 import { yRenk } from '@/components/yonetim/tema';
 import { FOTO_DURUMLARI, YER_DURUMLARI, suzgecSayilari, yerleriSuz, type FotoDurumu, type IlYeri, type YerDurumu } from '@/features/yonetim/ilCalisma';
-import { ilYerleriAnahtari, useIlYerleri, yerDurumuYaz } from '@/features/yonetim/ilCalismaSorgulari';
+import {
+  ilgiAlaniKarar,
+  ilIlgiAnahtari,
+  ilTanitimAnahtari,
+  ilYerleriAnahtari,
+  tanitimOnayla,
+  useIlIlgiAlanlari,
+  useIlTanitim,
+  useIlYerleri,
+  yerDurumuYaz,
+} from '@/features/yonetim/ilCalismaSorgulari';
+import { bekleyenIlgi, bekleyenTanitim, fotoBekleyenler, onaySayilari, yeniYerler, type TanitimAlani } from '@/features/yonetim/ilOnaylar';
 import { kategoriTahmini, silindiSirasi, yeniSira } from '@/features/yonetim/ilOneri';
 import {
   IL_LISTELERI,
@@ -28,13 +40,14 @@ import { onayliKopyaSil, useYerFotoAdaylari, YER_FOTO_ADAYLARI } from '@/feature
 import { konumu } from '@/lib/konum';
 import { yazi } from '@/theme';
 
-type SekmeAnahtari = 'yerler';
+type SekmeAnahtari = 'onaylar' | 'yerler';
 
 /**
  * #1574 B2a (kanvas UX önerileri r57 `BO_v54_Yerler`, not `nBO54`): /yonetim/il-calisma/<il>. Başlıkta il adı, Taslak/Yayında
  * rozeti, yer sayısı ve taslak ilde "Uygulamada yayınla". Sekmeler parça parça gelir; bu parçada Yerler: ilin BÜTÜN yerleri
  * (öneri, aday, yeni, elendi) tek tabloda, durum ve fotoğraf süzgeçleri, Ara, + Yer ekle; satıra basınca sağda fotoğraf
  * adayları ve durum düğmeleri. Eski "İl önerileri" sayfası sekmeler birleşene kadar durur (sürükleyerek sıralama orada).
+ * #1574 B2b (`BO_v54_Onaylar`): ilk sekme Onaylar, rozetinde bekleyen karar sayısı; başlıkta "n yer · m onay bekliyor".
  */
 export default function IlCalismaSayfasi() {
   const { il: slug } = useLocalSearchParams<{ il: string }>();
@@ -43,6 +56,9 @@ export default function IlCalismaSayfasi() {
   const liste = listeler.data?.find((l) => l.il_slug === slug);
   const yerSorgu = useIlYerleri(slug);
   const fotoSorgu = useYerFotoAdaylari(slug);
+  const tanitimSorgu = useIlTanitim(slug);
+  const ilgiSorgu = useIlIlgiAlanlari(slug);
+  const [sekme, setSekme] = useState<SekmeAnahtari>('onaylar');
   const sehirler = useYonetimSehirleri();
   const [durum, setDurum] = useState<YerDurumu | null>(null);
   const [foto, setFoto] = useState<FotoDurumu | null>(null);
@@ -69,6 +85,17 @@ export default function IlCalismaSayfasi() {
   const secili = (seciliId ? yerler.find((y) => y.id === seciliId) : null) ?? gorunen[0] ?? null;
   const anahtar = ilYerleriAnahtari(slug);
   const sehir = sehirler.data?.find((s) => s.slug === slug);
+
+  const onay = useMemo(() => {
+    const g = {
+      yer: yeniYerler(yerler),
+      foto: fotoBekleyenler(yerler, bekleyen),
+      tanitim: bekleyenTanitim(tanitimSorgu.data ?? []),
+      ilgi: bekleyenIlgi(ilgiSorgu.data ?? []),
+    };
+    return { ...g, sayilar: onaySayilari(g) };
+  }, [yerler, bekleyen, tanitimSorgu.data, ilgiSorgu.data]);
+  const onayHazir = !!yerSorgu.data && !!fotoSorgu.data && !!tanitimSorgu.data && !!ilgiSorgu.data;
 
   const kucukResim = (y: IlYeri): string | null => {
     if (y.foto_url) return y.foto_url;
@@ -139,7 +166,25 @@ export default function IlCalismaSayfasi() {
     setYayinMesgul(false);
   };
 
-  const sekmeler = [{ anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) }];
+  const tanitimYaz = async (alan: TanitimAlani, deger: unknown, duzenlendi: boolean) => {
+    if (!slug) return;
+    await tanitimOnayla(slug, alan, deger, duzenlendi);
+    await qc.invalidateQueries({ queryKey: ilTanitimAnahtari(slug) });
+  };
+  // Onaylar'da iyimser yazma yok: satır istek bitmeden listeden düşerse hatası görünmez; başarıda tazelenince düşer.
+  const onayDurumYaz = async (id: string, d: YerDurumu) => {
+    await yerDurumuYaz(id, d);
+    await qc.invalidateQueries({ queryKey: anahtar });
+  };
+  const ilgiYaz = async (id: string, karar: 'onay' | 'ret') => {
+    await ilgiAlaniKarar(id, karar);
+    await qc.invalidateQueries({ queryKey: ilIlgiAnahtari(slug) });
+  };
+
+  const sekmeler = [
+    { anahtar: 'onaylar' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.onaylar'), rozet: onayHazir ? onay.sayilar.hepsi : undefined },
+    { anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) },
+  ];
 
   return (
     <YonetimSayfasi
@@ -156,7 +201,11 @@ export default function IlCalismaSayfasi() {
         liste ? (
           <View style={s.baslikYani}>
             <Rozet metin={ty(liste.yayinda ? 'ilCalisma.yayinda' : 'ilCalisma.taslak')} renk={liste.yayinda ? 'yesil' : 'turuncu'} />
-            {yerSorgu.data ? <Text style={s.ozet}>{ty('ilCalisma.ozet', { n: yerler.length })}</Text> : null}
+            {yerSorgu.data ? (
+              <Text style={s.ozet}>
+                {onayHazir && onay.sayilar.hepsi ? ty('ilCalisma.ozetOnay', { n: yerler.length, m: onay.sayilar.hepsi }) : ty('ilCalisma.ozet', { n: yerler.length })}
+              </Text>
+            ) : null}
           </View>
         ) : undefined
       }
@@ -168,135 +217,160 @@ export default function IlCalismaSayfasi() {
       {listeler.data && !liste ? <Aciklama>{ty('ilCalisma.ilYok')}</Aciklama> : null}
       {liste ? (
         <View style={s.govde}>
-          <IlSekmeleri sekmeler={sekmeler} secili="yerler" onSec={() => {}} />
-          <View style={s.cipler}>
-            <SuzgecCipi etiket={ty('ilCalisma.hepsi', { n: sayilar.hepsi })} secili={!durum} onPress={() => setDurum(null)} />
-            {YER_DURUMLARI.map((d) => (
-              <SuzgecCipi
-                key={d}
-                etiket={ty('ilCalisma.durumSayi', { durum: ty(`ilCalisma.durum.${d}`), n: sayilar.durum[d] })}
-                secili={durum === d}
-                onPress={() => setDurum(durum === d ? null : d)}
+          <IlSekmeleri sekmeler={sekmeler} secili={sekme} onSec={setSekme} />
+          {sekme === 'onaylar' ? (
+            yerSorgu.isError || tanitimSorgu.isError || ilgiSorgu.isError || fotoSorgu.isError ? (
+              <Aciklama>{ty('ilCalisma.onaylar.yuklenemedi')}</Aciklama>
+            ) : !onayHazir ? (
+              <Aciklama>{ty('ilCalisma.yukleniyor')}</Aciklama>
+            ) : (
+              <IlOnaylar
+                yayinda={liste.yayinda}
+                yerler={yerler}
+                yeni={onay.yer}
+                foto={onay.foto}
+                adresler={adresler}
+                tanitim={onay.tanitim}
+                ilgi={onay.ilgi}
+                sayilar={onay.sayilar}
+                onDurum={onayDurumYaz}
+                onFotoDegisti={fotoDegisti}
+                onTanitim={tanitimYaz}
+                onIlgi={ilgiYaz}
               />
-            ))}
-            <View style={s.ayrac} />
-            <Text style={s.cipEtiketi}>{ty('ilCalisma.fotoEtiket')}</Text>
-            {FOTO_DURUMLARI.map((f) => (
-              <SuzgecCipi
-                key={f}
-                etiket={ty('ilCalisma.durumSayi', { durum: ty(`ilCalisma.fotoSuzgec.${f}`), n: sayilar.foto[f] })}
-                secili={foto === f}
-                onPress={() => setFoto(foto === f ? null : f)}
-              />
-            ))}
-            <View style={s.sag}>
-              <IlDugme
-                baslik={ty('ilCalisma.ara')}
-                onPress={() => {
-                  if (aramaAcik) setMetin('');
-                  setAramaAcik(!aramaAcik);
-                }}
-              />
-              <IlDugme baslik={ty('ilOneri.yerEkle')} onPress={() => (eklemeAcik ? eklemeKapat() : setEklemeAcik(true))} />
+            )
+          ) : (
+            <>
+            <View style={s.cipler}>
+              <SuzgecCipi etiket={ty('ilCalisma.hepsi', { n: sayilar.hepsi })} secili={!durum} onPress={() => setDurum(null)} />
+              {YER_DURUMLARI.map((d) => (
+                <SuzgecCipi
+                  key={d}
+                  etiket={ty('ilCalisma.durumSayi', { durum: ty(`ilCalisma.durum.${d}`), n: sayilar.durum[d] })}
+                  secili={durum === d}
+                  onPress={() => setDurum(durum === d ? null : d)}
+                />
+              ))}
+              <View style={s.ayrac} />
+              <Text style={s.cipEtiketi}>{ty('ilCalisma.fotoEtiket')}</Text>
+              {FOTO_DURUMLARI.map((f) => (
+                <SuzgecCipi
+                  key={f}
+                  etiket={ty('ilCalisma.durumSayi', { durum: ty(`ilCalisma.fotoSuzgec.${f}`), n: sayilar.foto[f] })}
+                  secili={foto === f}
+                  onPress={() => setFoto(foto === f ? null : f)}
+                />
+              ))}
+              <View style={s.sag}>
+                <IlDugme
+                  baslik={ty('ilCalisma.ara')}
+                  onPress={() => {
+                    if (aramaAcik) setMetin('');
+                    setAramaAcik(!aramaAcik);
+                  }}
+                />
+                <IlDugme baslik={ty('ilOneri.yerEkle')} onPress={() => (eklemeAcik ? eklemeKapat() : setEklemeAcik(true))} />
+              </View>
             </View>
-          </View>
-          {aramaAcik ? (
-            <MetinKutusu
-              value={metin}
-              onChangeText={setMetin}
-              autoFocus
-              maxLength={60}
-              placeholder={ty('ilCalisma.araYerTutucu')}
-              accessibilityLabel={ty('ilCalisma.ara')}
-              style={s.arama}
-            />
-          ) : null}
-          {eklemeAcik ? (
-            <View style={s.ekleme}>
-              <MekanArama
-                merkez={konumu(sehir) ?? undefined}
-                onKimlik={(m) => {
-                  setSecilenMekan({ place_id: m.place_id, tip: m.tip });
-                  setYeniAd('');
-                }}
-                onKimlikBirak={() => setSecilenMekan(null)}
-                seciliKimlik={secilenMekan?.place_id ?? null}
-                etiket={ty('ilOneri.ara')}
+            {aramaAcik ? (
+              <MetinKutusu
+                value={metin}
+                onChangeText={setMetin}
+                autoFocus
+                maxLength={60}
+                placeholder={ty('ilCalisma.araYerTutucu')}
+                accessibilityLabel={ty('ilCalisma.ara')}
+                style={s.arama}
               />
-              {secilenMekan ? (
-                <View style={s.yeniSatir}>
-                  <MetinKutusu
-                    value={yeniAd}
-                    onChangeText={setYeniAd}
-                    maxLength={120}
-                    autoFocus
-                    placeholder={ty('ilOneri.adYerTutucu')}
-                    accessibilityLabel={ty('ilOneri.ad')}
-                    onSubmitEditing={() => void ekle()}
-                    style={s.yeniAd}
-                  />
-                  {yeniAd.trim() ? <IlDugme vurgu baslik={ty('ilOneri.kaydet')} onPress={() => void ekle()} /> : null}
-                  <IlDugme baslik={ty('ilOneri.vazgec')} onPress={eklemeKapat} />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          {hata ? (
-            <Text style={s.hata} accessibilityRole="alert">
-              {ty('ilCalisma.kaydedilemedi')}
-            </Text>
-          ) : null}
-          {silinemeyen ? (
-            <View style={s.kopyaHata}>
+            ) : null}
+            {eklemeAcik ? (
+              <View style={s.ekleme}>
+                <MekanArama
+                  merkez={konumu(sehir) ?? undefined}
+                  onKimlik={(m) => {
+                    setSecilenMekan({ place_id: m.place_id, tip: m.tip });
+                    setYeniAd('');
+                  }}
+                  onKimlikBirak={() => setSecilenMekan(null)}
+                  seciliKimlik={secilenMekan?.place_id ?? null}
+                  etiket={ty('ilOneri.ara')}
+                />
+                {secilenMekan ? (
+                  <View style={s.yeniSatir}>
+                    <MetinKutusu
+                      value={yeniAd}
+                      onChangeText={setYeniAd}
+                      maxLength={120}
+                      autoFocus
+                      placeholder={ty('ilOneri.adYerTutucu')}
+                      accessibilityLabel={ty('ilOneri.ad')}
+                      onSubmitEditing={() => void ekle()}
+                      style={s.yeniAd}
+                    />
+                    {yeniAd.trim() ? <IlDugme vurgu baslik={ty('ilOneri.kaydet')} onPress={() => void ekle()} /> : null}
+                    <IlDugme baslik={ty('ilOneri.vazgec')} onPress={eklemeKapat} />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {hata ? (
               <Text style={s.hata} accessibilityRole="alert">
-                {ty('yerFoto.kopyaSilinemedi', { ad: silinemeyen.ad })}
+                {ty('ilCalisma.kaydedilemedi')}
               </Text>
-              <IlDugme
-                baslik={ty('yerFoto.kopyaYeniden')}
-                erisimEtiketi={ty('yerFoto.kopyaYenidenErisim', { ad: silinemeyen.ad })}
-                yukleniyor={yenidenMesgul}
-                onPress={() =>
-                  void (async () => {
-                    setYenidenMesgul(true);
-                    try {
-                      await onayliKopyaSil(silinemeyen.yol);
-                      setSilinemeyen(null);
-                    } catch {
-                      // Satır kalır; yeniden denenebilir.
-                    } finally {
-                      setYenidenMesgul(false);
-                    }
-                  })()
-                }
-              />
-            </View>
-          ) : null}
-          {fotoSorgu.isError ? <Text style={s.hata}>{ty('yerFoto.adaylarYuklenemedi')}</Text> : null}
-          <View style={s.izgara}>
-            <View style={s.tablo}>
-              {yerSorgu.data && !gorunen.length ? (
-                <Aciklama>{ty(yerler.length ? 'ilCalisma.suzgecBos' : 'ilCalisma.yerYok')}</Aciklama>
-              ) : (
-                <IlYerTablosu yerler={gorunen} adaylar={adaySayilari} kucukResim={kucukResim} seciliId={secili?.id ?? null} onSec={setSeciliId} />
-              )}
-            </View>
-            {secili ? (
-              <View style={s.panel}>
-                <IlYerPaneli
-                  key={secili.id}
-                  yer={secili}
-                  adaylar={bekleyen.find((b) => b.oneri_id === secili.id)?.adaylar ?? []}
-                  adresler={adresler}
-                  onDurum={(d) => durumYaz(secili.id, d)}
-                  onDegis={(a) => degis(secili.id, a)}
-                  onSil={() => sil(secili.id)}
-                  onFotoDegisti={fotoDegisti}
-                  onKopyaSilinemedi={setSilinemeyen}
+            ) : null}
+            {silinemeyen ? (
+              <View style={s.kopyaHata}>
+                <Text style={s.hata} accessibilityRole="alert">
+                  {ty('yerFoto.kopyaSilinemedi', { ad: silinemeyen.ad })}
+                </Text>
+                <IlDugme
+                  baslik={ty('yerFoto.kopyaYeniden')}
+                  erisimEtiketi={ty('yerFoto.kopyaYenidenErisim', { ad: silinemeyen.ad })}
+                  yukleniyor={yenidenMesgul}
+                  onPress={() =>
+                    void (async () => {
+                      setYenidenMesgul(true);
+                      try {
+                        await onayliKopyaSil(silinemeyen.yol);
+                        setSilinemeyen(null);
+                      } catch {
+                        // Satır kalır; yeniden denenebilir.
+                      } finally {
+                        setYenidenMesgul(false);
+                      }
+                    })()
+                  }
                 />
               </View>
             ) : null}
-          </View>
-          <Text style={s.yardim}>{ty('ilCalisma.yerler.yardim')}</Text>
+            {fotoSorgu.isError ? <Text style={s.hata}>{ty('yerFoto.adaylarYuklenemedi')}</Text> : null}
+            <View style={s.izgara}>
+              <View style={s.tablo}>
+                {yerSorgu.data && !gorunen.length ? (
+                  <Aciklama>{ty(yerler.length ? 'ilCalisma.suzgecBos' : 'ilCalisma.yerYok')}</Aciklama>
+                ) : (
+                  <IlYerTablosu yerler={gorunen} adaylar={adaySayilari} kucukResim={kucukResim} seciliId={secili?.id ?? null} onSec={setSeciliId} />
+                )}
+              </View>
+              {secili ? (
+                <View style={s.panel}>
+                  <IlYerPaneli
+                    key={secili.id}
+                    yer={secili}
+                    adaylar={bekleyen.find((b) => b.oneri_id === secili.id)?.adaylar ?? []}
+                    adresler={adresler}
+                    onDurum={(d) => durumYaz(secili.id, d)}
+                    onDegis={(a) => degis(secili.id, a)}
+                    onSil={() => sil(secili.id)}
+                    onFotoDegisti={fotoDegisti}
+                    onKopyaSilinemedi={setSilinemeyen}
+                  />
+                </View>
+              ) : null}
+            </View>
+            <Text style={s.yardim}>{ty('ilCalisma.yerler.yardim')}</Text>
+            </>
+          )}
         </View>
       ) : null}
     </YonetimSayfasi>

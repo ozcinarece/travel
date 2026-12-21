@@ -101,6 +101,12 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   ilYerleriAnahtari: (s: string) => ['il-listeleri', 'il-calisma', 'yerler', s],
   useIlYerleri: () => ({ data: mockYerler, isPending: false }),
   yerDurumuYaz: (...a: unknown[]) => mockDurumYaz(...a),
+  ilTanitimAnahtari: (s: string) => ['il-listeleri', 'il-calisma', 'tanitim', s],
+  ilIlgiAnahtari: (s: string) => ['il-listeleri', 'il-calisma', 'ilgi', s],
+  useIlTanitim: () => ({ data: [] }),
+  useIlIlgiAlanlari: () => ({ data: [] }),
+  tanitimOnayla: jest.fn(),
+  ilgiAlaniKarar: jest.fn(),
 }));
 jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   YER_FOTO_ADAYLARI: ['yer-foto-adaylari'],
@@ -112,12 +118,16 @@ jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   KopyaSilinemedi: class extends Error {},
 }));
 
-const ciz = () =>
-  render(
+// B2b'den beri ilk sekme Onaylar; bu dosya Yerler sekmesini sınar.
+const ciz = () => {
+  const r = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
       <IlCalismaSayfasi />
     </QueryClientProvider>,
   );
+  fireEvent.press(screen.getByRole('tab', { name: 'Yerler · 6' }));
+  return r;
+};
 
 const tablo = () => within(screen.getByTestId('il-yer-tablosu'));
 const panel = () => within(screen.getByTestId('il-yer-paneli'));
@@ -127,7 +137,7 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
     ciz();
     for (const y of mockYerler) expect(tablo().getByText(y.ad)).toBeTruthy();
     expect(screen.getByText('Taslak')).toBeTruthy();
-    expect(screen.getByText('6 yer')).toBeTruthy();
+    expect(screen.getByText('6 yer · 4 onay bekliyor')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Yerler · 6' })).toBeTruthy();
     for (const c of ['Hepsi · 6', 'Öneri · 2', 'Aday · 2', 'Yeni · 1', 'Elendi · 1', 'Onaylı · 1', 'Aday var · 2', 'Yok · 3']) {
       expect(screen.getByRole('button', { name: c })).toBeTruthy();

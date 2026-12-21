@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 
 import { hataVer } from './geziSorgulari';
 import { ilSatiri, type IlYeri, type YerDurumu } from './ilCalisma';
+import type { IlgiAlani, TanitimAlani, TanitimSatiri } from './ilOnaylar';
 import { IL_LISTELERI } from './ilOneriSorgulari';
 
 /** `IL_LISTELERI` önekiyle: il önerileri sayfasının yazmaları da bunu tazeler (iki sayfa birleşene kadar ikisi de durur). */
@@ -40,4 +41,57 @@ export function useIlCalismaListesi() {
       return satirlar.map(ilSatiri);
     },
   });
+}
+
+// ── #1574 B2b Onaylar ────────────────────────────────────────────────────────────────────────────────────────────────────
+// Tanıtım ve ilgi alanı tabloları yalnız admin (RLS, #1578). Uygulama onaylı değeri `il_tanitimi_oku` / `il_ilgi_alanlari_oku`
+// ile okur; yayındaki ilde onay hemen, taslak ilde "Uygulamada yayınla" ile geçer.
+
+export const ilTanitimAnahtari = (slug: string | undefined) => [...IL_LISTELERI, 'il-calisma', 'tanitim', slug] as const;
+export const ilIlgiAnahtari = (slug: string | undefined) => [...IL_LISTELERI, 'il-calisma', 'ilgi', slug] as const;
+
+export function useIlTanitim(slug: string | undefined) {
+  return useQuery({
+    queryKey: ilTanitimAnahtari(slug),
+    enabled: !!slug,
+    queryFn: async () => (await hataVer(supabase.from('il_tanitim').select('alan, taslak, onayli, kaynaklar').eq('il_slug', slug!))) as TanitimSatiri[],
+  });
+}
+
+/** İlin ilgi alanları, her birinde plana girebilen yer sayısı (Onaylar satırındaki "n yer"). */
+export function useIlIlgiAlanlari(slug: string | undefined) {
+  return useQuery({
+    queryKey: ilIlgiAnahtari(slug),
+    enabled: !!slug,
+    queryFn: async () => {
+      const satirlar = (await hataVer(
+        supabase
+          .from('il_ilgi_alanlari')
+          .select('id, sira, ad, aciklama, acik, durum, il_ilgi_alani_yerleri(il_oneriler(durum))')
+          .eq('il_slug', slug!)
+          .order('sira'),
+      )) as unknown as (Omit<IlgiAlani, 'yer_sayisi'> & { il_ilgi_alani_yerleri: { il_oneriler: { durum: string } | null }[] | null })[];
+      // Sayı uygulamanınkiyle aynı (`il_ilgi_alanlari_oku`): yalnız öneri ve aday yerler; yeni ve elendi sayılmaz.
+      return satirlar.map(
+        ({ il_ilgi_alani_yerleri, ...a }): IlgiAlani => ({
+          ...a,
+          yer_sayisi: (il_ilgi_alani_yerleri ?? []).filter((e) => e.il_oneriler?.durum === 'oneri' || e.il_oneriler?.durum === 'aday').length,
+        }),
+      );
+    },
+  });
+}
+
+/**
+ * Tanıtım alanını onaylar. "Onayla": taslak onaylı olur. "Düzenle" sonrası: Ece'nin yazdığı değer hem taslak hem onaylı
+ * olur (alan bekleyenden düşer; yeniden araştırma yalnız taslağı yazar, onaylıyı ezmez).
+ */
+export async function tanitimOnayla(slug: string, alan: TanitimAlani, deger: unknown, duzenlendi: boolean): Promise<void> {
+  const alanlar = duzenlendi ? { taslak: deger, onayli: deger } : { onayli: deger };
+  await hataVer(supabase.from('il_tanitim').update(alanlar).eq('il_slug', slug).eq('alan', alan));
+}
+
+/** İlgi alanı: Onayla → `durum = 'onayli'`; Reddet → `acik = false` (kayıt durur, uygulamaya çıkmaz; İlgi alanları sekmesinden açılabilir). */
+export async function ilgiAlaniKarar(id: string, karar: 'onay' | 'ret'): Promise<void> {
+  await hataVer(supabase.from('il_ilgi_alanlari').update(karar === 'onay' ? { durum: 'onayli' } : { acik: false }).eq('id', id));
 }
