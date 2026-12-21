@@ -5,6 +5,7 @@ import { CIZGI_OPAKLIK, GECILEN_RENK, gunCizgisi, konumCizgisi as konumCizgisiCe
 import { gunDuragiPini, konumPini, otelPini, SOLUK } from '@/components/harita/cekirdek/pinler';
 import { DURAK_PIN_ALT_TASMA, GUN_SIGDIRMA_UST, mesafeM } from '@/components/harita/geo';
 import type { HaritaCizgisi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
+import { gorunenAd } from '@/features/gezi/gorunenAd';
 import type { GunUcNoktalari } from '@/features/konaklama/plan';
 import type { HafifYer } from '@/features/yerler/api';
 import { konumu } from '@/lib/konum';
@@ -91,7 +92,7 @@ export function programPinleri(secenek: {
         gunNo: idx,
         sira,
         // #1437: listeyle aynı ad (bizim içeriğimiz önce, sonra Google adı).
-        ad: icerikAdi?.(m.place_id) ?? hafif?.ad ?? '…',
+        ad: gorunenAd(icerikAdi?.(m.place_id), hafif?.ad),
         puan: hafif?.puan ?? null,
         yorumSayisi: hafif?.puan_sayisi ?? null,
         secili,
