@@ -29,6 +29,7 @@ import { COZUM_SURESI_MS, durakAdlari, nereyeEslesmeleri, oneriAdlari, satirSehi
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { ilKimligindenSecim, useIlKimlikleri } from '@/features/geziKur/ilKimligi';
+import { useIlTanitimi } from '@/features/geziKur/ilTanitimi';
 import { sihirbazAcilisIsaretle } from '@/features/geziKur/olcum';
 import { useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { ILLER } from '@/features/icerik/ilTablosu';
@@ -54,7 +55,7 @@ import { ArkadasRotaKarti, kurRenk, type Kapak } from './RotaKarti';
  * Sihirbaza giriş. "Kendi rotanı kur" (açılış): boş. #1058 KK2 Nereye listesinde satır: rehberli şehir (`sehirId`) ya da Google'da
  * çözülmüş şehir (`secim`) → sihirbaz tarih adımından; çözülemezse yazılan ad Nereye'de aranmış (`metin`, yedek yol).
  */
-export type KendiRotaGirisi = { sehirId: string } | { secim: SehirSecimi } | { metin: string } | null;
+export type KendiRotaGirisi = { sehirId: string } | { secim: SehirSecimi; /** #1572: il satırından geldiyse ilin slug'ı (tanıtım sayfası). */ il?: string } | { metin: string } | null;
 
 type Props = {
   /** KK1 · KK-ek2: ana sayfa aramasından ya da profilden gelen rehberli şehir (kutu dolu açılır). */
@@ -99,6 +100,8 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const ilEs = useMemo(() => (ilkIl ? { slug: ilkIl, ad: ILLER[ilkIl] ?? ilkIl, ilceler: null } : null), [ilkIl]);
   // Vurgulu il satırının "22 öneri · Abant, Gölcük…" alt satırı: yayındaki il listesi (kendi tablomuz; il başına bir istek, 1 sa önbellek).
   const ilYerleri = useIlYerleri(ilEs);
+  // #1572: vurgulu ilin tanıtımı önceden istenir (il başına bir istek, 1 sa önbellek); dokununca tanıtım sayfası beklemeden açılır.
+  useIlTanitimi(ilkIl);
   // #1504 KK2c: yayındaki illerin şehir kimliği (il listesi yayında, şehir satırı taslak olabilir). Yazılmaya başlanınca tek istekle
   // önceden yüklenir (1 sa önbellek); dokunuşta istek ve Google çözümü yok.
   const ilKimlikleri = useIlKimlikleri(yazili);
@@ -135,14 +138,17 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const yolArkadaslari = () => kimlerle.secilenIdleri.join(',') || undefined;
   // #1058 KK2: şehre dokunmak sihirbazı tarih adımında açar. Google'da çözülemezse (ağ, kota) eski yol: ad Nereye'de aranmış.
   // #1083 KK3: 10 sn'de çözülmezse de aynı yedek; bu arada kutu boşaltıldıysa sihirbaz açılmaz.
-  const coz = async (anahtar: string, ad: string, cozucu: () => Promise<SehirSecimi>) => {
+  const coz = async (anahtar: string, ad: string, cozucu: () => Promise<SehirSecimi>, ilOku?: () => string | undefined) => {
     if (mesgul) return;
     const a = yolArkadaslari();
     const no = ++cozumNo.current;
     setMesgul(anahtar);
     let giris: KendiRotaGirisi;
     try {
-      giris = { secim: await zamanAsimiyla(cozucu(), COZUM_SURESI_MS) };
+      const secim = await zamanAsimiyla(cozucu(), COZUM_SURESI_MS);
+      // #1572: il yalnız yayındaki ilin kimliğiyle çözüldüyse (Google yedeğinde değil) tanıtım için geçer.
+      const il = ilOku?.();
+      giris = { secim, ...(il ? { il } : {}) };
     } catch {
       giris = { metin: ad };
     }
@@ -178,13 +184,21 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
       const secim = ilKimligindenSecim(ilKimlikleri.data[il], x.ad);
       if (secim) {
         sihirbazAcilisIsaretle();
-        return onKendiRota({ secim }, yolArkadaslari());
+        return onKendiRota({ secim, il }, yolArkadaslari());
       }
     } else if (il && !ilKimlikleri.isError) {
-      return void coz(x.anahtar, x.ad, async () => {
-        const r = await ilKimlikleri.refetch({ cancelRefetch: false }).catch(() => null);
-        return ilKimligindenSecim(r?.data?.[il], x.ad) ?? googleda();
-      });
+      let kimlikle = false;
+      return void coz(
+        x.anahtar,
+        x.ad,
+        async () => {
+          const r = await ilKimlikleri.refetch({ cancelRefetch: false }).catch(() => null);
+          const k = ilKimligindenSecim(r?.data?.[il], x.ad);
+          kimlikle = !!k;
+          return k ?? googleda();
+        },
+        () => (kimlikle ? il : undefined),
+      );
     }
     void coz(x.anahtar, x.ad, googleda);
   };

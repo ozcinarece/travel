@@ -357,7 +357,23 @@ select pg_temp.as_user(:X);
 update public.trips set name = 'Nice Gezisi' where city_label = 'Nice';
 do $$ begin assert (select name from public.trips where city_label = 'Nice') = 'Nice Gezisi', 'seyahat adı yazılır'; end $$;
 select pg_temp.hata_bekle($$update public.trips set name = repeat('a', 81) where city_label = 'Nice'$$, '23514');
+-- #1573 KK4: Kur cevapları (`kur_tercihleri`) üye tarafından yazılır ve aynı okunur; biçim dışı değer reddedilir.
+update public.trips set kur_tercihleri = '{"il":"nice","ilgi_alanlari":["a"],"tempo":"sakin","molalar":["kahve"],"otel":["luks"],"us":"merkez"}'
+  where city_label = 'Nice';
+do $$ begin
+  assert (select kur_tercihleri ->> 'tempo' from public.trips where city_label = 'Nice') = 'sakin', '#1573: tempo yazılır';
+  assert (select kur_tercihleri -> 'molalar' from public.trips where city_label = 'Nice') = '["kahve"]'::jsonb, '#1573: molalar aynı okunur';
+end $$;
+select pg_temp.hata_bekle($$update public.trips set kur_tercihleri = '{"tempo":"hizli"}' where city_label = 'Nice'$$, '23514');
+select pg_temp.hata_bekle($$update public.trips set kur_tercihleri = '["dengeli"]' where city_label = 'Nice'$$, '23514');
+select pg_temp.hata_bekle($$update public.trips set kur_tercihleri = '{"molalar":"kahve"}' where city_label = 'Nice'$$, '23514');
 reset role;
+-- Üye olmayan yazamaz (trips_update; satır görünmez, 0 satır).
+set role authenticated;
+select pg_temp.as_user(:A);
+update public.trips set kur_tercihleri = '{"tempo":"yogun"}' where city_label = 'Nice';
+reset role;
+do $$ begin assert (select kur_tercihleri ->> 'tempo' from public.trips where city_label = 'Nice') = 'sakin', '#1573: üye olmayan yazamaz'; end $$;
 
 -- ---------------------------------------------------------------- #97: geziler, kaydedilenler, olaylar
 reset role;
@@ -10573,7 +10589,8 @@ select pg_temp.hata_bekle($$insert into public.il_ilgi_alani_yerleri (ilgi_alani
 select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 9, ' tarihi yapılar ')$$, '23505');
 insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values
   ('il-1574', 1, 'ilce_kumesi', 'Günler ilçe kümelerine göre', '{"kumeler": [["Merkez"], ["Ahlat", "Adilcevaz"]]}'),
-  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null);
+  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null),
+  ('il-1574b', 1, 'otel_ussu', 'Taslak ilin üssü', null);
 select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin) values ('il-1574', 3, 'hava', 'X')$$, '23514');
 select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values ('il-1574', 3, 'diger', 'X', '[1]')$$, '23514');
 -- Taslak il: okuma fonksiyonları boş döner.
@@ -10581,6 +10598,7 @@ set role anon;
 do $$ begin
   assert public.il_tanitimi_oku('il-1574') = '{}'::jsonb, '#1574 B1: taslak ilin tanıtımı anon''a boş';
   assert public.il_ilgi_alanlari_oku('il-1574') = '[]'::jsonb, '#1574 B1: taslak ilin ilgi alanları anon''a boş';
+  assert public.il_otel_usleri_oku('il-1574') = '[]'::jsonb, '#1574 otel üssü: taslak ilin üsleri anon''a boş';
 end $$;
 select pg_temp.hata_bekle($$select 1 from public.il_tanitim$$, '42501');
 select pg_temp.hata_bekle($$select 1 from public.il_ilgi_alanlari$$, '42501');
@@ -10605,6 +10623,11 @@ begin
   assert (select array_agg(e ->> 'ad' order by n) from jsonb_array_elements(i -> 0 -> 'yerler') with ordinality x(e, n)) = '{Kale,"Küçük cami"}',
     '#1574 B1: yerler sırayla';
   assert (i -> 0 -> 'yerler' -> 1 ->> 'oncelik') = 'yer_kalirsa', '#1574 B1: öncelik döner';
+  assert jsonb_array_length(public.il_otel_usleri_oku('il-1574')) = 1
+     and (public.il_otel_usleri_oku('il-1574') -> 0 ->> 'metin') = 'Otel üssü önerisi: Tatvan',
+    '#1574 otel üssü: yayındaki ilde yalnız otel_ussu kuralı döner (ilçe kümesi dönmez)';
+  assert public.il_otel_usleri_oku('il-1574b') = '[]'::jsonb and public.il_otel_usleri_oku('yok') = '[]'::jsonb,
+    '#1574 otel üssü: taslak ilin (kuralı olsa da) ya da olmayan ilin üsleri boş';
   assert not exists (select 1 from public.il_oneriler where il_slug = 'il-1574' and ad = 'Küçük cami'),
     '#1574 B1: aday yer uygulamanın öneri listesinde görünmez';
 end $$;
@@ -10622,6 +10645,7 @@ do $$ begin
   assert not exists (select 1 from public.il_ilgi_alani_yerleri), '#1574 B1: sıradan hesap eşlemeyi görmez';
   assert not exists (select 1 from public.il_plan_kurallari), '#1574 B1: sıradan hesap plan kurallarını görmez';
   assert public.il_tanitimi_oku('il-1574') ? 'tema', '#1574 B1: sıradan hesap onaylı tanıtımı okur';
+  assert jsonb_array_length(public.il_otel_usleri_oku('il-1574')) = 1, '#1574 otel üssü: sıradan hesap üsleri okur';
 end $$;
 select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, onayli) values ('il-1574', 'bolge', '"x"')$$, '42501');
 select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 8, 'X')$$, '42501');
@@ -10650,6 +10674,13 @@ update public.il_ilgi_alanlari set durum = 'onayli' where il_slug = 'il-1574' an
 do $$ begin
   assert (select count(*) from public.il_tanitim where il_slug = 'il-1574') = 5, '#1574 B1: admin tanıtımı okur';
   assert (select count(*) from public.il_plan_kurallari where il_slug = 'il-1574') = 2, '#1574 B1: admin plan kurallarını okur';
+end $$;
+insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values
+  ('il-1574', 4, 'otel_ussu', 'Ahlat da olur', '{"ilce": "Ahlat"}'), ('il-1574', 3, 'yemek', 'Büryan kebabı', null);
+do $$ begin
+  assert (select array_agg(e ->> 'metin' order by n) from jsonb_array_elements(public.il_otel_usleri_oku('il-1574')) with ordinality x(e, n))
+     = '{"Otel üssü önerisi: Tatvan","Ahlat da olur"}', '#1574 otel üssü: admin eklediği üs sırayla döner, yemek dönmez';
+  assert (public.il_otel_usleri_oku('il-1574') -> 1 -> 'ayrinti' ->> 'ilce') = 'Ahlat', '#1574 otel üssü: ayrinti döner';
   assert public.il_tanitimi_oku('il-1574') ? 'havalimani', '#1574 B1: admin onayı uygulamaya geçer';
   assert jsonb_array_length(public.il_ilgi_alanlari_oku('il-1574')) = 2, '#1574 B1: onaylanan ilgi alanı döner';
   assert (public.il_ilgi_alanlari_oku('il-1574') -> 0 ->> 'yer_sayisi') = '3', '#1574 B1: adaya çevrilen yer ilgi alanına girer';
@@ -10681,6 +10712,90 @@ do $$ begin
      and not exists (select 1 from public.il_ilgi_alanlari where il_slug = 'il-1574')
      and not exists (select 1 from public.il_plan_kurallari where il_slug = 'il-1574'), '#1574 B1: liste silinince il verisi gider';
 end $$;
+
+-- #1574 B5: Geziler sekmesi › kullanıcı seyahatlerinin toplu özeti (`il_gezi_ozeti`). Yalnız admin; yalnız sayılar; yer en az
+-- 3 ayrı seyahatte geçmeli; hazır gezide olan yer boşlukta görünmez; 90 günden eski ve başka şehrin seyahati sayılmaz.
+insert into public.il_listeleri (il_slug, il) values ('il-1574g', 'Gezili');
+insert into public.sehirler (ad, slug, lat, lng, yayin, place_id, tz, ulke_kodu) values
+  ('Gezili', 'il-1574g', 38.4, 42.1, false, 'ChIJ_1574_gezi_sehri', 'Europe/Istanbul', 'TR');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, yer_durumu) values
+  ('il-1574g', 1, 'Krater gölü', 'doga', 'ChIJ_1574_gol', 'oneri'),
+  ('il-1574g', 2, 'Hizan köyleri', 'doga', 'ChIJ_1574_koy', 'aday'),
+  ('il-1574g', 3, 'Az giden', 'tarih', 'ChIJ_1574_az', 'oneri'),
+  ('il-1574g', 4, 'Elenen yer', 'tarih', 'ChIJ_1574_elenen', 'elendi');
+insert into public.geziler (sehir_id, baslik, slug, gun_sayisi, mekan_sayisi)
+  select id, 'Gezili üç gün', 'gezili-1574', 3, 1 from public.sehirler where slug = 'il-1574g';
+insert into public.gezi_gunleri (gezi_id, sira) select id, 1 from public.geziler where slug = 'gezili-1574';
+insert into public.gezi_duraklari (gezi_gun_id, sira, place_id, ad, lat, lng)
+  select gg.id, 1, 'ChIJ_1574_gol', 'Krater gölü', 38.6, 42.2 from public.gezi_gunleri gg join public.geziler g on g.id = gg.gezi_id where g.slug = 'gezili-1574';
+-- 4 seyahat bu ilde, 3 ayrı kişiden (E'nin ikisi; biri 2 günlük, üçü 3 günlük), 1'i 120 gün önce, 1'i başka şehirde.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('15740000-0000-4000-8000-000000000001', 'k1@example.com', now()),
+  ('15740000-0000-4000-8000-000000000002', 'k2@example.com', now());
+insert into public.trips (owner_id, city_place_id, city_label, lat, lng, tz, created_at)
+  select o::uuid, c, 'Gezili ' || n, 38.4, 42.1, 'Europe/Istanbul', now() - make_interval(days => g)
+  from (values (1, 'ChIJ_1574_gezi_sehri', 1, :E), (2, 'ChIJ_1574_gezi_sehri', 5, :E),
+               (3, 'ChIJ_1574_gezi_sehri', 30, '15740000-0000-4000-8000-000000000001'),
+               (4, 'ChIJ_1574_gezi_sehri', 89, '15740000-0000-4000-8000-000000000002'),
+               (5, 'ChIJ_1574_gezi_sehri', 120, '15740000-0000-4000-8000-000000000001'),
+               (6, 'ChIJ_1574_baska_sehir', 2, '15740000-0000-4000-8000-000000000002')) v(n, c, g, o);
+insert into public.days (trip_id, index)
+  select t.id, i from public.trips t, generate_series(1, 3) i
+   where t.city_label like 'Gezili %' and not (t.city_label = 'Gezili 1' and i = 3)
+     and not exists (select 1 from public.days d where d.trip_id = t.id and d.index = i);
+-- Göl ve köy 4 seyahatte / 3 kişide (+ eski ve başka şehir), elenen de; az giden 3 seyahatte ama 2 kişide (E'nin ikisi + k1'in
+-- eski seyahati sayılmaz): tek kişinin seyahatleri eşiği geçirmez.
+insert into public.places (trip_id, place_id, lat, lng, added_by)
+  select t.id, p, 38.5, 42.2, :E from public.trips t, (values ('ChIJ_1574_gol'), ('ChIJ_1574_koy'), ('ChIJ_1574_elenen')) v(p)
+   where t.city_label like 'Gezili %';
+insert into public.places (trip_id, place_id, lat, lng, added_by)
+  select t.id, 'ChIJ_1574_az', 38.5, 42.2, :E from public.trips t where t.city_label in ('Gezili 1', 'Gezili 2', 'Gezili 4', 'Gezili 5', 'Gezili 6');
+set role anon;
+select set_config('request.jwt.claims', '{}', false);
+select pg_temp.hata_bekle($$select public.il_gezi_ozeti('il-1574g')$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_user(:A);
+select pg_temp.hata_bekle($$select public.il_gezi_ozeti('il-1574g')$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$
+declare
+  o jsonb := public.il_gezi_ozeti('il-1574g');
+begin
+  assert (o ->> 'kurulan') = '4', '#1574 B5: yalnız bu ilin son 90 gündeki seyahatleri sayılır';
+  assert (o ->> 'ortalama_gun') = '2.8', '#1574 B5: ortalama gün (2+3+3+3)/4';
+  assert (select array_agg(e ->> 'ad' order by n) from jsonb_array_elements(o -> 'en_cok_eklenen') with ordinality x(e, n)) = '{"Krater gölü","Hizan köyleri"}',
+    '#1574 B5: en çok eklenen: öneri ve aday, en az 3 kişi (az giden ve elenen düşer)';
+  assert (o -> 'en_cok_eklenen' -> 0 ->> 'kisi') = '3', '#1574 B5: yer başına kişi sayısı (aynı kişinin iki seyahati bir)';
+  assert jsonb_array_length(o -> 'bosluk') = 1 and (o -> 'bosluk' -> 0 ->> 'ad') = 'Hizan köyleri', '#1574 B5: hazır gezide olan yer boşlukta yok';
+  assert o::text not like '%ChIJ%' and o::text not like '%eceeceec%' and o::text not like '%Gezili %',
+    '#1574 B5: place_id, kullanıcı ve seyahat bilgisi dönmez';
+  assert public.il_gezi_ozeti('yok-1574') -> 'kurulan' = 'null'::jsonb and public.il_gezi_ozeti('yok-1574') -> 'bosluk' = '[]'::jsonb,
+    '#1574 B5: şehri olmayan il boş özet';
+end $$;
+reset role;
+-- 3'ten az kişi: sayılar boş, listeler boş (tek kişinin seyahati ortalamadan okunmasın).
+update public.trips set owner_id = :E where city_label like 'Gezili %';
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$
+declare
+  o jsonb := public.il_gezi_ozeti('il-1574g');
+begin
+  assert o -> 'kurulan' = 'null'::jsonb and o -> 'ortalama_gun' = 'null'::jsonb, '#1574 B5: 3''ten az kişide sayılar boş';
+  assert o -> 'en_cok_eklenen' = '[]'::jsonb and o -> 'bosluk' = '[]'::jsonb, '#1574 B5: tek kişinin üç seyahatindeki yer listelenmez';
+end $$;
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.il_gezi_ozeti(text)', 'execute'), '#1574 B5: anon çalıştıramaz';
+end $$;
+delete from public.trips where city_label like 'Gezili %';
+delete from auth.users where id in ('15740000-0000-4000-8000-000000000001', '15740000-0000-4000-8000-000000000002');
+delete from public.geziler where slug = 'gezili-1574';
+delete from public.sehirler where slug = 'il-1574g';
+delete from public.il_listeleri where il_slug = 'il-1574g';
 
 -- ---------------------------------------------------------------- #1574 B2c: Openverse (Flickr) fotoğraf adayları
 -- Aynı tablo, aynı onay (#1318). Yalnız Flickr'ın açık sunucusu + flickr.com fotoğraf sayfası (aynı numara); lisans

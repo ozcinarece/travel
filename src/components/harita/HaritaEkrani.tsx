@@ -49,7 +49,7 @@ type Props = {
    * `ustunde`: sayfanın hemen üstünde yüzen içerik (sayfayla hareket eder). #165: `yariOran` yarım halin alana oranı
    * (varsayılan %45); `tamGuvenli` tam hal üst katmanı (başlık, arama) da örter, durum çubuğunun altına kadar çıkar.
    */
-  altSayfa?: { hal: SayfaHali; onHal: (h: SayfaHali) => void; ust: ReactNode; govde: (yukseklik: number) => ReactNode; ustunde?: ReactNode; yariOran?: number; tamGuvenli?: boolean };
+  altSayfa?: { hal: SayfaHali; onHal: (h: SayfaHali) => void; ust: ReactNode; govde: (yukseklik: number) => ReactNode; ustunde?: ReactNode; yariOran?: number; tamGuvenli?: boolean; /** #1577 KK4: `AltSayfa` `govdeYalnizUstten`. */ govdeYalnizUstten?: boolean };
   /**
    * #98 B KK4: alt sayfa görünmez ve dokunulmaz (mekan paneli açıkken çekmece gizlenir) — harita dolgusu DEĞİŞMEZ (kamera
    * yerinde kalır, #80 KK1); panel kapanınca sayfa aynı halde geri gelir.
@@ -179,7 +179,8 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
               </>
             ) : undefined
           }
-          altDolgu={sayfaAlt}>
+          altDolgu={sayfaAlt}
+          govdeYalnizUstten={altSayfa!.govdeYalnizUstten}>
           {altSayfa!.govde(yukseklik[altSayfa!.hal] - SAYFA_UST_DOLGU - seritH - sayfaAlt)}
         </AltSayfa>
         </SekmeIpucuGizli.Provider>

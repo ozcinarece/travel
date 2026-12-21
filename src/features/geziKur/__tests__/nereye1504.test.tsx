@@ -12,6 +12,8 @@ import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
 import { SIHIRBAZ_ISARETI, sihirbazAcilisIsaretle } from '@/features/geziKur/olcum';
 import { t } from '@/i18n';
 
+// #1572: il tanıtımı yok (B1 öncesi gibi); il seçimi bugünkü yoldan sihirbazı açar.
+jest.mock('@/features/geziKur/ilTanitimi', () => ({ ...jest.requireActual<object>('@/features/geziKur/ilTanitimi'), useIlTanitimi: () => ({ isPending: false, data: null }) }));
 jest.mock('@/features/icerik/sehirKapaklari', () => ({
   ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
   useSehirKapaklari: () => ({ data: [] }),
@@ -115,7 +117,7 @@ describe('#1504 KK2c · KK5 il listesi yayında, şehir satırı taslak (üretim
     const satir = screen.getByTestId('nereye-satir-0');
     fireEvent.press(satir);
     expect(onKendi).toHaveBeenCalledTimes(1);
-    expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI }, undefined);
+    expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI, il: 'bolu' }, undefined);
     expect(mockAdla).not.toHaveBeenCalled();
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ busy: false }));
     // KK3: tek RPC (kendi veritabanımız), dokunuşta yeni istek yok; Google'a istek yok (`adlaSehirSecimi` çağrılmadı; Autocomplete
@@ -136,7 +138,7 @@ describe('#1504 KK2c · KK5 il listesi yayında, şehir satırı taslak (üretim
     expect(screen.getByTestId('nereye-satir-0').props.accessibilityState).toEqual(expect.objectContaining({ busy: true }));
     expect(onKendi).not.toHaveBeenCalled();
     await act(async () => ver({ data: [BOLU_KIMLIGI], error: null }));
-    await waitFor(() => expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI }, undefined));
+    await waitFor(() => expect(onKendi).toHaveBeenCalledWith({ secim: BOLU_SECIMI, il: 'bolu' }, undefined));
     expect(mockAdla).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledTimes(1);
   });
@@ -148,7 +150,7 @@ describe('#1504 KK2c · KK5 il listesi yayında, şehir satırı taslak (üretim
     yaz('Bolu');
     await kimliklerYuklendi();
     fireEvent.press(screen.getByTestId('nereye-satir-0'));
-    expect(onKendi).toHaveBeenCalledWith({ secim: { ...BOLU_SECIMI, lat: null, lng: null, google_fetched_at: null } }, undefined);
+    expect(onKendi).toHaveBeenCalledWith({ secim: { ...BOLU_SECIMI, lat: null, lng: null, google_fetched_at: null }, il: 'bolu' }, undefined);
     expect(mockAdla).not.toHaveBeenCalled();
   });
 

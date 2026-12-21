@@ -10,12 +10,15 @@ import { t } from '@/i18n';
 import YeniEkrani from '../../../app/(tabs)/yeni';
 
 // #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
+// #1572: il tanıtımı yok (B1 öncesi gibi); il seçimi bugünkü yoldan sihirbazı açar.
+jest.mock('@/features/geziKur/ilTanitimi', () => ({ ...jest.requireActual<object>('@/features/geziKur/ilTanitimi'), useIlTanitimi: () => ({ isPending: false, data: null }) }));
 jest.mock('@/features/icerik/sehirKapaklari', () => ({
   ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
   useSehirKapaklari: () => ({ data: jest.requireMock<{ useSehirler: () => { data?: unknown } }>('@/features/icerik/sorgular').useSehirler().data }),
 }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/geziKur/kurTercihleri', () => ({ ...jest.requireActual<object>('@/features/geziKur/kurTercihleri'), useIlgiAlanlari: () => ({ data: undefined, isPending: false }), useKurTercihleriKaydet: () => ({ mutateAsync: jest.fn() }) }));
 // #1504: yayındaki il kimliği yok (bugünkü yol; il kimliği nereye1504.test.tsx'te).
 jest.mock('@/features/geziKur/ilKimligi', () => ({
   ...jest.requireActual<object>('@/features/geziKur/ilKimligi'),
