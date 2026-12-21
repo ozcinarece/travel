@@ -1242,7 +1242,8 @@
       "elle": "Ada sayfası şimdilik elle eklenir: public/ada/{slug}.html. BO'dan yükleme yakında.",
       "ekleNot": "Tabelalar İlgi alanları ve ilçe kümelerinden gelir; ada yalnız kendi içeriğimizi gösterir (Google verisi yok).",
       "yakinda": "Yakında",
-      "yakindaMetin": "Adayı içerik hattıyla üretmek (gerçek yükseklik verisi + boyanmış zemin). Şimdilik elle yüklenir."
+      "yakindaMetin": "Adayı içerik hattıyla üretmek (gerçek yükseklik verisi + boyanmış zemin). Şimdilik elle yüklenir.",
+      "sayfaBasligi": "{il} 3B ada sayfası"
     }
   }
 }
