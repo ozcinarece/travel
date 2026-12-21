@@ -136,6 +136,12 @@ function MenuSatiri({ oge, secili, dar }: { oge: MenuOgesi; secili: boolean; dar
         <Text numberOfLines={1} style={[s.ogeMetin, secili && s.ogeMetinSecili]}>
           {ty(`menu.${oge.anahtar}`)}
         </Text>
+        {/* #1574 (kanvas BO_v53_IlListesi): "Yeni" rozeti 11 px 800 #0E1430 (kontrast, Ürün #1581), #FF7A1A, 8 köşe, 1 / 6 boşluk. */}
+        {oge.yeni ? (
+          <View style={s.ogeYeni}>
+            <Text style={s.ogeYeniMetin}>{ty('menu.yeni')}</Text>
+          </View>
+        ) : null}
         {secili ? <View style={s.ogeNokta} /> : null}
       </Pressable>
     </Link>
@@ -154,13 +160,15 @@ type BaslikProps = {
   durum?: ReactNode;
   eylemler?: ReactNode;
   sekmeler?: SekmeTanimi<string>;
+  /** #1574 (kanvas BO_v54): başlığın solunda, aynı satırda kırıntı ("İl çalışma alanı ›" bağlantısı). */
+  kirinti?: ReactNode;
 };
 
 /**
  * #155 KK2 (kanvas BO-0 / BO-1): beyaz başlık, 18 / 28 iç boşluk, alt çizgi; [kapak] üst etiket + Figtree 800 26 başlık
  * [+ rozet]; sağda kayıt durumu + eylemler (10 aralık); altında alt çizgili sekmeler, sekme yoksa 10 px boşluk.
  */
-export function SayfaBasligi({ ust, baslik, kapak, rozet, durum, eylemler, sekmeler }: BaslikProps) {
+export function SayfaBasligi({ ust, baslik, kapak, rozet, durum, eylemler, sekmeler, kirinti }: BaslikProps) {
   return (
     <View style={s.baslikKap}>
       <View style={s.baslikSatir}>
@@ -168,6 +176,7 @@ export function SayfaBasligi({ ust, baslik, kapak, rozet, durum, eylemler, sekme
         <View style={s.baslikMetin}>
           {ust ? <Text style={s.ust}>{ust.toLocaleUpperCase('tr-TR')}</Text> : null}
           <View style={s.baslikIc}>
+            {kirinti}
             <Text accessibilityRole="header" numberOfLines={1} style={s.baslik}>
               {baslik}
             </Text>
@@ -232,6 +241,8 @@ export const sutun = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
+  ogeYeni: { backgroundColor: '#FF7A1A', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginLeft: 4 },
+  ogeYeniMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: '#0E1430' },
   ekran: { flex: 1, minHeight: '100%', backgroundColor: yRenk.yuzey },
   satir: { flexDirection: 'row' },
   sutun: { flexDirection: 'column' },

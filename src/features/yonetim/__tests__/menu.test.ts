@@ -42,6 +42,8 @@ describe('menü (#106 KK4)', () => {
       'Geziler',
       'Şehirler',
       'Yerler',
+      // #1574 B2a (kanvas BO_v53_IlListesi): Yerler'in altında, "Yeni" rozetli.
+      'İl çalışma alanı',
       'İl önerileri',
       // #882 KK4 (kanvas BO_IlOnerileri menüsü): İl önerileri'nin altında.
       'Kapaklar',
@@ -57,6 +59,8 @@ describe('menü (#106 KK4)', () => {
     expect(aktifMenu('/yonetim/geziler/abc')).toBe('geziler');
     expect(aktifMenu('/yonetim/ana-sayfa')).toBe('anaSayfa');
     expect(aktifMenu('/yonetim/il-onerileri')).toBe('ilOnerileri');
+    expect(aktifMenu('/yonetim/il-calisma/bitlis')).toBe('ilCalisma');
+    expect(MENU.filter((m) => m.yeni).map((m) => m.anahtar)).toEqual(['ilCalisma']);
     expect(aktifMenu('/yonetim/giris')).toBeNull();
     expect(aktifMenu('/yonetim/gezilerx')).toBeNull();
   });
