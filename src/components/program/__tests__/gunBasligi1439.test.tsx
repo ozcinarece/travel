@@ -61,9 +61,9 @@ describe('#1439 KK1 · başlık kısa gün adıyla', () => {
   });
 });
 
-describe('#1439 KK2 · 360 ve 390 pt\'de kesilmeden sığar; sığmazsa üç harfli ay', () => {
+describe('#1439 KK2 · 320, 360 ve 390 pt\'de kesilmeden sığar; sığmazsa üç harfli ay', () => {
   it('eski uzun biçim 360 pt\'de sığmıyordu (hata yeniden üretilir)', () => {
-    // #1439 zamanındaki başlık yazısıyla (19/800); #1577'de başlık 15/700 ve gün karesi yerine nokta (sütun 18 pt geniş).
+    // #1439 zamanındaki başlık yazısıyla (19/800); #1577'de başlık 15/700 ve gün karesi yerine nokta (sütun 18 pt geniş); 390 pt'de artık sığdığı için hata 360 pt'de üretilir.
     expect(metinGenisligi(gunEtiketUzun(gun('2026-12-26')), baslikStili(19))).toBeGreaterThan(sutun(360));
   });
   it('ay kısaltmaları tr.json\'dan', () => {
@@ -91,6 +91,12 @@ describe('#1439 KK2 · 360 ve 390 pt\'de kesilmeden sığar; sığmazsa üç har
     if (!kisa.includes('Ağustos')) expect(gorunenBaslik(tarih, 390)).toBe(`1. gün · ${kisa}`);
   });
   // #1577: gün noktasıyla sütun genişledi; 360 pt'de en uzun tam hal de sığıyor, kısalma en dar ekranda (320 pt) denenir.
+  it.each(EN_UZUNLAR)('#1577 360 pt: %s → sığan en uzun hal', (tarih) => {
+    expect(gorunenBaslik(tarih, 360)).toBe(beklenen(tarih, 360));
+  });
+  it('#1577 360 pt: gün noktasıyla "1. gün · Çar 30 Kasım" artık kısalmadan sığar', () => {
+    expect(gorunenBaslik('2022-11-30', 360)).toBe('1. gün · Çar 30 Kasım');
+  });
   it.each(EN_UZUNLAR)('320 pt: %s → "1. gün · %s" sığmaz, kısa hal sığar', (tarih, kisa) => {
     expect(metinGenisligi(`1. gün · ${kisa}`, BASLIK) + PAY).toBeGreaterThan(sutun(320));
     expect(gorunenBaslik(tarih, 320)).toBe(beklenen(tarih, 320));
