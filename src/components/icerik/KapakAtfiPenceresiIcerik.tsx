@@ -6,13 +6,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AltPencere } from '@/components/ui/AltPencere';
-import { commonsMu, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
+import { kaynakSatiriAnahtari, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
 export type KapakAtfiPenceresiProps = { atif: Atif; acik: boolean; onKapat: () => void };
 
 export default function KapakAtfiPenceresiIcerik({ atif, acik, onKapat }: KapakAtfiPenceresiProps) {
+  // #1574 B2c: Commons ve Flickr fotoğrafında "<kaynak>'tan, küçültülerek kullanıldı".
+  const kaynakSatiri = kaynakSatiriAnahtari(atif);
   return (
     <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('kapak.kapat')}>
       <View style={{ gap: 10 }}>
@@ -27,7 +29,7 @@ export default function KapakAtfiPenceresiIcerik({ atif, acik, onKapat }: KapakA
               <Text style={{ fontFamily: yazi.kalin }}>{atif.lisans}</Text>
             </>
           ) : null}
-          {commonsMu(atif) ? `\n${t('kapak.pencereCommons')}` : null}
+          {kaynakSatiri ? `\n${t(kaynakSatiri)}` : null}
         </Text>
       </View>
       <Pressable
