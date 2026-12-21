@@ -8,6 +8,7 @@ import { MekanArama, type MekanKimligi } from '@/components/yonetim/gezi/MekanAr
 import { IlDugme, IlSekmeleri, Rozet, SuzgecCipi, yCalisma } from '@/components/yonetim/il/IlCalismaOrtak';
 import { IlArastirma } from '@/components/yonetim/il/IlArastirma';
 import { IlGeziler } from '@/components/yonetim/il/IlGeziler';
+import { IlIlgiAlanlari } from '@/components/yonetim/il/IlIlgiAlanlari';
 import { IlOnaylar } from '@/components/yonetim/il/IlOnaylar';
 import { IlYerPaneli } from '@/components/yonetim/il/IlYerPaneli';
 import { IlYerTablosu } from '@/components/yonetim/il/IlYerTablosu';
@@ -18,12 +19,16 @@ import { ilArastirmaAnahtari, ilArastirmaIste, useIlArastirma } from '@/features
 import { useIlGeziOzeti, useIlGezileri } from '@/features/yonetim/ilGeziSorgulari';
 import { FOTO_DURUMLARI, YER_DURUMLARI, suzgecSayilari, yerleriSuz, type FotoDurumu, type IlYeri, type YerDurumu } from '@/features/yonetim/ilCalisma';
 import {
+  ilgiAlaniAcikYaz,
   ilgiAlaniKarar,
   ilIlgiAnahtari,
   ilTanitimAnahtari,
+  ilPlanKurallariAnahtari,
   ilYerleriAnahtari,
   tanitimOnayla,
   useIlIlgiAlanlari,
+  useIlIlgiEslemeleri,
+  useIlPlanKurallari,
   useIlTanitim,
   useIlYerleri,
   yerDurumuYaz,
@@ -45,7 +50,7 @@ import { onayliKopyaSil, useYerFotoAdaylari, YER_FOTO_ADAYLARI } from '@/feature
 import { konumu } from '@/lib/konum';
 import { yazi } from '@/theme';
 
-type SekmeAnahtari = 'onaylar' | 'yerler' | 'geziler' | 'arastirma';
+type SekmeAnahtari = 'onaylar' | 'yerler' | 'ilgi' | 'geziler' | 'arastirma';
 
 /**
  * #1574 B2a (kanvas UX önerileri r57 `BO_v54_Yerler`, not `nBO54`): /yonetim/il-calisma/<il>. Başlıkta il adı, Taslak/Yayında
@@ -56,6 +61,8 @@ type SekmeAnahtari = 'onaylar' | 'yerler' | 'geziler' | 'arastirma';
  * #1574 B5 (`BO_v53_Geziler`): Geziler sekmesi; ilin hazır gezileri ve kullanıcı gezilerinin yalnız toplu özeti.
  * #1574 B3a (`BO_v53_Arastirma`): Araştırma sekmesi; başlıkta "Araştırmayı başlat / ↻ yenile" (maliyet onayıyla), 6 adımlı
  * ilerleme. İsteği çalıştıran iş #1592 kararıyla gelir.
+ * #1574 B4 (`BO_v53_IlgiAlanlari`): İlgi alanları sekmesi; Soru 1 seçenekleri (aç/kapa), plana soktukları yerler, plan
+ * kuralları ve açık alanlardan anında 3 günlük örnek plan.
  */
 export default function IlCalismaSayfasi() {
   const { il: slug } = useLocalSearchParams<{ il: string }>();
@@ -97,6 +104,10 @@ export default function IlCalismaSayfasi() {
   // Özet yalnız sekme açılınca istenir (seyahat tablolarını sayar).
   const ozetSorgu = useIlGeziOzeti(sekme === 'geziler' ? slug : undefined);
   const arastirmaSorgu = useIlArastirma(slug);
+  // Eşleme ve kurallar yalnız sekme açılınca istenir.
+  const eslemeSorgu = useIlIlgiEslemeleri(sekme === 'ilgi' ? slug : undefined);
+  const kuralSorgu = useIlPlanKurallari(sekme === 'ilgi' ? slug : undefined);
+  const [planYenileniyor, setPlanYenileniyor] = useState(false);
   const arastirma = arastirmaSorgu.data ?? null;
   const arastirmaHali = arastirmaGorunumu(arastirma);
   const [odak, setOdak] = useState<ArastirmaOdagi[]>([]);
@@ -200,6 +211,23 @@ export default function IlCalismaSayfasi() {
     await ilgiAlaniKarar(id, karar);
     await qc.invalidateQueries({ queryKey: ilIlgiAnahtari(slug) });
   };
+  const ilgiAcikYaz = async (id: string, acik: boolean) => {
+    await ilgiAlaniAcikYaz(id, acik);
+    await qc.invalidateQueries({ queryKey: ilIlgiAnahtari(slug) });
+  };
+  /** "Örnek planı yenile": plan yerel hesaplanır; yenile, başka sekmede ya da oturumda değişen eşleme, yer ve kuralları tazeler. */
+  const planYenile = async () => {
+    setPlanYenileniyor(true);
+    try {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ilIlgiAnahtari(slug) }),
+        qc.invalidateQueries({ queryKey: anahtar }),
+        qc.invalidateQueries({ queryKey: ilPlanKurallariAnahtari(slug) }),
+      ]);
+    } finally {
+      setPlanYenileniyor(false);
+    }
+  };
 
   /** Maliyetli iş: önce tahmini maliyet ve süre onaylanır; istek yalnız kuyruğa yazılır. */
   const arastirmaBaslat = async () => {
@@ -244,6 +272,7 @@ export default function IlCalismaSayfasi() {
   const sekmeler = [
     { anahtar: 'onaylar' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.onaylar'), rozet: onayHazir ? onay.sayilar.hepsi : undefined },
     { anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) },
+    { anahtar: 'ilgi' as SekmeAnahtari, etiket: ilgiSorgu.data ? ty('ilCalisma.sekme.ilgi', { n: ilgiSorgu.data.length }) : ty('ilCalisma.sekme.ilgiSayisiz') },
     { anahtar: 'geziler' as SekmeAnahtari, etiket: geziSorgu.data ? ty('ilCalisma.sekme.geziler', { n: geziSorgu.data.length }) : ty('ilCalisma.sekme.gezilerSayisiz') },
     { anahtar: 'arastirma' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.arastirma') },
   ];
@@ -308,6 +337,23 @@ export default function IlCalismaSayfasi() {
                 hata={arastirmaHata}
                 tavan={arastirmaTavan}
                 mevcut={arastirmaMevcut}
+              />
+            )
+          ) : sekme === 'ilgi' ? (
+            eslemeSorgu.isError || yerSorgu.isError ? (
+              <Aciklama>{ty('ilCalisma.ilgi.yuklenemedi')}</Aciklama>
+            ) : !eslemeSorgu.data || !yerSorgu.data ? (
+              <Aciklama>{ty('ilCalisma.yukleniyor')}</Aciklama>
+            ) : (
+              <IlIlgiAlanlari
+                ilAdi={liste.il}
+                alanlar={eslemeSorgu.data}
+                yerler={yerler}
+                kurallar={kuralSorgu.data}
+                kuralHata={kuralSorgu.isError}
+                onAcik={ilgiAcikYaz}
+                onYenile={() => void planYenile()}
+                yenileniyor={planYenileniyor}
               />
             )
           ) : sekme === 'geziler' ? (

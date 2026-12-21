@@ -107,6 +107,10 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   ilIlgiAnahtari: (s: string) => ['il-listeleri', 'il-calisma', 'ilgi', s],
   useIlTanitim: () => ({ data: [] }),
   useIlIlgiAlanlari: () => ({ data: [] }),
+  useIlIlgiEslemeleri: () => ({ data: undefined }),
+  useIlPlanKurallari: () => ({ data: undefined }),
+  ilPlanKurallariAnahtari: (s: string) => ['il-listeleri', 'il-calisma', 'plan-kurallari', s],
+  ilgiAlaniAcikYaz: jest.fn(),
   tanitimOnayla: jest.fn(),
   ilgiAlaniKarar: jest.fn(),
 }));

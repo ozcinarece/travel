@@ -181,7 +181,8 @@ tavan dolunca BO "Bu ay 10 il için araştırma açıldı" der). 81 il birden is
 6. **Yaz:** `main`'den `icerik/arastirma-<il>` dalı aç, `icerik/arastirma/<il>.json` ekle (biçim aşağıda), önce kuru:
    `<A> -f ref=icerik/arastirma-<il> -f 'inputs[islem]=il-arastirma' -f 'inputs[dosya]=icerik/arastirma/<il>.json' -f 'inputs[istek]={"is":"yaz","istek_id":"<id>"}' -F 'inputs[kuru]=true'`,
    sayılar uygunsa aynısı `kuru=false`. Sonra dalı sil (`gh api -X DELETE repos/ozcinarece/travel/git/refs/heads/icerik/arastirma-<il>`).
-7. **Örnek planlar (adım 6):** B4 gelene kadar `adim: 6` yazılır, plan üretilmez. Sonra
+7. **Örnek planlar (adım 6):** `adim: 6` yazılır; editör plan üretmez ve dosyaya plan koymaz. Örnek plan BO › İlgi
+   alanları'nda açık ilgi alanlarından ve yer eşlemesinden anında hesaplanır (#1574 B4, ağ ya da Google isteği yok). Sonra
    `{"is":"bitir","istek_id":"<id>","durum":"bitti"}`. Bir adım düşerse `{"is":"bitir","istek_id":"<id>","durum":"hata","hata":"<kod>"}`
    (`kaynak` okunamadı · `konum` eşleme · `yukleme` yazım · `bilinmiyor`); BO'da "Tekrar dene" çıkar. Tur ~25 dakikayı geçmez.
 
