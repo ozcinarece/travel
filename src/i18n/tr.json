@@ -868,6 +868,7 @@
     "sonGun": "Tek gün kaldırılamaz."
   },
   "program": {
+    "googleYerEkleEtiketi": "{ad}, {eylem}",
     "altTarihsiz": "tarih yok",
     "gunSec": "{n}. gün",
     "bacak": {

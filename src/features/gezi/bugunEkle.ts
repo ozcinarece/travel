@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import type { Durak, Mekan } from '@/lib/tipler';
 
 /** Listede olmayan yer: içerikten (rehber `yerId` ile, il listesi `yerId` null). */
-export type IcerikYeri = { place_id: string; yerId: string | null; primary_type: string | null; lat: number; lng: number };
+export type IcerikYeri = { place_id: string; yerId: string | null; primary_type: string | null; lat: number; lng: number; /** #1565 KK2: panelde seçilen kalış süresi; yoksa kategori varsayılanı. */ dakika?: number };
 
 export async function listedekiMekan(seyahatId: string, placeId: string): Promise<Mekan> {
   const { data, error } = await supabase.from('places').select('*').eq('trip_id', seyahatId).eq('place_id', placeId).maybeSingle();
@@ -57,7 +57,7 @@ export function useGuneEkle(seyahatId: string) {
       let yeniMekan = false;
       if (!hedef) {
         if (!yer) throw new Error('yer yok');
-        ({ yeni: yeniMekan } = await yereEkle.mutateAsync({ seyahatId, yerId: yer.yerId, place_id: yer.place_id, primary_type: yer.primary_type, lat: yer.lat, lng: yer.lng }));
+        ({ yeni: yeniMekan } = await yereEkle.mutateAsync({ seyahatId, yerId: yer.yerId, place_id: yer.place_id, primary_type: yer.primary_type, lat: yer.lat, lng: yer.lng, dakika: yer.dakika }));
         try {
           hedef = await listedekiMekan(seyahatId, yer.place_id);
         } catch (e) {
