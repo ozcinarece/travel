@@ -1094,7 +1094,9 @@
       },
       "yeniKapat": "Yeni gezi seçeneğini kapat",
       "ornekBaslik": "{il} örnek planı",
-      "ornekEksik": "Taslak gezi açıldı: {durak} durak eklendi. {konumsuz} yerin konumu olmadığı için eklenmedi; editörde elle ekleyebilirsin."
+      "ornekEksik": "Taslak gezi açıldı: {durak} durak eklendi. {konumsuz} yer konumu olmadığı ya da listeden çıktığı için eklenmedi; editörde elle ekleyebilirsin.",
+      "ornekDurakYok": "Örnek plandaki yerlerin hiçbirinin konumu yok; gezi açılmadı. Yerler sekmesinde konumları düzelt.",
+      "ornekTaslakKalmis": "Gezi açılamadı. Yarım bir taslak listede kalmış olabilir; kontrol edip sil, sonra tekrar dene."
     },
     "arastirma": {
       "baslat": "Araştırmayı başlat",

@@ -79,7 +79,8 @@ export function durakKonumu(y: IlYeriKonumu, simdi: Date): DurakKonumu | null {
   if (y.konum_kaynagi === 'google_30g') {
     if (!y.place_id || !y.google_fetched_at) return null;
     const yas = simdi.getTime() - new Date(y.google_fetched_at).getTime();
-    if (!(yas >= 0 && yas < GOOGLE_KONUM_GUN * GUN_MS)) return null;
+    // Cihaz saati biraz gerideyse taze damga "gelecekte" görünebilir; o durumda da geçerli.
+    if (!(yas < GOOGLE_KONUM_GUN * GUN_MS)) return null;
     return { konum_kaynagi: 'google_30g', google_fetched_at: y.google_fetched_at, lat: y.lat, lng: y.lng };
   }
   if (!y.osm) return null;
@@ -115,5 +116,5 @@ export function ornekDuraklar(
   return { duraklar, konumsuz };
 }
 
-/** Plandaki durak sayısı (kart açıklaması). */
+/** Plandaki durak sayısı; 0 ise "Örnek plandan" kartı çizilmez. */
 export const planDurakSayisi = (gunler: readonly { yerler: readonly unknown[] }[]) => gunler.reduce((n, g) => n + g.yerler.length, 0);

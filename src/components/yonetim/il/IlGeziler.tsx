@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Foto } from '@/components/ui/Foto';
 import { GEZI_LISTESI, geziOlustur } from '@/features/yonetim/geziSorgulari';
 import { geziSirasi, ortalamaGunMetni, planDurakSayisi, yerAdlari, type IlGeziOzeti, type IlGezisi } from '@/features/yonetim/ilGeziler';
-import { ornekPlandanGezi } from '@/features/yonetim/ilGeziSorgulari';
+import { OrnekGeziHatasi, ornekPlandanGezi } from '@/features/yonetim/ilGeziSorgulari';
 import type { OrnekPlan } from '@/features/yonetim/ornekPlan';
 import { kullaniciEtiketi } from '@/features/yonetim/menu';
 import { ty } from '@/features/yonetim/metin';
@@ -45,16 +45,19 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata, ornekPlan }
   const { session } = useOturum();
   const [yollarAcik, setYollarAcik] = useState(false);
   const [mesgul, setMesgul] = useState<YolAnahtari | null>(null);
-  const [hata, setHata] = useState(false);
+  // State yeniden çizilmeden gelen ikinci basış ikinci taslağı açmasın.
+  const kilit = useRef(false);
+  const [hata, setHata] = useState<'genel' | 'taslakKalmis' | 'durakYok' | null>(null);
   // Örnek plandan açılan gezide konumu olmayan yer eklenemediyse editöre geçilmez; sonuç burada yazılır.
   const [eksik, setEksik] = useState<{ id: string; durak: number; konumsuz: number } | null>(null);
   const sirali = geziSirasi(geziler);
   const ornekDurak = ornekPlan ? planDurakSayisi(ornekPlan.gunler) : 0;
 
   const yap = async (anahtar: YolAnahtari) => {
-    if (!sehirId || mesgul) return;
+    if (!sehirId || kilit.current) return;
+    kilit.current = true;
     setMesgul(anahtar);
-    setHata(false);
+    setHata(null);
     setEksik(null);
     try {
       const yazar = kullaniciEtiketi(session?.user.user_metadata?.full_name as string | undefined, session?.user.email).ad.split(' ')[0] || null;
@@ -64,13 +67,19 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata, ornekPlan }
         router.push(editorYolu(id));
       } else if (ornekPlan) {
         const sonuc = await ornekPlandanGezi({ sehirId, yazar, baslik: ty('ilCalisma.geziler.ornekBaslik', { il: ilAdi }), plan: ornekPlan });
-        await qc.invalidateQueries({ queryKey: GEZI_LISTESI });
-        if (sonuc.konumsuz) setEksik(sonuc);
-        else router.push(editorYolu(sonuc.id));
+        const { id } = sonuc;
+        if (!id) setHata('durakYok');
+        else {
+          await qc.invalidateQueries({ queryKey: GEZI_LISTESI });
+          if (sonuc.konumsuz) setEksik({ ...sonuc, id });
+          else router.push(editorYolu(id));
+        }
       }
-    } catch {
-      setHata(true);
+    } catch (e) {
+      setHata(e instanceof OrnekGeziHatasi && e.taslakKalmisOlabilir ? 'taslakKalmis' : 'genel');
+      void qc.invalidateQueries({ queryKey: GEZI_LISTESI });
     } finally {
+      kilit.current = false;
       setMesgul(null);
     }
   };
@@ -114,7 +123,7 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata, ornekPlan }
         ) : null}
         {hata ? (
           <Text style={s.hata} accessibilityRole="alert">
-            {ty('ilCalisma.geziler.olusturulamadi')}
+            {ty(hata === 'taslakKalmis' ? 'ilCalisma.geziler.ornekTaslakKalmis' : hata === 'durakYok' ? 'ilCalisma.geziler.ornekDurakYok' : 'ilCalisma.geziler.olusturulamadi')}
           </Text>
         ) : null}
         {eksik ? (

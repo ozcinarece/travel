@@ -36,6 +36,16 @@ export function useIlGeziOzeti(slug: string | undefined) {
   });
 }
 
+/** Örnek plandan gezi açılamadı; `taslakKalmisOlabilir`: geri alma silmesi de düştü. */
+export class OrnekGeziHatasi extends Error {
+  constructor(
+    readonly taslakKalmisOlabilir: boolean,
+    readonly neden: unknown,
+  ) {
+    super('örnek plandan gezi açılamadı');
+  }
+}
+
 /**
  * #1574 B4b "Örnek plandan": örnek plandan taslak hazır gezi. Gezi, günler ve duraklar admin RLS'iyle yazılır (#107'deki
  * `geziOlustur` gibi); gezi taslaktır (`yayin = false`), uygulamaya Ece yayınlayınca çıkar. Bir adım düşerse yeni açılan
@@ -48,7 +58,7 @@ export async function ornekPlandanGezi(p: {
   baslik: string;
   plan: OrnekPlan;
   simdi?: Date;
-}): Promise<{ id: string; durak: number; konumsuz: number }> {
+}): Promise<{ id: string | null; durak: number; konumsuz: number }> {
   const idler = p.plan.gunler.flatMap((g) => g.yerler.map((y) => y.id));
   const yerler = idler.length
     ? ((await hataVer(
@@ -56,6 +66,8 @@ export async function ornekPlandanGezi(p: {
       )) as IlYeriKonumu[])
     : [];
   const { duraklar, konumsuz } = ornekDuraklar(p.plan.gunler, yerler, p.simdi ?? new Date());
+  // Hiçbir yer durak olamıyorsa boş gezi açılmaz.
+  if (!duraklar.length) return { id: null, durak: 0, konumsuz };
   const gunSayisi = Math.max(1, p.plan.gunler.length);
 
   const ek = Math.random().toString(36).slice(2, 6);
@@ -74,21 +86,20 @@ export async function ornekPlandanGezi(p: {
         .select('id, sira'),
     )) as { id: string; sira: number }[];
     const gunId = new Map(gunler.map((g) => [g.sira, g.id] as const));
-    if (duraklar.length) {
-      await hataVer(
-        supabase.from('gezi_duraklari').insert(
-          duraklar.map(({ gun, kategori, ...d }) => ({
-            ...d,
-            gezi_gun_id: gunId.get(gun)!,
-            kategori,
-            sure_dk: Math.min(480, Math.max(15, varsayilanDakika(kategori))),
-          })),
-        ),
-      );
-    }
+    await hataVer(
+      supabase.from('gezi_duraklari').insert(
+        duraklar.map(({ gun, kategori, ...d }) => ({
+          ...d,
+          gezi_gun_id: gunId.get(gun)!,
+          kategori,
+          sure_dk: Math.min(480, Math.max(15, varsayilanDakika(kategori))),
+        })),
+      ),
+    );
   } catch (e) {
-    await supabase.from('geziler').delete().eq('id', gezi.id);
-    throw e;
+    // Geri alma da düşebilir (ağ koptu): o zaman taslak kalmış olabilir; çağıran listeyi tazeler ve bunu söyler.
+    const { error } = await supabase.from('geziler').delete().eq('id', gezi.id);
+    throw new OrnekGeziHatasi(!!error, e);
   }
   return { id: gezi.id, durak: duraklar.length, konumsuz };
 }

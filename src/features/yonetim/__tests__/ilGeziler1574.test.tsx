@@ -26,7 +26,16 @@ jest.mock('@/features/yonetim/geziSorgulari', () => ({
   GEZI_LISTESI: ['yonetim', 'geziler'],
   geziOlustur: (...a: unknown[]) => mockOlustur(...a),
 }));
-jest.mock('@/features/yonetim/ilGeziSorgulari', () => ({ ornekPlandanGezi: (...a: unknown[]) => mockOrnekten(...a) }));
+jest.mock('@/features/yonetim/ilGeziSorgulari', () => {
+  class OrnekGeziHatasi extends Error {
+    taslakKalmisOlabilir: boolean;
+    constructor(kalmis: boolean) {
+      super('x');
+      this.taslakKalmisOlabilir = kalmis;
+    }
+  }
+  return { OrnekGeziHatasi, ornekPlandanGezi: (...a: unknown[]) => mockOrnekten(...a) };
+});
 
 const gezi = (id: string, baslik: string, yayin: boolean, updated_at: string, ek: Partial<IlGezisi> = {}): IlGezisi => ({
   id,
@@ -226,7 +235,7 @@ describe('#1574 B4b BO › Geziler › Örnek plandan', () => {
     });
     expect(mockPush).not.toHaveBeenCalled();
     const e = within(screen.getByTestId('il-gezi-eksik'));
-    expect(e.getByText(/2 durak eklendi\. 1 yerin konumu olmadığı için eklenmedi/)).toBeTruthy();
+    expect(e.getByText(/2 durak eklendi\. 1 yer konumu olmadığı ya da listeden çıktığı için eklenmedi/)).toBeTruthy();
     fireEvent.press(e.getByRole('button', { name: 'Bitlis örnek planı: düzenle' }));
     expect(mockPush).toHaveBeenCalledWith('/yonetim/geziler?id=ornek-gezi&sekme=yazi');
   });
@@ -239,5 +248,40 @@ describe('#1574 B4b BO › Geziler › Örnek plandan', () => {
       fireEvent.press(screen.getByTestId('il-gezi-yol-ornek'));
     });
     expect(screen.getByText('Gezi açılamadı, tekrar dene.')).toBeTruthy();
+  });
+
+  it('hiçbir yer durak olamıyorsa gezi açılmaz, neden yazılır', async () => {
+    mockPush.mockClear();
+    mockOrnekten.mockResolvedValueOnce({ id: null, durak: 0, konumsuz: 3 } as never);
+    ciz({ ornekPlan: plan });
+    fireEvent.press(screen.getByRole('button', { name: '+ Yeni gezi' }));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('il-gezi-yol-ornek'));
+    });
+    expect(screen.getByText(/hiçbirinin konumu yok; gezi açılmadı/)).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('geri alma düştüyse yarım taslak uyarısı', async () => {
+    const { OrnekGeziHatasi } = jest.requireMock('@/features/yonetim/ilGeziSorgulari') as { OrnekGeziHatasi: new (b: boolean) => Error };
+    mockOrnekten.mockRejectedValueOnce(new OrnekGeziHatasi(true));
+    ciz({ ornekPlan: plan });
+    fireEvent.press(screen.getByRole('button', { name: '+ Yeni gezi' }));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('il-gezi-yol-ornek'));
+    });
+    expect(screen.getByText(/Yarım bir taslak listede kalmış olabilir/)).toBeTruthy();
+  });
+
+  it('art arda iki basış tek gezi açar', async () => {
+    mockOrnekten.mockClear();
+    ciz({ ornekPlan: plan });
+    fireEvent.press(screen.getByRole('button', { name: '+ Yeni gezi' }));
+    await act(async () => {
+      const k = screen.getByTestId('il-gezi-yol-ornek');
+      fireEvent.press(k);
+      fireEvent.press(k);
+    });
+    expect(mockOrnekten).toHaveBeenCalledTimes(1);
   });
 });
