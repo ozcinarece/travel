@@ -247,7 +247,7 @@ export function SecimCubugu({ secilen, il, gun, onPlaniKur, yukleniyor }: { seci
         onPress={onPlaniKur}
         style={({ pressed }) => [s.planiKur, secilen === 0 && s.planiKurPasif, pressed && { opacity: 0.9 }]}
         testID="tm-plani-kur">
-        {yukleniyor ? <ActivityIndicator color={TM.beyaz} /> : <Text style={s.planiKurMetin}>{t('sihirbaz.onerilenler.planiKur')}</Text>}
+        {yukleniyor ? <ActivityIndicator color={TM.metin} /> : <Text style={s.planiKurMetin}>{t('sihirbaz.onerilenler.planiKur')}</Text>}
       </Pressable>
     </View>
   );
@@ -350,7 +350,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   planiKurPasif: { opacity: 0.4 },
-  planiKurMetin: { fontFamily: yazi.ekstra, fontSize: 17, color: TM.beyaz },
+  // #1575 inceleme 1: Mandalina üstünde koyu yazı (ana düğme bileşeni `Buton` vurgu ile aynı).
+  planiKurMetin: { fontFamily: yazi.ekstra, fontSize: 17, color: TM.metin },
   rozet: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

@@ -9,6 +9,8 @@ import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGec
 import { t } from '@/i18n';
 
 // #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
+// #1572: il tanıtımı yok (B1 öncesi gibi); il seçimi bugünkü yoldan sihirbazı açar.
+jest.mock('@/features/geziKur/ilTanitimi', () => ({ ...jest.requireActual<object>('@/features/geziKur/ilTanitimi'), useIlTanitimi: () => ({ isPending: false, data: null }) }));
 jest.mock('@/ui/hareketTemel', () => ({
   ...jest.requireActual<object>('@/ui/hareketTemel'),
   hareketiAzaltMi: jest.fn(() => false),

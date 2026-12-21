@@ -10,6 +10,8 @@ import { ONERI_GECIKME_MS as G } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { minDokunma } from '@/theme';
 
+// #1572: il tanıtımı yok (B1 öncesi gibi); il seçimi bugünkü yoldan sihirbazı açar.
+jest.mock('@/features/geziKur/ilTanitimi', () => ({ ...jest.requireActual<object>('@/features/geziKur/ilTanitimi'), useIlTanitimi: () => ({ isPending: false, data: null }) }));
 jest.mock('@/features/icerik/sehirKapaklari', () => ({
   ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
   useSehirKapaklari: () => ({ data: [] }),
