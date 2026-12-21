@@ -202,7 +202,7 @@ export default function IlCalismaSayfasi() {
 
   /** Maliyetli iş: önce tahmini maliyet ve süre onaylanır; istek yalnız kuyruğa yazılır. */
   const arastirmaBaslat = async () => {
-    const m = (k: string) => ty(`ilCalisma.arastirma.maliyet.${k}`);
+    const m = (k: 'aiTutar' | 'konumTutar' | 'sureTutar') => ty(`ilCalisma.arastirma.maliyet.${k}`);
     if (!slug || arastirmaMesgul || !window.confirm(ty('ilCalisma.arastirma.onay', { il: liste?.il ?? slug, ai: m('aiTutar'), konum: m('konumTutar'), sure: m('sureTutar') }))) return;
     setArastirmaMesgul(true);
     setArastirmaHata(false);
