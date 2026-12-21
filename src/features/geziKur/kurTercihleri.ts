@@ -25,7 +25,7 @@ export type OtelEtiketi = (typeof OTEL_ETIKETLERI)[number];
 
 /** "Göl" geçen ilgi alanı adı (Türkçe küçük harfle; "Göller", "Sapanca Gölü", "GÖL KIYISI"). */
 export function golIlgiAlaniVar(alanlar: readonly { ad: string }[]): boolean {
-  return alanlar.some((a) => a.ad.toLocaleLowerCase('tr').includes('göl'));
+  return alanlar.some((a) => a.ad.normalize('NFC').toLocaleLowerCase('tr').includes('göl'));
 }
 
 /** #1573 Ürün kararı: "Göl manzaralı" yalnız ilin bir göl ilgi alanı varsa görünür; diğer etiketler her ilde. */
