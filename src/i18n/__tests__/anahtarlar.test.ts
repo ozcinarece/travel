@@ -70,6 +70,10 @@ const ACIK_DEGERLER: Record<string, Record<string, readonly string[]>> = {
   },
   // fotoHataAnahtari 'kucuk' da döndürebilir, ama 'foto_kucuk' yalnız webpUret'ten (şehir ve ana sayfa görseli) gelir;
   // gezi/yer yüklemesi (useFotoIslemleri yukle, tur ≠ 'sehir') fotoDenetle 'tur' | 'boyut' ya da yükleme hatası verir.
+  // #1574 B2b: iyi aylar dizisi 12 öğeli (B1 denetimi), sıra 0–11.
+  'components/yonetim/il/IlOnaylar.tsx': {
+    '`ilCalisma.onaylar.ay.${i}`': Array.from({ length: 12 }, (_, i) => `ilCalisma.onaylar.ay.${i}`),
+  },
   'components/yonetim/gezi/GeziEditoru.tsx': {
     '`gezi.fotoHata.${fotoHataAnahtari(e)}`': ['tur', 'boyut', 'yukleme'].map((x) => `gezi.fotoHata.${x}`),
   },
