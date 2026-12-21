@@ -718,7 +718,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
           <SoruDugmesi
             baslik={t('sihirbaz.kur.otel.dugme')}
             ozet={n ? t('sihirbaz.kur.otel.ozet', { il: tmIlAdi, gun, n }) : t('sihirbaz.kur.otel.ozetIlgisiz', { il: tmIlAdi, gun })}
-            pasif={!tripId}
+            pasif={!tripId || onerilenUsler.isPending}
             yukleniyor={hazirlaniyor}
             onPress={() => void planimiHazirla()}
             testID="kur-planimi-hazirla"

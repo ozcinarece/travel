@@ -68,7 +68,7 @@ export function onerilenUsler(v: unknown): OnerilenUs[] {
   });
 }
 
-/** İlin önerdiği üsler (`ilSlug` = `sehirler.slug`). Hata ya da RPC yoksa (#1589 birleşmeden) boş liste: yalnız merkez ve "Otelim var". */
+/** İlin önerdiği üsler (`ilSlug` = `sehirler.slug`). Hata ya da RPC yoksa (#1589 birleşmeden) veri yok, ekran boş listeyle: yalnız merkez ve "Otelim var". */
 export function useOnerilenUsler(ilSlug: string | null | undefined) {
   return useQuery({
     queryKey: ['il-otel-usleri', ilSlug],
@@ -76,8 +76,9 @@ export function useOnerilenUsler(ilSlug: string | null | undefined) {
     staleTime: 60 * 60 * 1000,
     retry: false,
     queryFn: async (): Promise<OnerilenUs[]> => {
+      // Hata başarı diye önbelleğe girmesin (geçici ağ hatası öneriyi bir saat gizlemesin); ekran `data ?? []` ile boş liste görür.
       const { data, error } = await supabase.rpc('il_otel_usleri_oku', { p_il: ilSlug });
-      if (error) return [];
+      if (error) throw error;
       return onerilenUsler(data);
     },
   });
