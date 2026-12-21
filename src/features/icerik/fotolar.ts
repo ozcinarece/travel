@@ -7,7 +7,7 @@ import { hafifOnbellek, type HafifYer } from '../yerler/api';
 import { googleYazarBaglantisi, kapakAtfiOku, type FotoAtfi } from './kapakAtfi';
 import { icerikPlaceId } from './sorgular';
 
-export type IcerikSatiri = { id: string; place_id: string | null; ad: string; lat: number | null; lng: number | null; kapak_url?: string | null; kapak_atif?: unknown };
+export type IcerikSatiri = { id: string; place_id: string | null; ad: string; lat: number | null; lng: number | null; osm_id?: string | null; kapak_url?: string | null; kapak_atif?: unknown };
 /** #348: `foto_atif` fotoğrafın geldiği yerden (satırın kendi kapağı ya da Google); fotoğraf yoksa null. */
 export type IcerikCanli = { place_id: string | null; foto_uri: string | null; foto_atif: FotoAtfi | null };
 
