@@ -10698,4 +10698,87 @@ do $$ begin
      and not exists (select 1 from public.il_plan_kurallari where il_slug = 'il-1574'), '#1574 B1: liste silinince il verisi gider';
 end $$;
 
+-- ---------------------------------------------------------------- #1574 B2c: Openverse (Flickr) fotoğraf adayları
+-- Aynı tablo, aynı onay (#1318). Yalnız Flickr'ın açık sunucusu + flickr.com fotoğraf sayfası (aynı numara); lisans
+-- beyaz listesi Commons'la aynı; NC/ND, Google, başka sunucu reddedilir. Uygulama yalnız onaylıyı görür.
+insert into public.il_listeleri (il_slug, il, yayinda) values ('ov-1574', 'Openverse İli', true);
+insert into public.il_oneriler (id, il_slug, sira, ad, kategori, osm) values
+  ('15740000-0000-4000-8000-0000000000c1', 'ov-1574', 1, 'Krater Gölü', 'doga', 'way/15741');
+do $$ declare r jsonb; begin
+  r := public.icerik_yer_foto_onerisi_yaz(jsonb_build_object('il_slug', 'ov-1574', 'yerler', jsonb_build_array(
+    jsonb_build_object('osm', 'way/15741', 'ad', 'Krater Gölü', 'oneriler', '[
+      {"sira": 1, "yol": "yer/ov-1574/ababababababababababab01.webp", "kaynak": "openverse",
+       "kaynak_url": "https://live.staticflickr.com/65535/53000000001_0a1b2c3d4e_b.jpg", "sayfa_url": "https://www.flickr.com/photos/gezgin@N05/53000000001/",
+       "lisans": "CC BY 2.0", "yazar": "gezgin", "atif": "Foto: gezgin · CC BY 2.0"},
+      {"sira": 2, "yol": "yer/ov-1574/ababababababababababab02.webp", "kaynak": "openverse",
+       "kaynak_url": "https://farm8.staticflickr.com/7001/53000000002_ffee.jpg", "sayfa_url": "https://www.flickr.com/photos/anon/53000000002",
+       "lisans": "CC0", "yazar": "anonim", "atif": "Foto: anonim · CC0"}]'::jsonb))));
+  assert r ->> 'eklenen' = '2', '#1574 B2c: Openverse adayı yazılır ' || r::text;
+end $$;
+-- NC lisans, Pexels lisansı, başka sunucu, Google, sayfa ile dosyanın numarası farklı: reddedilir.
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC BY-NC 2.0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'Pexels', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://ornek.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://lh3.googleusercontent.com/p/x', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000999/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg', 'https://commons.wikimedia.org/wiki/File:G.jpg', 'CC0', 'X', 'Foto: X')$$, '23514');
+-- PD (Flickr beyanı), büyük harfli ya da portlu sunucu, Commons kaynağıyla Flickr adresi: reddedilir.
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'PD', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://LIVE.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com:8443/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'commons',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+-- Anon ve sıradan hesap Openverse adayını görmez.
+set role anon;
+select pg_temp.hata_bekle($$select count(*) from public.yer_foto_onerileri where kaynak = 'openverse'$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_user(:U1318);
+do $$ begin
+  assert (select count(*) from public.yer_foto_onerileri where kaynak = 'openverse') = 0, '#1574 B2c: sıradan hesap Openverse adayını görmez';
+end $$;
+reset role;
+-- Admin onaylar: atıfın kaynağı Flickr sayfası olur; diğer aday reddedilir.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"iss": "https://xwqeobelyeuzoxyuvauw.supabase.co/auth/v1"}')::text, false);
+select public.yer_foto_onayla((select y.id from public.yer_foto_onerileri y where y.yol = 'yer/ov-1574/ababababababababababab01.webp'),
+  'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/ov-1574/ababababababababababab01.webp');
+reset role;
+do $$ begin
+  assert (select foto_atif = '{"yazar": "gezgin", "lisans": "CC BY 2.0", "kaynak_url": "https://www.flickr.com/photos/gezgin@N05/53000000001/"}'
+          from public.il_oneriler where id = '15740000-0000-4000-8000-0000000000c1'), '#1574 B2c: onaylanan Openverse adayı fotoğraf ve Flickr atfı olur';
+  assert (select durum = 'reddedildi' from public.yer_foto_onerileri where yol = 'yer/ov-1574/ababababababababababab02.webp'),
+    '#1574 B2c: aynı yerin diğer adayı reddedilir';
+end $$;
+set role anon;
+do $$ begin
+  assert (select foto_atif ->> 'kaynak_url' like 'https://www.flickr.com/photos/%' from public.il_oneriler where id = '15740000-0000-4000-8000-0000000000c1'),
+    '#1574 B2c: uygulama onaylı fotoğrafın Flickr atfını okur';
+end $$;
+reset role;
+-- Atıfın kaynağı yalnız Commons, Pexels ya da Flickr sayfası (Openverse'ün kendi sayfası ya da başka site değil).
+select pg_temp.hata_bekle($$update public.il_oneriler set foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://openverse.org/image/x"}'
+  where id = '15740000-0000-4000-8000-0000000000c1'$$, '23514');
+delete from public.il_listeleri where il_slug = 'ov-1574';
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

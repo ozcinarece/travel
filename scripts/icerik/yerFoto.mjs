@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { COMMONS_API, COMMONS_DOSYA, commonsAdresNormal, commonsIndirmeAdresiDuz, KULLANICI_AJANI, lisansCoz, yazarBul } from './kapak.mjs';
 import { oneriDenetle } from './kapakOneri.mjs';
 import { IL_KATEGORILERI } from './il.mjs';
+import { OPENVERSE_HAVUZ, OPENVERSE_KIMLIK } from './openverse.mjs';
 
 export const VARSAYILAN_KATEGORI = ['doga', 'manzara'];
 export const GEO_YARICAP_M = 300;
@@ -173,11 +174,26 @@ export async function adaylariBul(yerler, { il, konumlar = new Map(), ...secenek
   return sonuc;
 }
 
-/** Adım (a) → (c) arası liste: yalnız başlıklar (hat bilgiyi Commons'tan yeniden alır, dosyaya güvenmez). */
-export function manifest(il, bulunan, inenBasliklar) {
+/** Adayın adım (a) → (c) anahtarı: Commons'ta dosya başlığı, Openverse'te (#1574 B2c) kayıt kimliği. */
+export const adayAnahtari = (a) => (a.kaynak === 'openverse' ? a.ov : a.baslik);
+
+/**
+ * Adım (a) → (c) arası liste: yalnız Commons başlıkları ve Openverse kimlikleri (hat bilgiyi iki kaynaktan yeniden alır,
+ * dosyaya güvenmez). `inen`: indirilen adayların anahtarları (`adayAnahtari`).
+ */
+export function manifest(il, bulunan, inen) {
   return {
     il_slug: il,
-    yerler: bulunan.map((y) => ({ sira: y.sira, ad: y.ad, osm: y.osm, basliklar: y.adaylar.map((a) => a.baslik).filter((t) => inenBasliklar.has(t)) })),
+    yerler: bulunan.map((y) => {
+      const indi = y.adaylar.filter((a) => inen.has(adayAnahtari(a)));
+      return {
+        sira: y.sira,
+        ad: y.ad,
+        osm: y.osm,
+        basliklar: indi.filter((a) => a.kaynak !== 'openverse').map((a) => a.baslik),
+        openverse: indi.filter((a) => a.kaynak === 'openverse').map((a) => a.ov),
+      };
+    }),
   };
 }
 
@@ -189,6 +205,11 @@ export function manifestDenetle(m, il) {
     if (y.osm !== null && typeof y.osm !== 'string') return 'aday listesinde bozuk OSM kimliği';
     // `|` ve köşeli parantez içeren başlık (titles= içinde ek dosya) reddedilir: kapak.mjs COMMONS_DOSYA.
     if (y.basliklar.some((t) => typeof t !== 'string' || !COMMONS_DOSYA.test(t))) return 'aday listesinde bozuk başlık';
+    // #1574 B2c: Openverse kimlikleri (eski listede alan yok = boş).
+    const ov = y.openverse ?? [];
+    if (!Array.isArray(ov) || ov.length > OPENVERSE_HAVUZ || ov.some((k) => typeof k !== 'string' || !OPENVERSE_KIMLIK.test(k))) {
+      return 'aday listesinde bozuk Openverse kimliği';
+    }
   }
   return null;
 }
