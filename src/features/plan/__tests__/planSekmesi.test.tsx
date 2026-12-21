@@ -408,13 +408,15 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     const d = LISTE_BASLIK_DUZENI;
     const duz = (n: { props: { style?: unknown } }): Record<string, unknown> => StyleSheet.flatten(n.props.style as never) ?? {};
     const baslik = UNSAFE_getByType(GunBasligi);
-    // Satır: GunBasligi'nin ebeveyni; sırayla gün karesi · başlık sütunu · ⋯ · "Haritaya dön" kabı, aralarında gap.
+    // Satır: GunBasligi'nin ebeveyni; sırayla gün noktası · başlık sütunu · ⋯ · "Haritaya dön" kabı, aralarında gap.
     const satir = baslik.parent!;
     expect(duz(satir)).toMatchObject({ flexDirection: 'row', gap: d.bosluk });
     const kardesler = satir.children.filter((c): c is typeof baslik => typeof c !== 'string');
     expect(kardesler).toHaveLength(4);
     expect(kardesler[1]).toBe(baslik);
-    expect(duz(kardesler[0])).toMatchObject({ width: d.gunKare });
+    expect(duz(kardesler[0])).toMatchObject({ width: d.gunNokta, height: d.gunNokta });
+    // #1577 Ürün kararı: gün noktasında numara yok.
+    expect(within(kardesler[0]).queryByText(/\d/, { includeHiddenElements: true })).toBeNull();
     expect(duz(kardesler[2])).toMatchObject({ width: d.ikonDugme });
     expect(within(kardesler[3]).getByText(t('program.liste.haritayaDon'))).toBeTruthy();
     // "Haritaya dön" hapı: yatay iç boşluk ve metin stili.
