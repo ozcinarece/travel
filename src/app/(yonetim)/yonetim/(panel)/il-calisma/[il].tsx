@@ -6,12 +6,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MetinKutusu } from '@/components/yonetim/Form';
 import { MekanArama, type MekanKimligi } from '@/components/yonetim/gezi/MekanArama';
 import { IlDugme, IlSekmeleri, Rozet, SuzgecCipi, yCalisma } from '@/components/yonetim/il/IlCalismaOrtak';
+import { IlArastirma } from '@/components/yonetim/il/IlArastirma';
 import { IlGeziler } from '@/components/yonetim/il/IlGeziler';
 import { IlOnaylar } from '@/components/yonetim/il/IlOnaylar';
 import { IlYerPaneli } from '@/components/yonetim/il/IlYerPaneli';
 import { IlYerTablosu } from '@/components/yonetim/il/IlYerTablosu';
 import { Aciklama, YonetimSayfasi } from '@/components/yonetim/Kabuk';
 import { yRenk } from '@/components/yonetim/tema';
+import { arastirmaGorunumu, arastirmaZamani, istekGirdisi, type ArastirmaOdagi } from '@/features/yonetim/ilArastirma';
+import { ilArastirmaAnahtari, ilArastirmaIste, useIlArastirma } from '@/features/yonetim/ilArastirmaSorgulari';
 import { useIlGeziOzeti, useIlGezileri } from '@/features/yonetim/ilGeziSorgulari';
 import { FOTO_DURUMLARI, YER_DURUMLARI, suzgecSayilari, yerleriSuz, type FotoDurumu, type IlYeri, type YerDurumu } from '@/features/yonetim/ilCalisma';
 import {
@@ -42,7 +45,7 @@ import { onayliKopyaSil, useYerFotoAdaylari, YER_FOTO_ADAYLARI } from '@/feature
 import { konumu } from '@/lib/konum';
 import { yazi } from '@/theme';
 
-type SekmeAnahtari = 'onaylar' | 'yerler' | 'geziler';
+type SekmeAnahtari = 'onaylar' | 'yerler' | 'geziler' | 'arastirma';
 
 /**
  * #1574 B2a (kanvas UX önerileri r57 `BO_v54_Yerler`, not `nBO54`): /yonetim/il-calisma/<il>. Başlıkta il adı, Taslak/Yayında
@@ -51,6 +54,8 @@ type SekmeAnahtari = 'onaylar' | 'yerler' | 'geziler';
  * adayları ve durum düğmeleri. Eski "İl önerileri" sayfası sekmeler birleşene kadar durur (sürükleyerek sıralama orada).
  * #1574 B2b (`BO_v54_Onaylar`): ilk sekme Onaylar, rozetinde bekleyen karar sayısı; başlıkta "n yer · m onay bekliyor".
  * #1574 B5 (`BO_v53_Geziler`): Geziler sekmesi; ilin hazır gezileri ve kullanıcı gezilerinin yalnız toplu özeti.
+ * #1574 B3a (`BO_v53_Arastirma`): Araştırma sekmesi; başlıkta "Araştırmayı başlat / ↻ yenile" (maliyet onayıyla), 6 adımlı
+ * ilerleme. İsteği çalıştıran iş #1592 kararıyla gelir.
  */
 export default function IlCalismaSayfasi() {
   const { il: slug } = useLocalSearchParams<{ il: string }>();
@@ -91,6 +96,13 @@ export default function IlCalismaSayfasi() {
   const geziSorgu = useIlGezileri(sehir?.id);
   // Özet yalnız sekme açılınca istenir (seyahat tablolarını sayar).
   const ozetSorgu = useIlGeziOzeti(sekme === 'geziler' ? slug : undefined);
+  const arastirmaSorgu = useIlArastirma(slug);
+  const arastirma = arastirmaSorgu.data ?? null;
+  const arastirmaHali = arastirmaGorunumu(arastirma);
+  const [odak, setOdak] = useState<ArastirmaOdagi[]>([]);
+  const [odakNotu, setOdakNotu] = useState('');
+  const [arastirmaMesgul, setArastirmaMesgul] = useState(false);
+  const [arastirmaHata, setArastirmaHata] = useState(false);
 
   const onay = useMemo(() => {
     const g = {
@@ -187,10 +199,40 @@ export default function IlCalismaSayfasi() {
     await qc.invalidateQueries({ queryKey: ilIlgiAnahtari(slug) });
   };
 
+  /** Maliyetli iş: önce tahmini maliyet ve süre onaylanır; istek yalnız kuyruğa yazılır. */
+  const arastirmaBaslat = async () => {
+    if (!slug || arastirmaMesgul || !window.confirm(ty('ilCalisma.arastirma.onay', { il: liste?.il ?? slug }))) return;
+    setArastirmaMesgul(true);
+    setArastirmaHata(false);
+    try {
+      const g = istekGirdisi(odak, odakNotu);
+      qc.setQueryData(ilArastirmaAnahtari(slug), await ilArastirmaIste(slug, g.odak, g.not));
+      setOdak([]);
+      setOdakNotu('');
+    } catch {
+      setArastirmaHata(true);
+    } finally {
+      setArastirmaMesgul(false);
+      void qc.invalidateQueries({ queryKey: ilArastirmaAnahtari(slug) });
+    }
+  };
+  const arastirmaDugmesi =
+    sekme !== 'arastirma' || arastirmaSorgu.isPending || arastirmaSorgu.isError ? null
+    : arastirmaHali.tur === 'baslat' ? ty('ilCalisma.arastirma.baslat')
+    : arastirmaHali.tur === 'yenile' ? ty('ilCalisma.arastirma.yenile')
+    : null;
+  const arastirmaOzeti =
+    sekme === 'arastirma' && arastirma
+      ? arastirma.aday_sayisi != null
+        ? ty('ilCalisma.arastirma.ozetAday', { zaman: arastirmaZamani(arastirma.istendi_at), n: arastirma.aday_sayisi })
+        : ty('ilCalisma.arastirma.ozet', { zaman: arastirmaZamani(arastirma.istendi_at) })
+      : null;
+
   const sekmeler = [
     { anahtar: 'onaylar' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.onaylar'), rozet: onayHazir ? onay.sayilar.hepsi : undefined },
     { anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) },
     { anahtar: 'geziler' as SekmeAnahtari, etiket: geziSorgu.data ? ty('ilCalisma.sekme.geziler', { n: geziSorgu.data.length }) : ty('ilCalisma.sekme.gezilerSayisiz') },
+    { anahtar: 'arastirma' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.arastirma') },
   ];
 
   return (
@@ -210,14 +252,25 @@ export default function IlCalismaSayfasi() {
             <Rozet metin={ty(liste.yayinda ? 'ilCalisma.yayinda' : 'ilCalisma.taslak')} renk={liste.yayinda ? 'yesil' : 'turuncu'} />
             {yerSorgu.data ? (
               <Text style={s.ozet}>
-                {onayHazir && onay.sayilar.hepsi ? ty('ilCalisma.ozetOnay', { n: yerler.length, m: onay.sayilar.hepsi }) : ty('ilCalisma.ozet', { n: yerler.length })}
+                {arastirmaOzeti
+                  ? onayHazir && onay.sayilar.hepsi
+                    ? ty('ilCalisma.arastirma.ozetOnay', { arastirma: arastirmaOzeti, m: onay.sayilar.hepsi })
+                    : arastirmaOzeti
+                  : onayHazir && onay.sayilar.hepsi
+                    ? ty('ilCalisma.ozetOnay', { n: yerler.length, m: onay.sayilar.hepsi })
+                    : ty('ilCalisma.ozet', { n: yerler.length })}
               </Text>
             ) : null}
           </View>
         ) : undefined
       }
       eylemler={
-        liste && !liste.yayinda ? <IlDugme buyuk vurgu baslik={ty('ilCalisma.yayinla')} yukleniyor={yayinMesgul} onPress={() => void yayinla()} /> : undefined
+        liste && (arastirmaDugmesi || !liste.yayinda) ? (
+          <View style={s.eylemler}>
+            {arastirmaDugmesi ? <IlDugme buyuk baslik={arastirmaDugmesi} yukleniyor={arastirmaMesgul} onPress={() => void arastirmaBaslat()} /> : null}
+            {!liste.yayinda ? <IlDugme buyuk vurgu baslik={ty('ilCalisma.yayinla')} yukleniyor={yayinMesgul} onPress={() => void yayinla()} /> : null}
+          </View>
+        ) : undefined
       }>
       {listeler.isPending || (liste && yerSorgu.isPending) ? <Aciklama>{ty('ilCalisma.yukleniyor')}</Aciklama> : null}
       {listeler.isError || yerSorgu.isError ? <Aciklama>{ty('ilCalisma.yuklenemedi')}</Aciklama> : null}
@@ -225,7 +278,24 @@ export default function IlCalismaSayfasi() {
       {liste ? (
         <View style={s.govde}>
           <IlSekmeleri sekmeler={sekmeler} secili={sekme} onSec={setSekme} />
-          {sekme === 'geziler' ? (
+          {sekme === 'arastirma' ? (
+            arastirmaSorgu.isError ? (
+              <Aciklama>{ty('ilCalisma.arastirma.yuklenemedi')}</Aciklama>
+            ) : arastirmaSorgu.isPending ? (
+              <Aciklama>{ty('ilCalisma.yukleniyor')}</Aciklama>
+            ) : (
+              <IlArastirma
+                istek={arastirma}
+                odak={odak}
+                not={odakNotu}
+                onOdak={(o) => setOdak((l) => (l.includes(o) ? l.filter((x) => x !== o) : [...l, o]))}
+                onNot={setOdakNotu}
+                onTekrar={() => void arastirmaBaslat()}
+                mesgul={arastirmaMesgul}
+                hata={arastirmaHata}
+              />
+            )
+          ) : sekme === 'geziler' ? (
             sehirler.isError || geziSorgu.isError ? (
               <Aciklama>{ty('ilCalisma.geziler.yuklenemedi')}</Aciklama>
             ) : !sehirler.data || (sehir && !geziSorgu.data) ? (
@@ -393,6 +463,7 @@ export default function IlCalismaSayfasi() {
 }
 
 const s = StyleSheet.create({
+  eylemler: { flexDirection: 'row', gap: 8 },
   baslikYani: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1, minWidth: 0 },
   kirinti: { fontFamily: yazi.normal, fontSize: 13, color: yCalisma.ikincil },
   kopyaHata: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },

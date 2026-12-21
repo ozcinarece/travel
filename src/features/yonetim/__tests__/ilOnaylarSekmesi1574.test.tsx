@@ -120,6 +120,14 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   ilgiAlaniKarar: (...a: unknown[]) => mockIlgi(...a),
 }));
 jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
+jest.mock('@/features/yonetim/ilArastirmaSorgulari', () => ({
+  ilArastirmaAnahtari: (s: string) => ['il-arastirma', s],
+  useIlArastirma: (s: string) => {
+    const { useQuery } = jest.requireActual<typeof import('@tanstack/react-query')>('@tanstack/react-query');
+    return useQuery({ queryKey: ['il-arastirma', s], queryFn: async () => null });
+  },
+  ilArastirmaIste: jest.fn(),
+}));
 jest.mock('@/features/yonetim/ilGeziSorgulari', () => ({ useIlGezileri: () => ({ data: [] }), useIlGeziOzeti: () => ({ data: undefined }) }));
 jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   YER_FOTO_ADAYLARI: ['yer-foto-adaylari'],

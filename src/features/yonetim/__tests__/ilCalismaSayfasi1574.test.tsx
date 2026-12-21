@@ -11,6 +11,8 @@ const mockReddet = jest.fn(async (..._: unknown[]) => undefined);
 const mockYayinla = jest.fn(async (..._: unknown[]) => undefined);
 const mockIste = jest.fn(async (..._: unknown[]): Promise<unknown> => ({ id: 'i1', durum: 'istendi', istendi_at: new Date().toISOString(), aday_sayisi: null, hata: null }));
 let mockIstek: Record<string, unknown> | null = null;
+let mockArastirma: Record<string, unknown> | null = null;
+const mockArastirmaIste = jest.fn(async (..._: unknown[]): Promise<unknown> => ({ id: 'a1', durum: 'istendi', adim: 0, odak: ['muze'], odak_notu: null, istendi_at: '2026-12-21T10:00:00Z' }));
 
 const yer = (id: string, ad: string, durum: YerDurumu, sira: number, ek: Partial<IlYeri> = {}): IlYeri => ({
   id,
@@ -109,6 +111,14 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   ilgiAlaniKarar: jest.fn(),
 }));
 jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
+jest.mock('@/features/yonetim/ilArastirmaSorgulari', () => ({
+  ilArastirmaAnahtari: (s: string) => ['il-arastirma', s],
+  useIlArastirma: (s: string) => {
+    const { useQuery } = jest.requireActual<typeof import('@tanstack/react-query')>('@tanstack/react-query');
+    return useQuery({ queryKey: ['il-arastirma', s], queryFn: async () => mockArastirma });
+  },
+  ilArastirmaIste: (...a: unknown[]) => mockArastirmaIste(...a),
+}));
 jest.mock('@/features/yonetim/ilGeziSorgulari', () => ({ useIlGezileri: () => ({ data: [] }), useIlGeziOzeti: () => ({ data: undefined }) }));
 jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   YER_FOTO_ADAYLARI: ['yer-foto-adaylari'],
@@ -281,6 +291,35 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
       fireEvent.press(panel().getByRole('button', { name: 'Meltem Büryan Salonu: Elendi' }));
     });
     expect(panel().getByText('Meltem Büryan Salonu')).toBeTruthy();
+  });
+
+  it('#1574 B3a: Araştırma sekmesinde başlat önce maliyeti sorar, sonra tek ili odakla kuyruğa yazar', async () => {
+    mockArastirma = null;
+    const onay = jest.fn(() => true);
+    (globalThis as { window?: unknown }).window = { ...(globalThis.window ?? {}), confirm: onay };
+    ciz();
+    expect(screen.queryByRole('button', { name: 'Araştırmayı başlat' })).toBeNull();
+    fireEvent.press(screen.getByRole('tab', { name: 'Araştırma' }));
+    const baslat = await screen.findByRole('button', { name: 'Araştırmayı başlat' });
+    fireEvent.press(screen.getByRole('button', { name: 'Müzeler' }));
+    fireEvent.changeText(screen.getByLabelText('Odak notu'), '  Tatvan  ');
+    await act(async () => {
+      fireEvent.press(baslat);
+    });
+    expect(onay).toHaveBeenCalledWith(expect.stringContaining('~1–2 $'));
+    expect(mockArastirmaIste).toHaveBeenCalledWith('bitlis', ['muze'], 'Tatvan');
+  });
+
+  it('#1574 B3a: maliyet onayı verilmezse istek yazılmaz', async () => {
+    mockArastirma = null;
+    mockArastirmaIste.mockClear();
+    (globalThis as { window?: unknown }).window = { ...(globalThis.window ?? {}), confirm: jest.fn(() => false) };
+    ciz();
+    fireEvent.press(screen.getByRole('tab', { name: 'Araştırma' }));
+    await act(async () => {
+      fireEvent.press(await screen.findByRole('button', { name: 'Araştırmayı başlat' }));
+    });
+    expect(mockArastirmaIste).not.toHaveBeenCalled();
   });
 
   it('kırıntı il listesine bağlantı', () => {
