@@ -35,11 +35,22 @@ export function tripmateMi(a: KapakAtfi): boolean {
 
 /** Kaynak sayfası Commons'ta mı (E penceresindeki "Wikimedia Commons'tan…" satırı)? */
 export function commonsMu(a: KapakAtfi): boolean {
-  if (!a.kaynak_url) return false;
+  return kaynakSitesi(a) === 'commons';
+}
+
+/**
+ * #1574 B2c (Ürün #1585): E penceresindeki "<kaynak>'tan, küçültülerek kullanıldı." satırının kaynağı. Commons ve (Openverse
+ * üzerinden) Flickr fotoğraf sayfası; başka adreste satır yok.
+ */
+export function kaynakSitesi(a: KapakAtfi): 'commons' | 'flickr' | null {
+  if (!a.kaynak_url) return null;
   try {
-    return /(^|\.)commons\.wikimedia\.org$/.test(new URL(a.kaynak_url).hostname);
+    const h = new URL(a.kaynak_url).hostname;
+    if (/(^|\.)commons\.wikimedia\.org$/.test(h)) return 'commons';
+    if (h === 'www.flickr.com' || h === 'flickr.com') return 'flickr';
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 

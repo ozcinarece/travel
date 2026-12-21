@@ -21,6 +21,16 @@ describe('#345 KK4 KapakAtfi (kanvas 29i)', () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(KAYNAK);
   });
 
+  it('#1574 B2c · Flickr (Openverse): E penceresinde "Flickr’dan, küçültülerek kullanıldı."; Commons satırı yok', () => {
+    const flickr = 'https://www.flickr.com/photos/kisi/53000000000/';
+    render(<KapakAtfi atif={{ yazar: 'Ayşe K.', lisans: 'CC BY 2.0', kaynak_url: flickr }} />);
+    fireEvent.press(screen.getByLabelText('Fotoğraf: Ayşe K., lisans CC BY 2.0. Kaynağı aç'));
+    expect(screen.getByText(/Flickr’dan, küçültülerek kullanıldı\./)).toBeTruthy();
+    expect(screen.queryByText(/Wikimedia Commons’tan/)).toBeNull();
+    fireEvent.press(screen.getByText('Kaynak sayfasını aç'));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(flickr);
+  });
+
   it('B · kendi fotoğrafımız: "Foto: Tripmate", dokunulmaz', () => {
     render(<KapakAtfi atif={{ yazar: 'Tripmate' }} />);
     expect(screen.getByText('Foto: Tripmate')).toBeTruthy();

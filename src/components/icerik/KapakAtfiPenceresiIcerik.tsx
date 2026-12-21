@@ -6,13 +6,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AltPencere } from '@/components/ui/AltPencere';
-import { commonsMu, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
+import { kaynakSitesi, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
 export type KapakAtfiPenceresiProps = { atif: Atif; acik: boolean; onKapat: () => void };
 
+const KAYNAK_SATIRI = { commons: 'kapak.pencereCommons', flickr: 'kapak.pencereFlickr' } as const;
+
 export default function KapakAtfiPenceresiIcerik({ atif, acik, onKapat }: KapakAtfiPenceresiProps) {
+  const site = kaynakSitesi(atif);
   return (
     <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('kapak.kapat')}>
       <View style={{ gap: 10 }}>
@@ -27,7 +30,7 @@ export default function KapakAtfiPenceresiIcerik({ atif, acik, onKapat }: KapakA
               <Text style={{ fontFamily: yazi.kalin }}>{atif.lisans}</Text>
             </>
           ) : null}
-          {commonsMu(atif) ? `\n${t('kapak.pencereCommons')}` : null}
+          {site ? `\n${t(KAYNAK_SATIRI[site])}` : null}
         </Text>
       </View>
       <Pressable

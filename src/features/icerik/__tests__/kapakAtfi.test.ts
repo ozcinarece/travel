@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { satirFotosu } from '../fotolar';
-import { commonsMu, ilkFoto, kapakAtfiOku, kapakVeAtif, kapakYuksekligi, lisansKisaAdi, tripmateMi } from '../kapakAtfi';
+import { commonsMu, ilkFoto, kaynakSitesi, kapakAtfiOku, kapakVeAtif, kapakYuksekligi, lisansKisaAdi, tripmateMi } from '../kapakAtfi';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -34,6 +34,11 @@ describe('#345 KK4 kapak atfı yardımcıları', () => {
     expect(tripmateMi({ yazar: 'Tripmate', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe(false);
     expect(commonsMu({ yazar: 'A', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe(true);
     expect(commonsMu({ yazar: 'A', kaynak_url: 'https://example.org/commons.wikimedia.org' })).toBe(false);
+    // #1574 B2c: Openverse'ten gelen Flickr fotoğrafı kendi satırını alır; benzer görünen adres almaz.
+    expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'https://www.flickr.com/photos/kisi/123/' })).toBe('flickr');
+    expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'https://www.flickr.com.example.org/photos/kisi/123/' })).toBeNull();
+    expect(kaynakSitesi({ yazar: 'A', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe('commons');
+    expect(kaynakSitesi({ yazar: 'A' })).toBeNull();
   });
 
   it('atıf kapağın geldiği satırdan alınır', () => {
