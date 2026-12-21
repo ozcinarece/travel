@@ -104,7 +104,16 @@ export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | nul
  * #141 KK6: aynı işlemde (aynı an, aynı kişi, aynı satır) yazılan alan değişiklikleri tek cümle olur — "Mert Kurşunlu
  * Külliyesi mekanını 2. güne taşıdı". Sunucu geri almayı da aynı grup üzerinden yapar (degisikligi_geri_al).
  */
-export type DegisiklikGrubu = { id: number; kim: string | null; at: string; entity: string; entity_id: string; satirlar: Degisiklik[] };
+export type DegisiklikGrubu = {
+  id: number;
+  kim: string | null;
+  at: string;
+  entity: string;
+  entity_id: string;
+  satirlar: Degisiklik[];
+  /** #1544 KK2: sorgu limiti doldu; listenin en altındaki grubun satırları pencerenin dışında kalmış olabilir. */
+  eksik?: true;
+};
 
 /** #160 KK1: profilde ad değişince her seyahatin üyelik satırı güncellenir; bu kayıt akışta görünmez. */
 export function akistaGorunur(d: Degisiklik): boolean {
@@ -116,7 +125,11 @@ export function degisiklikYok(liste: Degisiklik[] | undefined): boolean {
   return liste !== undefined && !liste.some(akistaGorunur);
 }
 
-export function degisiklikGruplari(liste: Degisiklik[]): DegisiklikGrubu[] {
+/**
+ * #1544 KK2: `sinir` sorgunun limitidir. Liste limiti doldurduysa en alttaki grup pencerenin sınırında kesilmiş olabilir
+ * (aynı işlemin daha eski `id`'li satırları dışarıda kalır); o grup `eksik` işaretlenir ve geri alınmaz.
+ */
+export function degisiklikGruplari(liste: Degisiklik[], sinir?: number): DegisiklikGrubu[] {
   const gruplar: DegisiklikGrubu[] = [];
   for (const d of liste) {
     if (!akistaGorunur(d)) continue;
@@ -124,6 +137,9 @@ export function degisiklikGruplari(liste: Degisiklik[]): DegisiklikGrubu[] {
     if (son && son.at === d.at && son.kim === d.user_id && son.entity === d.entity && son.entity_id === d.entity_id) son.satirlar.push(d);
     else gruplar.push({ id: d.id, kim: d.user_id, at: d.at, entity: d.entity, entity_id: d.entity_id, satirlar: [d] });
   }
+  const son = gruplar[gruplar.length - 1];
+  // En alttaki satır akışta görünmüyorsa (#160) son grup kesik değildir.
+  if (son && sinir !== undefined && liste.length >= sinir && akistaGorunur(liste[liste.length - 1])) son.eksik = true;
   return gruplar;
 }
 
@@ -156,6 +172,8 @@ export function grupMetni(
  * iki taraf). #1531: taslağın kesinleştirilmesi harcama düzenlemesi sayılmaz, geri alınmaz.
  */
 export function geriAlinabilir(g: DegisiklikGrubu): boolean {
+  // #1544 KK2: limitle bölünmüş olabilen grupta eksik satır (ör. `taslak`) görünmeyebilir; düğme çıkmaz.
+  if (g.eksik) return false;
   const ilk = g.satirlar[0];
   // #1531: taslağın kesinleştirilmesi (grupta `taslak` alan satırı) kimse için geri alınmaz; sunucu 22023 verir (#737 Ö1).
   if (g.entity === 'harcamalar') return !g.satirlar.some((d) => d.field === 'taslak');

@@ -15,7 +15,7 @@ import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { useHarcamalar } from '@/features/harcama/sorgular';
 import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { degisiklikGruplari, degisiklikYok, geriAlinabilir, geriAlmaYetkisi, grupMetni, zamanMetni } from '@/features/program/degisiklikMetni';
-import { useDegisiklikler } from '@/features/program/sorgular';
+import { SON_DEGISIKLIK_SINIRI, useDegisiklikler } from '@/features/program/sorgular';
 import { useSimdi } from '@/features/program/useProgram';
 import { silmeMetni } from '@/features/seyahatler/silme';
 import { useSeyahatSil } from '@/features/seyahatler/sorgular';
@@ -68,7 +68,7 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
     if (!d || an.getTime() - Date.parse(d.arrived_at!) > 12 * 60 * 60 * 1000) return null;
     return t('davet.grup.vardi', { ad: mekanAdi(d.place_ref), zaman: zamanMetni(d.arrived_at!, an.getTime()) });
   };
-  const gruplar = degisiklikGruplari(degisiklikler.data ?? []).slice(0, 5);
+  const gruplar = degisiklikGruplari(degisiklikler.data ?? [], SON_DEGISIKLIK_SINIRI).slice(0, 5);
   const metinKaynagi = {
     mekanAdi,
     gunNo: (dayId: string) => gunler.data?.find((g) => g.id === dayId)?.index ?? null,

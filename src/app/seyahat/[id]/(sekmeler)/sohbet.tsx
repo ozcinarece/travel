@@ -71,6 +71,7 @@ import {
   useOylamaOlustur,
   useOylamaOyu,
   useOylamalar,
+  DEGISIKLIK_SINIRI,
   useSohbetDegisiklikleri,
   useSohbetFotoAdresi,
   useSohbetOkundu,
@@ -324,7 +325,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
   };
 
   // ---------------------------------------------------------------- sistem satırları (changes)
-  const gruplar = useMemo(() => degisiklikGruplari(degisiklikler.data ?? []), [degisiklikler.data]);
+  const gruplar = useMemo(() => degisiklikGruplari(degisiklikler.data ?? [], DEGISIKLIK_SINIRI), [degisiklikler.data]);
   const sistem = useMemo(() => sistemSatirlari(gruplar), [gruplar]);
   const enYeniler = useMemo(() => {
     const goruldu = new Set<string>();

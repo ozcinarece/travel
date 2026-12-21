@@ -333,6 +333,9 @@ export function useGunGuncelle(seyahatId: string) {
   });
 }
 
+/** Son değişiklikler sorgusunun limiti (#1544: gruplama eksik grubu bununla anlar). */
+export const SON_DEGISIKLIK_SINIRI = 10;
+
 /** 3.7 KK9: son 10 değişiklik (changes tetikleyiciyle yazılır, RLS üye süzer). */
 export function useDegisiklikler(seyahatId: string | undefined, etkin = true) {
   const { session } = useOturum();
@@ -352,7 +355,9 @@ export function useDegisiklikler(seyahatId: string | undefined, etkin = true) {
         // #200: toplu işlemin (Günlere dağıt) satırları kaydıyla birlikte tek satır.
         .is('grup', null)
         .order('at', { ascending: false })
-        .limit(10);
+        // #1544 KK1: aynı an içinde sıra kararlı (aynı işlemin satırları yan yana, yazılış sırasının tersiyle).
+        .order('id', { ascending: false })
+        .limit(SON_DEGISIKLIK_SINIRI);
       if (error) throw error;
       return data as Degisiklik[];
     },
