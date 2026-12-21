@@ -874,6 +874,8 @@
     "kaydedilemedi": "Değişiklik kaydedilemedi, tekrar dene.",
     "sekme": {
       "yerler": "Yerler · {n}",
+      "ilgi": "İlgi alanları · {n}",
+      "ilgiSayisiz": "İlgi alanları",
       "onaylar": "Onaylar",
       "geziler": "Geziler · {n}",
       "gezilerSayisiz": "Geziler",
@@ -1179,6 +1181,38 @@
       },
       "ozetOnay": "{arastirma} · {m} onay bekliyor",
       "mevcut": "Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi."
+    },
+    "ilgi": {
+      "secenekler": "Soru 1 seçenekleri (sıralı)",
+      "yerSayisi": "{n} yer",
+      "acikErisim": "{ad}: Soru 1'de göster",
+      "bos": "Bu ilde henüz ilgi alanı yok. Araştırma ilgi alanlarını taslak olarak getirir.",
+      "sirada": "Soru 1'de {n}. sırada",
+      "gorunmez": {
+        "kapali": "Kapalı, Soru 1'de görünmez",
+        "bekliyor": "Onay bekliyor, Soru 1'de görünmez",
+        "az_yer": "2'den az yeri var, Soru 1'de görünmez",
+        "gorunur": ""
+      },
+      "altBaslik": "\"{aciklama}\" · {sira}",
+      "girenler": "Seçilince plana girenler",
+      "yerYok": "Bu ilgi alanına eşlenmiş öneri ya da aday yer yok.",
+      "oncelik": {
+        "mutlaka": "Mutlaka",
+        "tercihen": "Tercihen",
+        "yer_kalirsa": "Yer kalırsa"
+      },
+      "oncelikNotu": "Mutlaka: bu seçenek seçilince plana kesin girer. Tercihen: gün izin verirse. Yer kalırsa: gün boşsa doldurur (adaylar burada).",
+      "kurallar": "Plan kuralları · {il}",
+      "kuralYok": "Henüz plan kuralı yok.",
+      "kuralHata": "Plan kuralları yüklenemedi.",
+      "kural": "• {metin}",
+      "plan": "Bu seçimle örnek plan ({gun} gün)",
+      "gun": "{n}. gün",
+      "planBos": "Açık ilgi alanlarında plana girecek yer yok.",
+      "sigmayan": "{n} yer {gun} güne sığmadı.",
+      "yenile": "Örnek planı yenile",
+      "yuklenemedi": "İlgi alanları yüklenemedi."
     }
   }
 }

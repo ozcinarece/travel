@@ -8,6 +8,7 @@ import { hataVer } from './geziSorgulari';
 import { ilSatiri, type IlYeri, type YerDurumu } from './ilCalisma';
 import type { IlgiAlani, TanitimAlani, TanitimSatiri } from './ilOnaylar';
 import { IL_LISTELERI } from './ilOneriSorgulari';
+import type { IlgiAlaniEslemeli, IlgiEslemesi } from './ornekPlan';
 
 /** `IL_LISTELERI` önekiyle: il önerileri sayfasının yazmaları da bunu tazeler (iki sayfa birleşene kadar ikisi de durur). */
 export const ilYerleriAnahtari = (slug: string | undefined) => [...IL_LISTELERI, 'il-calisma', 'yerler', slug] as const;
@@ -94,4 +95,43 @@ export async function tanitimOnayla(slug: string, alan: TanitimAlani, deger: unk
 /** İlgi alanı: Onayla → `durum = 'onayli'`; Reddet → `acik = false` (kayıt durur, uygulamaya çıkmaz; İlgi alanları sekmesinden açılabilir). */
 export async function ilgiAlaniKarar(id: string, karar: 'onay' | 'ret'): Promise<void> {
   await hataVer(supabase.from('il_ilgi_alanlari').update(karar === 'onay' ? { durum: 'onayli' } : { acik: false }).eq('id', id));
+}
+
+// ── #1574 B4 İlgi alanları ve örnek plan ─────────────────────────────────────────────────────────────────────────────────
+// Önek `ilIlgiAnahtari`: Onaylar'daki karar ve buradaki aç/kapa birbirini tazeler.
+
+/** İlgi alanları yer eşlemesiyle (öncelik, sıra); örnek plan bunlardan ve `useIlYerleri`'nden anında hesaplanır. */
+export function useIlIlgiEslemeleri(slug: string | undefined) {
+  return useQuery({
+    queryKey: [...ilIlgiAnahtari(slug), 'esleme'] as const,
+    enabled: !!slug,
+    queryFn: async () => {
+      const satirlar = (await hataVer(
+        supabase
+          .from('il_ilgi_alanlari')
+          .select('id, sira, ad, aciklama, acik, durum, il_ilgi_alani_yerleri(oneri_id, oncelik, sira)')
+          .eq('il_slug', slug!)
+          .order('sira'),
+      )) as unknown as (Omit<IlgiAlaniEslemeli, 'yerler'> & { il_ilgi_alani_yerleri: IlgiEslemesi[] | null })[];
+      return satirlar.map(({ il_ilgi_alani_yerleri, ...a }): IlgiAlaniEslemeli => ({ ...a, yerler: il_ilgi_alani_yerleri ?? [] }));
+    },
+  });
+}
+
+export type PlanKurali = { id: string; sira: number; tur: 'ilce_kumesi' | 'mevsim_kapanisi' | 'yemek' | 'otel_ussu' | 'diger'; metin: string };
+
+export const ilPlanKurallariAnahtari = (slug: string | undefined) => [...IL_LISTELERI, 'il-calisma', 'plan-kurallari', slug] as const;
+
+/** İlin plan kuralları (yalnız admin, #1578); İlgi alanları sekmesinde okunur. */
+export function useIlPlanKurallari(slug: string | undefined) {
+  return useQuery({
+    queryKey: ilPlanKurallariAnahtari(slug),
+    enabled: !!slug,
+    queryFn: async () => (await hataVer(supabase.from('il_plan_kurallari').select('id, sira, tur, metin').eq('il_slug', slug!).order('sira'))) as PlanKurali[],
+  });
+}
+
+/** Soru 1'de göster / gösterme: yalnız `acik`. Onaylar'da reddedilen alan buradan açılınca Onaylar'a geri düşer (durum değişmez). */
+export async function ilgiAlaniAcikYaz(id: string, acik: boolean): Promise<void> {
+  await hataVer(supabase.from('il_ilgi_alanlari').update({ acik }).eq('id', id));
 }
