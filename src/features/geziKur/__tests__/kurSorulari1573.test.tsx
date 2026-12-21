@@ -57,7 +57,7 @@ describe('#1573 KK1 ilgi alanı seçenekleri', () => {
     expect(ilgiSecenekleri({})).toEqual([]);
   });
 
-  it('ikon kanvastaki altı ikondan, yerlerin en sık kategorisine göre', () => {
+  it('ikon kanvastaki ikonlardan, yerlerin en sık kategorisine göre', () => {
     const [a1, a2] = ilgiSecenekleri(RPC);
     expect(ilgiIkonu(a1)).toBe('harita');
     expect(ilgiIkonu({ ...a2, yerler: [yer('z1', 'mutlaka', 'doga'), yer('z2', 'mutlaka', 'doga'), yer('z3', 'mutlaka', 'yemek')] })).toBe('yaprak');

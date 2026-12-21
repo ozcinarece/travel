@@ -121,7 +121,7 @@ function SecenekSatiri({ ad, alt, ikon, secili, onPress, tur, testID }: { ad: st
 
 function Cip({ metin, secili, onPress, testID }: { metin: string; secili: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: secili }} onPress={onPress} testID={testID} style={({ pressed }) => [s.cip, secili ? s.cipSecili : s.cipBos, pressed && s.basili]}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: secili }} onPress={onPress} testID={testID} hitSlop={{ top: 2, bottom: 2 }} style={({ pressed }) => [s.cip, secili ? s.cipSecili : s.cipBos, pressed && s.basili]}>
       {secili ? <Tik boyut={15} renkK={R.beyaz} /> : null}
       <Text style={[s.cipMetin, { color: secili ? R.beyaz : R.metin }]}>{metin}</Text>
     </Pressable>
@@ -260,8 +260,8 @@ export function AdimOtel({ otel, onOtel, us, onUs, il }: { otel: readonly OtelEt
           <Cip key={x} metin={t(`sihirbaz.kur.otel.etiket.${x}`)} secili={otel.includes(x)} onPress={() => onOtel(x)} testID={`otel-${x}`} />
         ))}
       </View>
-      <Text style={[s.bolumBaslik, { marginTop: 4 }]}>{t('sihirbaz.kur.otel.usBaslik')}</Text>
-      <View style={[s.liste, { marginTop: 10 }]} accessibilityRole="radiogroup">
+      <Text style={[s.bolumBaslik, { marginTop: 14 }]}>{t('sihirbaz.kur.otel.usBaslik')}</Text>
+      <View style={s.liste} accessibilityRole="radiogroup">
         {USLER.map((x) => (
           <SecenekSatiri
             key={x}

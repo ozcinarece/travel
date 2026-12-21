@@ -115,7 +115,7 @@ export function useIlgiAlanlari(ilSlug: string | null | undefined) {
   });
 }
 
-/** Seçenek ikonu (kanvastaki altı ikondan): ilgi alanının yerlerinde en sık geçen kategoriye göre. */
+/** Seçenek ikonu (kanvastaki ikonlardan; kar tanesi kategoriden çıkarılamaz, ilgi alanı verisinde ikon alanı gelince): ilgi alanının yerlerinde en sık geçen kategoriye göre. */
 export type IlgiIkonu = 'harita' | 'yaprak' | 'yildiz' | 'yemek' | 'dag';
 const KATEGORI_IKONU: Record<IlKategori, IlgiIkonu> = {
   tarih: 'harita',
