@@ -43,6 +43,21 @@ export function commonsMu(a: KapakAtfi): boolean {
   }
 }
 
+/**
+ * #1574 B2c (Ürün, #1585): "Fotoğraf hakkında" penceresinin kaynak satırı, Commons satırıyla aynı biçimde
+ * ("<kaynak>'tan, küçültülerek kullanıldı"). Kaynak sayfası Commons ya da Flickr değilse satır yok. Döner çeviri anahtarı.
+ */
+export function kaynakSatiriAnahtari(a: KapakAtfi): 'kapak.pencereCommons' | 'kapak.pencereFlickr' | null {
+  if (commonsMu(a)) return 'kapak.pencereCommons';
+  if (!a.kaynak_url) return null;
+  try {
+    const u = new URL(a.kaynak_url);
+    return u.protocol === 'https:' && u.hostname === 'www.flickr.com' && u.pathname.startsWith('/photos/') ? 'kapak.pencereFlickr' : null;
+  } catch {
+    return null;
+  }
+}
+
 /** #351 KK1–KK2: Google yazar bağlantısı yalnız https ve yalnız yazar adı varken kullanılır. */
 export function googleYazarBaglantisi(yazar: string | null | undefined, uri: string | null | undefined): string | null {
   if (!yazar?.trim() || typeof uri !== 'string') return null;

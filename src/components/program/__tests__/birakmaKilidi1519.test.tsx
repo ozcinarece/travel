@@ -7,9 +7,15 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { SURE } from '@/ui/hareketTemel';
 
-import { ARA_YUKSEKLIK, SiralaListesi, type SiralaSatiri } from '../SiralaListesi';
+import { ARA_YUKSEKLIK, SiralaListesi, type SiralaSatiri, TUTMA_MS } from '../SiralaListesi';
 
 jest.mock('@/ui/hareketTemel', () => ({ ...jest.requireActual<object>('@/ui/hareketTemel'), hareketiAzaltMi: () => false }));
+
+/** #1577 KK4: ≡ sürüklemesi kısa tutuşla başlar (dokunma + `TUTMA_MS`). */
+const tut = (h: { [k: string]: any }, e: unknown) => {
+  h.onResponderGrant(e);
+  jest.advanceTimersByTime(TUTMA_MS);
+};
 
 function dokunus(pageY: number, baslangicY: number, zaman: number) {
   const touch = { touchActive: true, startPageX: 0, startPageY: baslangicY, startTimeStamp: 0, currentPageX: 0, currentPageY: pageY, currentTimeStamp: zaman, previousPageX: 0, previousPageY: baslangicY, previousTimeStamp: zaman - 1 };
@@ -60,7 +66,7 @@ const kaydirmaAcik = (r: ReturnType<typeof render>) => r.UNSAFE_getByType(Scroll
 /** Üçüncü satırı (c) ilk sıraya sürükleyip bırakır; kayma animasyonu biter. */
 function ilkSirayaBirak(r: ReturnType<typeof render>) {
   const h = tutamac(r, 2);
-  act(() => h.onResponderGrant(dokunus(300, 300, 1)));
+  act(() => tut(h, dokunus(300, 300, 1)));
   act(() => h.onResponderMove(dokunus(150, 300, 2)));
   act(() => h.onResponderRelease(dokunus(150, 300, 3)));
   act(() => {
@@ -78,7 +84,7 @@ describe('#1519 KK1: sıra değişmeyecekse bırakma kilidi yok', () => {
     const onTasi = jest.fn<(a: number, b: number) => void>();
     const r = ciz(onTasi);
     const h = tutamac(r, 1);
-    act(() => h.onResponderGrant(dokunus(300, 300, 1)));
+    act(() => tut(h, dokunus(300, 300, 1)));
     act(() => h.onResponderMove(dokunus(310, 300, 2)));
     expect(kaydirmaAcik(r)).toBe(false);
     act(() => h.onResponderRelease(dokunus(310, 300, 3)));
@@ -86,7 +92,7 @@ describe('#1519 KK1: sıra değişmeyecekse bırakma kilidi yok', () => {
     expect(tutulanKayma(r)).toBeUndefined();
     expect(kaydirmaAcik(r)).toBe(true);
     // Zaman ilerlemeden başka bir satır tutulabilir.
-    act(() => tutamac(r, 0).onResponderGrant(dokunus(100, 100, 4)));
+    act(() => tut(tutamac(r, 0), dokunus(100, 100, 4)));
     expect(tutulanKayma(r)).toBe(0);
   });
 
@@ -98,7 +104,7 @@ describe('#1519 KK1: sıra değişmeyecekse bırakma kilidi yok', () => {
     expect(onTasi).toHaveBeenCalledWith(2, 0);
     expect(tutulanKayma(r)).toBeUndefined();
     expect(kaydirmaAcik(r)).toBe(true);
-    act(() => tutamac(r, 2).onResponderGrant(dokunus(300, 300, 4)));
+    act(() => tut(tutamac(r, 2), dokunus(300, 300, 4)));
     expect(tutulanKayma(r)).toBe(0);
   });
 
@@ -114,7 +120,7 @@ describe('#1519 KK1: sıra değişmeyecekse bırakma kilidi yok', () => {
     });
     expect(tutulanKayma(r)).toBeUndefined();
     expect(kaydirmaAcik(r)).toBe(true);
-    act(() => tutamac(r, 0).onResponderGrant(dokunus(100, 100, 4)));
+    act(() => tut(tutamac(r, 0), dokunus(100, 100, 4)));
     expect(tutulanKayma(r)).toBe(0);
   });
 });

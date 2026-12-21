@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { satirFotosu } from '../fotolar';
-import { commonsMu, ilkFoto, kapakAtfiOku, kapakVeAtif, kapakYuksekligi, lisansKisaAdi, tripmateMi } from '../kapakAtfi';
+import { commonsMu, ilkFoto, kapakAtfiOku, kapakVeAtif, kapakYuksekligi, kaynakSatiriAnahtari, lisansKisaAdi, tripmateMi } from '../kapakAtfi';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -34,6 +34,14 @@ describe('#345 KK4 kapak atfı yardımcıları', () => {
     expect(tripmateMi({ yazar: 'Tripmate', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe(false);
     expect(commonsMu({ yazar: 'A', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe(true);
     expect(commonsMu({ yazar: 'A', kaynak_url: 'https://example.org/commons.wikimedia.org' })).toBe(false);
+  });
+
+  it('#1574 B2c: pencerenin kaynak satırı Commons ve Flickr için aynı biçimde', () => {
+    expect(kaynakSatiriAnahtari({ yazar: 'A', kaynak_url: 'https://commons.wikimedia.org/wiki/File:A.jpg' })).toBe('kapak.pencereCommons');
+    expect(kaynakSatiriAnahtari({ yazar: 'A', kaynak_url: 'https://www.flickr.com/photos/gezgin/53000000001/' })).toBe('kapak.pencereFlickr');
+    expect(kaynakSatiriAnahtari({ yazar: 'A', kaynak_url: 'https://example.org/www.flickr.com/photos/x' })).toBeNull();
+    expect(kaynakSatiriAnahtari({ yazar: 'A', kaynak_url: 'https://www.pexels.com/photo/x' })).toBeNull();
+    expect(kaynakSatiriAnahtari({ yazar: 'Tripmate' })).toBeNull();
   });
 
   it('atıf kapağın geldiği satırdan alınır', () => {

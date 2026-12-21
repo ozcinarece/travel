@@ -11,7 +11,8 @@ export type KapakOnerisi = {
   id: string;
   sira: number;
   yol: string;
-  kaynak: 'commons' | 'pexels';
+  /** #1574 B2c: `openverse` yalnız yer fotoğrafı adaylarında (Flickr). */
+  kaynak: 'commons' | 'pexels' | 'openverse';
   sayfa_url: string;
   lisans: string;
   yazar: string;
@@ -30,6 +31,15 @@ export type KapakBekleyen = {
 };
 
 export const ADAY_KOVA = 'kapak-aday';
+
+/**
+ * #1574 B2c (kanvas BO_v54_Yerler, BO_v54_Onaylar): adayın kaynak etiketi anahtarı (`ilCalisma.kaynak.<anahtar>`).
+ * Openverse'ün Flickr fotoğrafı "Flickr", diğer Openverse fotoğrafı "Openverse"; Commons ve Pexels kendi adıyla. Saf; testli.
+ */
+export function kaynakEtiketi(o: Pick<KapakOnerisi, 'kaynak' | 'sayfa_url'>): 'commons' | 'pexels' | 'openverse' | 'flickr' {
+  if (o.kaynak !== 'openverse') return o.kaynak;
+  return /^https:\/\/www\.flickr\.com\/photos\//.test(o.sayfa_url) ? 'flickr' : 'openverse';
+}
 
 /** Onaylanan önerinin `icerik` kovasındaki yolu. DB (`kapak_onerisi_onayla`) kapak adresinin bu yoldan türediğini denetler. */
 export function onayYolu(yol: string): string {

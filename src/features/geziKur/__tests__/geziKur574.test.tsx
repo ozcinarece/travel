@@ -27,6 +27,8 @@ import { t } from '@/i18n';
 import tr from '@/i18n/tr.json';
 
 // #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
+// #1572: il tanıtımı yok (B1 öncesi gibi); il seçimi bugünkü yoldan sihirbazı açar.
+jest.mock('@/features/geziKur/ilTanitimi', () => ({ ...jest.requireActual<object>('@/features/geziKur/ilTanitimi'), useIlTanitimi: () => ({ isPending: false, data: null }) }));
 jest.mock('@/features/icerik/sehirKapaklari', () => ({
   ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
   useSehirKapaklari: () => ({ data: jest.requireMock<{ useSehirler: () => { data?: unknown } }>('@/features/icerik/sorgular').useSehirler().data }),

@@ -5,7 +5,7 @@ import { Foto } from '@/components/ui/Foto';
 import { kapakAtfiOku } from '@/features/icerik/kapakAtfi';
 import { PANEL_DURUMLARI, type IlYeri, type YerDurumu } from '@/features/yonetim/ilCalisma';
 import type { IlOneriAlanlari } from '@/features/yonetim/ilOneriSorgulari';
-import type { KapakOnerisi } from '@/features/yonetim/kapakOneri';
+import { kaynakEtiketi, type KapakOnerisi } from '@/features/yonetim/kapakOneri';
 import { ty } from '@/features/yonetim/metin';
 import { KopyaSilinemedi, yerFotoAdaylariniReddet, yerFotoKaldir, yerFotoOnayla } from '@/features/yonetim/yerFotoSorgulari';
 import { yazi } from '@/theme';
@@ -194,7 +194,7 @@ function AdayBolumu({
                   </View>
                   <Text style={s.adayAtif} numberOfLines={3}>
                     <Text style={s.adayLisans}>{a.lisans}</Text>
-                    {` · ${ty(`ilCalisma.kaynak.${a.kaynak}`)}\n${ty('kapakAtfi.atif', { yazar })}`}
+                    {` · ${ty(`ilCalisma.kaynak.${kaynakEtiketi(a)}`)}\n${ty('kapakAtfi.atif', { yazar })}`}
                   </Text>
                 </Pressable>
               );

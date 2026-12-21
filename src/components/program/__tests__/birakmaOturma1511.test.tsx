@@ -8,7 +8,7 @@ import { StyleSheet, Text } from 'react-native';
 
 import { SURE } from '@/ui/hareketTemel';
 
-import { ARA_YUKSEKLIK, birakmaKaymasi, SiralaListesi, type SiralaSatiri, type Yuva } from '../SiralaListesi';
+import { ARA_YUKSEKLIK, birakmaKaymasi, SiralaListesi, type SiralaSatiri, type Yuva, TUTMA_MS } from '../SiralaListesi';
 
 let mockAzalt = false;
 jest.mock('@/ui/hareketTemel', () => ({ ...jest.requireActual<object>('@/ui/hareketTemel'), hareketiAzaltMi: () => mockAzalt }));
@@ -52,6 +52,12 @@ describe('#1511 KK3: birakmaKaymasi — satır kaymanın bittiği yerde çizilir
 });
 
 // Sürükleme jesti (PanResponder) için dokunuş geçmişi.
+/** #1577 KK4: ≡ sürüklemesi kısa tutuşla başlar (dokunma + `TUTMA_MS`). */
+const tut = (h: { [k: string]: any }, e: unknown) => {
+  h.onResponderGrant(e);
+  jest.advanceTimersByTime(TUTMA_MS);
+};
+
 function dokunus(pageY: number, baslangicY: number, zaman: number) {
   const touch = { touchActive: true, startPageX: 0, startPageY: baslangicY, startTimeStamp: 0, currentPageX: 0, currentPageY: pageY, currentTimeStamp: zaman, previousPageX: 0, previousPageY: baslangicY, previousTimeStamp: zaman - 1 };
   return {
@@ -129,7 +135,7 @@ describe('#1511 KK3: bırakma — önce yerine oturur, sonra sıra değişir', (
     const { r, tutamac, yuvalar } = ciz(onTasi);
     const h = tutamac.props;
     act(() => {
-      h.onResponderGrant(dokunus(300, 300, 1));
+      tut(h, dokunus(300, 300, 1));
     });
     act(() => {
       h.onResponderMove(dokunus(150, 300, 2));
@@ -164,12 +170,13 @@ describe('#1511 KK3: bırakma — önce yerine oturur, sonra sıra değişir', (
   });
 
   it('hareketi azalt: anında yerine, sıra hemen değişir', () => {
+    jest.useFakeTimers();
     mockAzalt = true;
     const onTasi = jest.fn();
     const { tutamac } = ciz(onTasi);
     const h = tutamac.props;
     act(() => {
-      h.onResponderGrant(dokunus(300, 300, 1));
+      tut(h, dokunus(300, 300, 1));
     });
     act(() => {
       h.onResponderMove(dokunus(150, 300, 2));
@@ -186,7 +193,7 @@ describe('#1511 KK3: bırakma — önce yerine oturur, sonra sıra değişir', (
     const yuvalar = yerlesim([50, 50, 50], false);
     satirlar.forEach((x, i) => fireEvent(r.getByTestId(`siraYuva:${x.id}`), 'layout', { nativeEvent: { layout: { x: 0, y: yuvalar[i].y, width: 358, height: yuvalar[i].h } } }));
     const h = r.getAllByLabelText(/sürükle/i)[2].props;
-    act(() => h.onResponderGrant(dokunus(300, 300, 1)));
+    act(() => tut(h, dokunus(300, 300, 1)));
     act(() => h.onResponderMove(dokunus(150, 300, 2)));
     act(() => h.onResponderRelease(dokunus(150, 300, 3)));
     act(() => {
@@ -197,7 +204,7 @@ describe('#1511 KK3: bırakma — önce yerine oturur, sonra sıra değişir', (
       jest.advanceTimersByTime(1000);
     });
     expect(tutulanKayma(r)).toBeUndefined();
-    act(() => h.onResponderGrant(dokunus(300, 300, 4)));
+    act(() => tut(h, dokunus(300, 300, 4)));
     expect(tutulanKayma(r)).toBe(0);
   });
 });

@@ -20,7 +20,7 @@ import {
   type TanitimAlani,
   type TanitimSatiri,
 } from '@/features/yonetim/ilOnaylar';
-import type { KapakOnerisi } from '@/features/yonetim/kapakOneri';
+import { kaynakEtiketi, type KapakOnerisi } from '@/features/yonetim/kapakOneri';
 import { ty } from '@/features/yonetim/metin';
 import { yerFotoAdaylariniReddet, yerFotoOnayla } from '@/features/yonetim/yerFotoSorgulari';
 import { yazi } from '@/theme';
@@ -337,7 +337,7 @@ function FotoSatiri({
         </View>
         {secili ? (
           <Text style={s.lisans} numberOfLines={1}>
-            {`${secili.lisans} · ${ty(`ilCalisma.kaynak.${secili.kaynak}`)}`}
+            {`${secili.lisans} · ${ty(`ilCalisma.kaynak.${kaynakEtiketi(secili)}`)}`}
           </Text>
         ) : null}
         <View style={[s.dugmeler, s.sagaYasla]}>
