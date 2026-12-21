@@ -10718,6 +10718,19 @@ select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sir
 select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
   values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
   'https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg', 'https://commons.wikimedia.org/wiki/File:G.jpg', 'CC0', 'X', 'Foto: X')$$, '23514');
+-- PD (Flickr beyanı), büyük harfli ya da portlu sunucu, Commons kaynağıyla Flickr adresi: reddedilir.
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'PD', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://LIVE.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'openverse',
+  'https://live.staticflickr.com:8443/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('15740000-0000-4000-8000-0000000000c1', 3, 'yer/ov-1574/ababababababababababab03.webp', 'commons',
+  'https://live.staticflickr.com/65535/53000000003_aa_b.jpg', 'https://www.flickr.com/photos/x/53000000003/', 'CC0', 'X', 'Foto: X')$$, '23514');
 -- Anon ve sıradan hesap Openverse adayını görmez.
 set role anon;
 select pg_temp.hata_bekle($$select count(*) from public.yer_foto_onerileri where kaynak = 'openverse'$$, '42501');

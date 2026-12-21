@@ -5,7 +5,11 @@
 // - İlk sürümde yalnız Flickr sağlayıcısı: dosya Flickr'ın açık sunucusundan (`live|farmN.staticflickr.com`), kaynak sayfası
 //   flickr.com'daki fotoğraf sayfası; ikisi aynı fotoğraf numarasını taşımalı. Commons zaten ayrı arandığı için Openverse'ün
 //   Commons sonuçları alınmaz. Başka sağlayıcı (müze arşivleri vb.) eklemek adres kuralı ve DB kısıtı ister.
-// - Hız: anahtarsız istemci; istekler sıralı ve ≥ 1,1 sn aralıklı, 429'da bir kez bekleyip yeniden dener. Ücretsiz.
+// - Hız: anahtarsız istemci; istekler sıralı ve ≥ 3,1 sn aralıklı (dakikada < 20), 429'da `Retry-After` kadar (en çok
+//   60 sn) bekleyip bir kez yeniden dener; yine düşerse o ana kadar bulunanlar kalır, kalan yerler yalnız Commons'tan.
+//   İstek başına 15 sn zaman aşımı. Ücretsiz.
+// - Lisans: CC0, CC BY, CC BY-SA. Openverse'ün `pdm`'i Flickr'da "No known copyright restrictions" ve "United States
+//   Government Work" beyanlarını da kapsadığı için ilk sürümde alınmaz (Commons'taki PD lisans incelemesinden geçer).
 // - Adım (c) bilgiyi Openverse'ten kimlikle YENİDEN alır; adım (a)'nın listesinden yalnız kimlikler kullanılır.
 import { KULLANICI_AJANI } from './kapak.mjs';
 
@@ -14,12 +18,14 @@ export const OPENVERSE_API = 'https://api.openverse.org/v1/images/';
 export const OPENVERSE_HAVUZ = 4;
 /** Anahtarsız istemcinin sayfa sınırı 20'dir; daha büyüğü 401 döner. */
 export const OPENVERSE_SAYFA = 20;
-export const OPENVERSE_ARASI_MS = 1100;
+export const OPENVERSE_ARASI_MS = 3100;
+export const OPENVERSE_ZAMAN_ASIMI_MS = 15000;
+const EN_UZUN_BEKLEME_MS = 60000;
 /** Flickr'ın açık adresi çoğunlukla uzun kenar 1024 px verir; kısa kenar alt sınırı bu yüzden Commons'tan (800) düşük. */
 export const OPENVERSE_KISA_KENAR_EN_AZ = 600;
 export const OPENVERSE_KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EN_UZUN_URL = 500;
-const LISANSLAR = { cc0: 'CC0', pdm: 'PD', by: 'CC BY', 'by-sa': 'CC BY-SA' };
+const LISANSLAR = { cc0: 'CC0', by: 'CC BY', 'by-sa': 'CC BY-SA' };
 const SURUM = /^[1-4]\.[05]$/;
 
 const FLICKR_DOSYA = /^\/[0-9]+\/([0-9]+)_[0-9a-f]+(?:_[a-z0-9])?\.(?:jpe?g|png)$/;
@@ -33,17 +39,23 @@ const adresAl = (u) => {
   }
 };
 
+// Ham metin ayrıştırılmış adresle birebir olmalı (büyük harfli sunucu, port, kullanıcı bilgisi, `..` geçmez; DB deseniyle aynı).
+const duzAdres = (adres) => {
+  const u = typeof adres === 'string' ? adresAl(adres) : null;
+  return u && u.href === adres && u.protocol === 'https:' && !u.port && !u.username && !u.password && !u.search && !u.hash ? u : null;
+};
+
 /** Flickr dosya adresi: https, açık sunucu, `/<sunucu>/<numara>_<gizli>[_<boy>].jpg`. Fotoğraf numarasını döner. */
 export function flickrDosyaNo(adres) {
-  const u = adresAl(adres);
-  if (!u || u.protocol !== 'https:' || u.search || u.hash || !/^(?:live|farm[0-9]{1,2})\.staticflickr\.com$/.test(u.hostname)) return null;
+  const u = duzAdres(adres);
+  if (!u || !/^(?:live|farm[0-9]{1,2})\.staticflickr\.com$/.test(u.hostname)) return null;
   return FLICKR_DOSYA.exec(u.pathname)?.[1] ?? null;
 }
 
 /** Flickr fotoğraf sayfası: https://www.flickr.com/photos/<kişi>/<numara>/. Fotoğraf numarasını döner. */
 export function flickrSayfaNo(adres) {
-  const u = adresAl(adres);
-  if (!u || u.protocol !== 'https:' || u.search || u.hash || u.hostname !== 'www.flickr.com') return null;
+  const u = duzAdres(adres);
+  if (!u || u.hostname !== 'www.flickr.com') return null;
   return FLICKR_SAYFA.exec(u.pathname)?.[1] ?? null;
 }
 
@@ -54,7 +66,7 @@ export const openverseIndirmeUygun = (adres) => flickrDosyaNo(adres) !== null;
 export function openverseLisans(kod, surum) {
   const ad = LISANSLAR[String(kod ?? '').trim().toLowerCase()];
   if (!ad) return null;
-  if (ad === 'CC0' || ad === 'PD') return ad;
+  if (ad === 'CC0') return ad;
   const s = String(surum ?? '').trim();
   return SURUM.test(s) ? `${ad} ${s}` : ad;
 }
@@ -100,8 +112,8 @@ export function openverseDegerlendir(k) {
     const no = flickrDosyaNo(kaynakUrl);
     if (!no || flickrSayfaNo(sayfaUrl) !== no) return null;
     const ham = String(k.creator ?? '').replace(/\s+/g, ' ').trim();
-    // Kanvas BO_v54_Yerler "Foto: anonim": yazarsız fotoğraf yalnız CC0 / PD'de kabul (CC BY atıf ister).
-    const yazar = [...(ham || (lisans === 'CC0' || lisans === 'PD' ? 'anonim' : ''))].slice(0, 200).join('');
+    // Kanvas BO_v54_Yerler "Foto: anonim": yazarsız fotoğraf yalnız CC0'da kabul (CC BY atıf ister).
+    const yazar = [...(ham || (lisans === 'CC0' ? 'anonim' : ''))].slice(0, 200).join('');
     if (!yazar) return null;
     return {
       kaynak: 'openverse',
@@ -120,22 +132,40 @@ export function openverseDegerlendir(k) {
 
 const bekleVarsayilan = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Openverse çağrısı: User-Agent'lı, sıralı, aralıklı; 429/503'te bir kez bekleyip yeniden dener. */
+/** 429/503 sonrası bekleme: `Retry-After` (saniye) varsa o kadar, yoksa 10 sn; en çok 60 sn. Saf; testli. */
+export function yenidenBekleme(cevap) {
+  const sn = Number(cevap?.headers?.get?.('retry-after'));
+  return Number.isFinite(sn) && sn > 0 ? Math.min(sn * 1000, EN_UZUN_BEKLEME_MS) : 10000;
+}
+
+/** Openverse çağrısı: User-Agent'lı, yönlendirmesiz, zaman aşımlı, sıralı ve aralıklı; 429/503'te bir kez bekleyip yeniden dener. */
 export async function openverseJson(url, { fetchFn = fetch, bekle = bekleVarsayilan } = {}) {
   for (let deneme = 1; ; deneme++) {
     await bekle(OPENVERSE_ARASI_MS);
-    const cevap = await fetchFn(url, { headers: { 'user-agent': KULLANICI_AJANI, accept: 'application/json' }, redirect: 'error' });
+    const cevap = await fetchFn(url, {
+      headers: { 'user-agent': KULLANICI_AJANI, accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(OPENVERSE_ZAMAN_ASIMI_MS),
+    });
     if (cevap.ok) return cevap.json();
     if (deneme >= 2 || ![429, 503].includes(cevap.status)) throw new Error(`Openverse API ${cevap.status}`);
-    await bekle(10000);
+    await bekle(yenidenBekleme(cevap));
   }
 }
 
-/** Yer başına Openverse adayları (aramadaki sırayla, en çok OPENVERSE_HAVUZ). Döner Map<sira, aday[]>. */
+/**
+ * Yer başına Openverse adayları (aramadaki sırayla, en çok OPENVERSE_HAVUZ). Döner {adaylar: Map<sira, aday[]>, hata}.
+ * Bir istek düşerse (hız sınırı vb.) arama durur, o ana kadar bulunanlar kalır; `hata` düşme sebebi (yoksa null).
+ */
 export async function openverseAdaylariBul(yerler, { il, ...secenek }) {
   const sonuc = new Map();
   for (const yer of yerler) {
-    const j = await openverseJson(openverseAramaAdresi(yer.ad, il), secenek);
+    let j;
+    try {
+      j = await openverseJson(openverseAramaAdresi(yer.ad, il), secenek);
+    } catch (e) {
+      return { adaylar: sonuc, hata: `${e.message.slice(0, 80)} (${sonuc.size}/${yerler.length} yer arandı)` };
+    }
     const gorulen = new Set();
     const adaylar = [];
     for (const k of Array.isArray(j?.results) ? j.results : []) {
@@ -147,24 +177,28 @@ export async function openverseAdaylariBul(yerler, { il, ...secenek }) {
     }
     sonuc.set(yer.sira, adaylar);
   }
-  return sonuc;
+  return { adaylar: sonuc, hata: null };
 }
 
-/** Adım (c): kimliklerle yeniden bilgi. Bulunamayan ya da artık süzgeçten geçmeyen kayıt düşer. Map<kimlik, aday>. */
+/**
+ * Adım (c): kimliklerle yeniden bilgi. Bulunamayan ya da artık süzgeçten geçmeyen kayıt düşer. Hız sınırında durur, o ana
+ * kadar alınanlar kalır. Döner {bilgi: Map<kimlik, aday>, hata}.
+ */
 export async function openverseAyrinti(kimlikler, secenek = {}) {
   const sonuc = new Map();
-  for (const id of [...new Set(kimlikler)]) {
+  const tekil = [...new Set(kimlikler)];
+  for (const [i, id] of tekil.entries()) {
     let j;
     try {
       j = await openverseJson(openverseAyrintiAdresi(id), secenek);
     } catch (e) {
       if (/Openverse API 404/.test(e.message)) continue;
-      throw e;
+      return { bilgi: sonuc, hata: `${e.message.slice(0, 80)} (${i}/${tekil.length} aday okundu)` };
     }
     const a = openverseDegerlendir(j);
     if (a && a.ov === id) sonuc.set(id, a);
   }
-  return sonuc;
+  return { bilgi: sonuc, hata: null };
 }
 
 /**

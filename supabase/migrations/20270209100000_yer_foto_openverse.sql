@@ -1,7 +1,7 @@
 -- #1574 B2c: yer fotoğrafı adaylarına ikinci kaynak Openverse (scripts/icerik/openverse.mjs). İlk sürümde yalnız Openverse'ün
 -- Flickr fotoğrafları: dosya Flickr'ın açık sunucusunda (live|farmN.staticflickr.com), kaynak sayfası flickr.com'daki
--- fotoğraf sayfası. Lisans beyaz listesi Commons'la aynı (CC0, PD, CC BY [sürüm], CC BY-SA [sürüm]); NC/ND burada da
--- reddedilir. Onay mantığı (#1318 `yer_foto_onayla`) değişmez: atıfın `kaynak_url`'i adayın `sayfa_url`'i olur, bu yüzden
+-- fotoğraf sayfası. Lisans beyaz listesi Commons'unkinin alt kümesi (CC0, CC BY [sürüm], CC BY-SA [sürüm]; Flickr'da PD
+-- beyanı lisans incelemesinden geçmediği için yok); NC/ND burada da reddedilir. Onay mantığı (#1318 `yer_foto_onayla`) değişmez: atıfın `kaynak_url`'i adayın `sayfa_url`'i olur, bu yüzden
 -- `il_oneriler.foto_atif` kuralı flickr.com fotoğraf sayfasını da kabul eder. Google adresi hiçbir alanda kabul edilmez.
 -- Çok sütunlu kısıtların adları Postgres'in verdiği adlar (`_check`, `_check1`, `_check2`; 20270201100000'deki sırayla);
 -- yerlerine okunur adlı kısıtlar gelir.
@@ -33,7 +33,9 @@ alter table public.yer_foto_onerileri add constraint yer_foto_onerileri_sayfa_ur
 alter table public.yer_foto_onerileri drop constraint yer_foto_onerileri_check2;
 alter table public.yer_foto_onerileri add constraint yer_foto_onerileri_lisans_check
   check (
-    (kaynak in ('commons', 'openverse') and lisans ~ '^(CC0|PD|CC BY(-SA)?( [1-4]\.[05])?)$')
+    (kaynak = 'commons' and lisans ~ '^(CC0|PD|CC BY(-SA)?( [1-4]\.[05])?)$')
+    -- Openverse/Flickr'da PD (`pdm`) yok: Flickr'ın "No known copyright restrictions" beyanını da kapsar.
+    or (kaynak = 'openverse' and lisans ~ '^(CC0|CC BY(-SA)?( [1-4]\.[05])?)$')
     or (kaynak = 'pexels' and lisans = 'Pexels'));
 
 alter table public.il_oneriler drop constraint il_oneriler_foto_atif_check;

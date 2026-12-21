@@ -1063,13 +1063,11 @@ async function yerFotoOneri() {
     let bulunan = await adaylariBul(yerler, { il: veri.il, konumlar });
     // #1574 B2c: Openverse ikinci kaynak (yalnız metinle; düşerse yalnız Commons sayılır).
     let ovNot = '';
-    try {
-      const ov = await openverseAdaylariBul(yerler, { il: veri.il });
+    {
+      const { adaylar: ov, hata: ovHata } = await openverseAdaylariBul(yerler, { il: veri.il });
       const toplam = [...ov.values()].reduce((n, l) => n + l.length, 0);
       bulunan = bulunan.map((y) => ({ ...y, adaylar: havuzBirlestir(y.adaylar, ov.get(y.sira) ?? [], HAVUZ) }));
-      ovNot = ` · ${toplam} Openverse adayı`;
-    } catch (e) {
-      ovNot = ` · Openverse düştü (${e.message.slice(0, 60)})`;
+      ovNot = ` · ${toplam} Openverse adayı${ovHata ? ` (yarıda kaldı: ${ovHata})` : ''}`;
     }
     const satir = [
       `KURU: ${yerler.length} yer (${kategoriler.join(', ')}) · ${bulunan.filter((y) => y.adaylar.length).length} yerde aday var${ovNot} · indirilmedi, yazılmadı`,
@@ -1099,13 +1097,8 @@ async function yerFotoOneri() {
     throw new HatHatasi(`Commons bilgisi alınamadı (${e.message.slice(0, 120)})`);
   }
   // #1574 B2c: Openverse adaylarının bilgisi kimlikle yeniden alınır; düşerse yalnız Commons adayları yazılır.
-  let ovBilgi = new Map();
-  const ovSorun = [];
-  try {
-    ovBilgi = await openverseAyrinti(istenen.flatMap((y) => y.openverse ?? []));
-  } catch (e) {
-    ovSorun.push(`Openverse bilgisi alınamadı (${e.message.slice(0, 120)}); yalnız Commons adayları`);
-  }
+  const { bilgi: ovBilgi, hata: ovHata } = await openverseAyrinti(istenen.flatMap((y) => y.openverse ?? []));
+  const ovSorun = ovHata ? [`Openverse bilgisi yarıda kaldı: ${ovHata}; okunamayan Openverse adayları yazılmadı`] : [];
   // Yalnız WebP'si hazır adaylar (çevrilemeyenin yerine havuzdaki sıradaki gelsin; inceleme 8).
   const hazir = new Set((await readdir(path.join(dizin, 'webp')).catch(() => [])).filter((d) => d.endsWith('.webp')));
   const hazirMi = (a) => a && hazir.has(`${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.webp`);

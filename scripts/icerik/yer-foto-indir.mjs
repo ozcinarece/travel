@@ -50,15 +50,14 @@ try {
   process.exit(1);
 }
 let ovSayi = 0;
-try {
-  const ov = await openverseAdaylariBul(yerler, { il: veri.il });
+{
+  const { adaylar: ov, hata: ovHata } = await openverseAdaylariBul(yerler, { il: veri.il });
   bulunan = bulunan.map((y) => {
     const ek = ov.get(y.sira) ?? [];
     ovSayi += ek.length;
     return { ...y, adaylar: havuzBirlestir(y.adaylar, ek, HAVUZ) };
   });
-} catch (e) {
-  duyuru('warning', 'Yer fotoğrafı · Openverse', [`Openverse araması düştü (${e.message.slice(0, 120)}); adaylar yalnız Commons'tan`]);
+  if (ovHata) duyuru('warning', 'Yer fotoğrafı · Openverse', [`Openverse araması yarıda kaldı: ${ovHata}; kalan yerler yalnız Commons'tan`]);
 }
 const FLICKR_HATA = 'adres izinli değil (yalnız live|farmN.staticflickr.com)';
 const inen = new Set();
