@@ -1249,6 +1249,8 @@
           "butik": "Butik"
         },
         "usBaslik": "NEREDE KALMAK İSTERSİN?",
+        "usOnerimiz": "önerimiz",
+        "usOnerimizAciklama": "{aciklama} · önerimiz",
         "us": {
           "merkez": {
             "ad": "{il} merkez",

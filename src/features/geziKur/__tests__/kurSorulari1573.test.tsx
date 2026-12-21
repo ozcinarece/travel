@@ -10,6 +10,8 @@ import { AdimIlgi, AdimOtel, AdimTempo, SoruDugmesi, tempoOzeti } from '@/compon
 import { AdimKabugu } from '@/components/sihirbaz/AdimKabugu';
 import {
   degistir,
+  gorunenUs,
+  onerilenUsler,
   ilgiIkonu,
   ilgiSecenekleri,
   ilgiYeriIlYeri,
@@ -203,5 +205,49 @@ describe('#1573 KK4 kayıt ve kurucu', () => {
     expect(mutlakaYerleri(alanlar, [])).toEqual([]);
     const s = ilgiYeriIlYeri(yer('y9', 'mutlaka', 'doga'), 0);
     expect(s).toMatchObject({ id: 'y9', place_id: 'test-y9', kategori: 'doga', lat: 38.4, lng: 42.1 });
+  });
+});
+
+describe('#1573 KK3 ilin önerdiği üsler (il_otel_usleri_oku, #1589)', () => {
+  const U1 = '11111111-1111-4111-8111-111111111111';
+  const U2 = '22222222-2222-4222-8222-222222222222';
+  it('ad ilçe ya da metin; açıklama ayrıntıdan; bozuk ve yinelenen satır düşer', () => {
+    const u = onerilenUsler([
+      { id: U1, metin: 'Göle yakın', ayrinti: { ilce: 'Deneme ilçe', aciklama: 'Göl kıyısına yakın' } },
+      { id: U2, metin: 'Deneme semt', ayrinti: null },
+      { id: U1, metin: 'yinelenen', ayrinti: null },
+      { id: 'kimlik-degil', metin: 'x', ayrinti: null },
+      { id: '33333333-3333-4333-8333-333333333333', metin: '  ', ayrinti: {} },
+    ]);
+    expect(u).toEqual([
+      { id: U1, ad: 'Deneme ilçe', aciklama: 'Göl kıyısına yakın' },
+      { id: U2, ad: 'Deneme semt', aciklama: null },
+    ]);
+    expect(onerilenUsler([{ id: U1, metin: 'Deneme ilçe da olur', ayrinti: { ilce: 'Deneme ilçe' } }])[0].aciklama).toBe('Deneme ilçe da olur');
+    expect(onerilenUsler(null)).toEqual([]);
+  });
+  it('seçilmediyse ilk öneri, öneri yoksa merkez; listede olmayan üs merkeze düşer', () => {
+    const usler = onerilenUsler([{ id: U1, metin: 'A', ayrinti: null }]);
+    expect(gorunenUs('merkez', false, usler)).toBe(U1);
+    expect(gorunenUs('merkez', false, [])).toBe('merkez');
+    expect(gorunenUs('otelim_var', true, usler)).toBe('otelim_var');
+    expect(gorunenUs(U2, true, usler)).toBe('merkez');
+    expect(gorunenUs(U1, true, usler)).toBe(U1);
+  });
+  it('üs kimliği kayıttan aynı okunur; bilinmeyen metin merkeze düşer', () => {
+    expect(tercihleriOku({ ...varsayilanTercihler('deneme'), us: U1 })?.us).toBe(U1);
+    expect(tercihleriOku({ ...varsayilanTercihler('deneme'), us: 'baska' })?.us).toBe('merkez');
+  });
+  it('önerilen üs en üstte, "· önerimiz" alt satırıyla; dokununca kimliği verir', () => {
+    const onUs = jest.fn();
+    const usler = onerilenUsler([{ id: U1, metin: 'x', ayrinti: { ilce: 'Deneme ilçe', aciklama: 'Göle yakın' } }, { id: U2, metin: 'Deneme semt', ayrinti: null }]);
+    render(<AdimOtel otel={[]} onOtel={jest.fn()} us={U1} onUs={onUs} il="Deneme" usler={usler} />);
+    const satirlar = screen.getAllByRole('radio');
+    expect(satirlar.map((x) => x.props.testID)).toEqual([`us-oneri-${U1}`, `us-oneri-${U2}`, 'us-merkez', 'us-otelim_var']);
+    expect(screen.getByText(t('sihirbaz.kur.otel.usOnerimizAciklama', { aciklama: 'Göle yakın' }))).toBeTruthy();
+    expect(screen.getByText(t('sihirbaz.kur.otel.usOnerimiz'))).toBeTruthy();
+    expect(screen.getByTestId(`us-oneri-${U1}`).props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(screen.getByTestId(`us-oneri-${U2}`));
+    expect(onUs).toHaveBeenCalledWith(U2);
   });
 });

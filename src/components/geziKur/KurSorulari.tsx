@@ -19,6 +19,7 @@ import {
   type IlgiAlani,
   type IlgiIkonu,
   type Mola,
+  type OnerilenUs,
   type OrnekGunOgesi,
   type OtelEtiketi,
   type Tempo,
@@ -251,8 +252,9 @@ export function tempoOzeti(tempo: Tempo, molalar: readonly Mola[]): string {
 
 // ---------------------------------------------------------------- 4/4 otel
 
-/** KK3: otel etiketleri (çoklu) ve nerede kalınacak (tek seçim: ilin merkezi ya da "Otelim var"). */
+/** KK3: otel etiketleri (çoklu) ve nerede kalınacak (tek seçim: ilin önerdiği üsler, ilin merkezi ya da "Otelim var"). */
 /** `etiketler`: ilde görünen etiketler (`otelEtiketleri`; "Göl manzaralı" yalnız göl ilgi alanı olan ilde). */
+/** `usler`: ilin önerdiği üsler (`il_otel_usleri_oku`); kanvastaki gibi en üstte, konum ikonlu, alt satır "… · önerimiz". */
 export function AdimOtel({
   otel,
   onOtel,
@@ -260,6 +262,7 @@ export function AdimOtel({
   onUs,
   il,
   etiketler = OTEL_ETIKETLERI,
+  usler = [],
 }: {
   otel: readonly OtelEtiketi[];
   onOtel: (x: OtelEtiketi) => void;
@@ -267,6 +270,7 @@ export function AdimOtel({
   onUs: (x: Us) => void;
   il: string;
   etiketler?: readonly OtelEtiketi[];
+  usler?: readonly OnerilenUs[];
 }) {
   return (
     <View>
@@ -277,6 +281,18 @@ export function AdimOtel({
       </View>
       <Text style={[s.bolumBaslik, { marginTop: 14 }]}>{t('sihirbaz.kur.otel.usBaslik')}</Text>
       <View style={s.liste} accessibilityRole="radiogroup">
+        {usler.map((u) => (
+          <SecenekSatiri
+            key={u.id}
+            tur="tekli"
+            ad={u.ad}
+            alt={u.aciklama ? t('sihirbaz.kur.otel.usOnerimizAciklama', { aciklama: u.aciklama }) : t('sihirbaz.kur.otel.usOnerimiz')}
+            ikon="konum"
+            secili={us === u.id}
+            onPress={() => onUs(u.id)}
+            testID={`us-oneri-${u.id}`}
+          />
+        ))}
         {USLER.map((x) => (
           <SecenekSatiri
             key={x}
