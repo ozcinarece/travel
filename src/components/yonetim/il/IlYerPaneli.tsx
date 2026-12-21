@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Foto } from '@/components/ui/Foto';
 import { kapakAtfiOku } from '@/features/icerik/kapakAtfi';
@@ -7,16 +8,22 @@ import { PANEL_DURUMLARI, type IlYeri, type YerDurumu } from '@/features/yonetim
 import type { IlOneriAlanlari } from '@/features/yonetim/ilOneriSorgulari';
 import { kaynakEtiketi, type KapakOnerisi } from '@/features/yonetim/kapakOneri';
 import { ty } from '@/features/yonetim/metin';
-import { KopyaSilinemedi, yerFotoAdaylariniReddet, yerFotoKaldir, yerFotoOnayla } from '@/features/yonetim/yerFotoSorgulari';
+import { istekGorunumu, YerFotoIstekReddi } from '@/features/yonetim/yerFotoIstegi';
+import {
+  KopyaSilinemedi,
+  useYerFotoIstegi,
+  yerFotoAdaylariniReddet,
+  yerFotoIste,
+  yerFotoIstegiAnahtari,
+  yerFotoKaldir,
+  yerFotoOnayla,
+} from '@/features/yonetim/yerFotoSorgulari';
 import { yazi } from '@/theme';
 
 import { yRenk } from '../tema';
 import { IlDugme, MetinBaglanti, Rozet, UstEtiket, yCalisma } from './IlCalismaOrtak';
 import { IlOneriAyrinti } from './IlOneriTablosu';
 import { DURUM_RENGI } from './IlYerTablosu';
-
-/** #1318 hattı GitHub Actions'ta (`icerik.yml`, adım `yer-foto-oneri`). BO'da token yok: düğme yalnız iş akışı sayfasını açar. */
-export const YER_FOTO_IS_AKISI = 'https://github.com/ozcinarece/travel/actions/workflows/icerik.yml';
 
 type Props = {
   yer: IlYeri;
@@ -34,7 +41,7 @@ type Props = {
 
 /**
  * #1574 B2a (kanvas `BO_v54_Yerler` sağ panel, 392 px): yer adı 18/800 + durum rozeti; FOTOĞRAF ADAYLARI · n (112 × 84, 10 köşe;
- * seçili 3 px #FF7A1A çerçeve + ✓; altında lisans · kaynak ve "Foto: yazar"); Seçileni onayla · Hepsini reddet; ↻ Yeni aday ara;
+ * seçili 3 px #FF7A1A çerçeve + ✓; altında lisans · kaynak ve "Foto: yazar"); Seçileni onayla · Hepsini reddet; ↻ Yeni aday ara (B2d kuyruk);
  * NEDEN GİDİLİR; Tüm ayrıntılar ›; en altta Öneri · Aday bırak · Ele. Onay ve ret mantığı #1318/#1331'in (`yerFotoOnayla`,
  * `yerFotoAdaylariniReddet`, `yerFotoKaldir`); yeniden yazılmadı. Fotoğrafı onaylı yerde aynı kutuda onaylı fotoğraf ve Kaldır.
  */
@@ -128,7 +135,6 @@ function AdayBolumu({
   const [yuklenen, setYuklenen] = useState<Record<string, 'tamam' | 'hata'>>({});
   const [mesgul, setMesgul] = useState<'onay' | 'ret' | null>(null);
   const [hata, setHata] = useState(false);
-  const [akisAcildi, setAkisAcildi] = useState(false);
   const secili = adaylar.find((a) => a.id === seciliId) ?? null;
   const yollar = adaylar.map((a) => a.yol);
   const calistir = async (tur: 'onay' | 'ret', is: () => Promise<void>) => {
@@ -230,15 +236,71 @@ function AdayBolumu({
       ) : (
         <Text style={s.alanMetin}>{ty('ilCalisma.panel.adayYok')}</Text>
       )}
+      <YeniAdayIstegi yer={yer} adayVar={adaylar.length > 0} onFotoDegisti={onFotoDegisti} />
+    </View>
+  );
+}
+
+/**
+ * #1574 B2d (#1580 kararı B · Kuyruk): "↻ Yeni aday ara" istek yazar (`yer_foto_iste`); saatlik iş en geç 1 saatte arar.
+ * İstek açıkken "İstendi · en geç 1 saat"; hata olursa kısa mesaj ve "Tekrar dene"; son 24 saatte arandıysa yeniden
+ * istenmez. Bekleyen adaylar varken hat yeni aday yazmaz: önce karar verilmesi söylenir, istek açılmaz.
+ */
+function YeniAdayIstegi({ yer, adayVar, onFotoDegisti }: { yer: IlYeri; adayVar: boolean; onFotoDegisti: () => Promise<unknown> }) {
+  const qc = useQueryClient();
+  const sorgu = useYerFotoIstegi(yer.id);
+  const [mesgul, setMesgul] = useState(false);
+  const [not, setNot] = useState<'oncekiKarar' | 'istenemedi' | null>(null);
+  const gorunum = istekGorunumu(sorgu.data);
+  // İstek bitince (iş adayları yazdı) adaylar yeniden okunur.
+  const onceki = useRef(gorunum.tur);
+  useEffect(() => {
+    if (onceki.current === 'bekliyor' && gorunum.tur !== 'bekliyor') void onFotoDegisti();
+    onceki.current = gorunum.tur;
+  }, [gorunum.tur, onFotoDegisti]);
+
+  const iste = async () => {
+    if (adayVar) return setNot('oncekiKarar');
+    setMesgul(true);
+    setNot(null);
+    try {
+      const istek = await yerFotoIste(yer.id);
+      qc.setQueryData(yerFotoIstegiAnahtari(yer.id), istek);
+    } catch (e) {
+      // Adaylar bu arada geldiyse (ya da fotoğraf onaylandıysa) panel yeniden okunur.
+      if (e instanceof YerFotoIstekReddi || (e as Error | null)?.name === 'YerFotoIstekReddi') {
+        setNot('oncekiKarar');
+        await onFotoDegisti();
+      } else setNot('istenemedi');
+    } finally {
+      setMesgul(false);
+    }
+  };
+
+  if (gorunum.tur === 'bekliyor') return <Text style={s.etiketNot2}>{ty('ilCalisma.panel.istek.istendi')}</Text>;
+  if (gorunum.tur === 'bulunamadi' || gorunum.tur === 'arandi') {
+    return <Text style={s.etiketNot2}>{ty(`ilCalisma.panel.istek.${gorunum.tur}`)}</Text>;
+  }
+  return (
+    <View style={s.istek}>
+      {gorunum.tur === 'hata' ? (
+        <Text style={s.hata} accessibilityRole="alert">
+          {ty(`ilCalisma.panel.istek.hata.${gorunum.kod}`)}
+        </Text>
+      ) : null}
       <MetinBaglanti
-        baslik={ty('ilCalisma.panel.yeniAday')}
-        erisimEtiketi={ty('ilCalisma.panel.yeniAdayErisim')}
+        baslik={ty(gorunum.tur === 'hata' ? 'ilCalisma.panel.istek.tekrarDene' : 'ilCalisma.panel.yeniAday')}
+        erisimEtiketi={ty(gorunum.tur === 'hata' ? 'ilCalisma.panel.istek.tekrarErisim' : 'ilCalisma.panel.yeniAdayErisim', { ad: yer.ad })}
         onPress={() => {
-          setAkisAcildi(true);
-          void Linking.openURL(YER_FOTO_IS_AKISI);
+          if (!mesgul) void iste();
         }}
       />
-      {akisAcildi ? <Text style={s.etiketNot}>{ty('ilCalisma.panel.yeniAdayNot', { il: yer.il_slug, kategori: yer.kategori })}</Text> : null}
+      {not === 'oncekiKarar' ? <Text style={s.etiketNot2}>{ty('ilCalisma.panel.istek.oncekiKarar')}</Text> : null}
+      {not === 'istenemedi' ? (
+        <Text style={s.hata} accessibilityRole="alert">
+          {ty('ilCalisma.panel.istek.istenemedi')}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -317,6 +379,8 @@ const s = StyleSheet.create({
   bolum: { gap: 10 },
   etiketSatir: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   etiketNot: { marginLeft: 'auto', fontFamily: yazi.yari, fontSize: 12, color: yCalisma.ikincil },
+  etiketNot2: { fontFamily: yazi.yari, fontSize: 12, lineHeight: 16, color: yCalisma.ikincil },
+  istek: { gap: 4 },
   adaylar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   aday: { width: 112, gap: 5 },
   adayResim: { width: 112, height: 84, borderRadius: 10, overflow: 'hidden', backgroundColor: yCalisma.notr },

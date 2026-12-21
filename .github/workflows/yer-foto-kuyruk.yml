@@ -1,0 +1,74 @@
+name: yer-foto-kuyruk
+
+# #1574 B2d (Ece 21 Aralık, #1580 kararı B): BO › İl çalışma alanı › Yerler › "↻ Yeni aday ara" kuyruğu. BO yalnız
+# `yer_foto_istekleri` tablosuna satır yazar (`yer_foto_iste`); bu iş saatte bir kuyruğu okur ve o yerler için #1318 yer
+# fotoğrafı hattını (Commons + Openverse) çalıştırır. Token BO'ya ya da Edge Function'a girmez: iş kendi ortamında, mevcut
+# SUPABASE_ACCESS_TOKEN gizli değeriyle çalışır; GITHUB_TOKEN yalnız okur (contents: read), dal ya da iş akışı tetiklemez.
+# - Kuyruk boşsa ilk adımdan sonra biter.
+# - Tek çalıştırmada en çok 20 yer (veritabanı da sınırlar).
+# - Konum olarak Commons'a yalnız OSM gönderilir; Openverse'e konum gönderilmez; Google kullanılmaz.
+# Loglar herkese açık: yalnız il slug'ı, sıra ve sayı yazılır.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yer-foto-kuyruk
+  cancel-in-progress: false
+
+jobs:
+  kuyruk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_PROJECT_REF: xwqeobelyeuzoxyuvauw
+      YONETIM_URL: ${{ vars.YONETIM_URL || 'https://gezi-yonetim.pages.dev' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # (0) secret'lı: en çok 20 isteği `calisiyor` yapar, yerleri (ad, OSM) kuyruk dosyasına yazar. Boşsa sonraki adımlar atlanır.
+      - name: Kuyruğu al
+        id: al
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ISLEM: yer-foto-kuyruk-al
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::error::SUPABASE_ACCESS_TOKEN secret'ı tanımlı değil"; exit 1; fi
+          node scripts/icerik/hat.mjs
+      # (a) secret yok: icerik.yml'deki yer-foto-oneri adımının aynısı, yerler kuyruk dosyasından.
+      - name: Yer fotoğrafı · ara ve indir (secret yok)
+        if: steps.al.outputs.bos == 'false'
+        env:
+          KUYRUK: ${{ runner.temp }}/kapak/kuyruk.json
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
+        run: node scripts/icerik/yer-foto-indir.mjs
+      # (b) secret yok, ayrı kullanıcı (nobody): ≤ 1200 px WebP.
+      - name: WebP'ye çevir (secret yok, ayrı kullanıcı)
+        if: steps.al.outputs.bos == 'false'
+        env:
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
+          KENAR: '1200'
+        run: bash scripts/icerik/gorsel-cevir.sh
+      # (c) secret'lı: yerler ve durum veritabanından yeniden; adaylar kovaya ve tabloya; istekler bitti / hata.
+      - name: Adayları yaz
+        if: steps.al.outputs.bos == 'false'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ISLEM: yer-foto-kuyruk
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
+        run: node scripts/icerik/hat.mjs
+      - name: İş düştüyse açık istekleri kapat
+        if: failure() && steps.al.outputs.bos == 'false'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ISLEM: yer-foto-kuyruk-hata
+        run: node scripts/icerik/hat.mjs
