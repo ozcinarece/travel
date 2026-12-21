@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { t } from '@/i18n';
+import { AYLAR_KISA, parcala } from '@/lib/takvim';
 import type { Gun } from '@/lib/tipler';
-import { baslikStili, renk, yazi } from '@/theme';
+import { renk, yazi } from '@/theme';
 
 import { gunEtiketBaslik, gunEtiketKisa, gunEtiketOkunur } from './GunKartlari';
 
@@ -15,6 +16,8 @@ type Props = {
    * metninin de kısa adayı var ("Henüz durak yok", "Hesaplanıyor…").
    */
   ozetler: readonly string[];
+  /** #1577 KK2: "Kaydedildi ✓" alt satırda özetin yerinde (başlık satırı 44 pt'yi aşmasın; önce hapın altındaydı). */
+  kaydedildi?: boolean;
 };
 
 /** #1439: ölçüm kopyası tek satırlık yüksekliğin belirgin üstüne çıkıyorsa (ikinci satıra kayıyorsa) metin sığmıyor. */
@@ -55,23 +58,43 @@ export function siganAday(adaySayisi: number, tekSatirH: number, olcumH: readonl
 }
 
 /**
+ * #1577 KK2: başlığın uzundan kısaya halleri — "1. gün · Cmt 26 Aralık", sığmazsa üç harfli ay "1. gün · Cmt 26 Ara", o da
+ * sığmazsa gün adı düşer "1. gün · 26 Ara" (#1463 kuralı: kesilmez, kısalır). Tarihsiz gün tek hal: "1. gün".
+ */
+export function gunBaslikAdaylari(gun: Gun): string[] {
+  if (!gun.date) return [gunEtiketBaslik(gun)];
+  const { ay, gun: g } = parcala(gun.date);
+  const n = gun.index;
+  return [
+    t('program.liste.gunBaslik', { n, tarih: gunEtiketBaslik(gun) }),
+    t('program.liste.gunBaslik', { n, tarih: gunEtiketKisa(gun) }),
+    t('program.liste.gunBaslik', { n, tarih: `${g} ${AYLAR_KISA[ay - 1]}` }),
+  ];
+}
+/** #1577 KK2: ekran okuyucu "1. gün, Cumartesi 26 Aralık"; tarihsiz "1. gün". */
+export function gunBaslikOkunur(gun: Gun): string {
+  return gun.date ? t('program.liste.gunBaslikOkunur', { n: gun.index, tarih: gunEtiketOkunur(gun) }) : gunEtiketOkunur(gun);
+}
+
+/**
  * #140 (kanvas 11) → #1439: Program gün haritası alt sayfasının başlık sütunu (gün karesi ile ⋯ arası).
  * Üst satır kısa gün adıyla "Cmt 26 Aralık" (KK1); sütuna sığmazsa üç harfli ay "Cmt 26 Ara" (KK2). Ekran okuyucu her durumda
  * "Cumartesi 26 Aralık" okur (KK4). Alt satır tek satır; sığmayan parçalar sondan düşer (KK3). Sığma ekran genişliğine göre
  * değil, görünmez kopyaların bu sütunun genişliğinde kaç satır tuttuğuyla ölçülür (web ve native'de aynı: `onLayout`).
+ * #1577 KK2: 15/700 başlık "1. gün · Cmt 26 Aralık" (adaylar `gunBaslikAdaylari`), satır ≤ 44 pt.
  */
-export function GunBasligi({ gun, ozetler }: Props) {
+export function GunBasligi({ gun, ozetler, kaydedildi = false }: Props) {
   const [baslikH, setBaslikH] = useState(0);
-  const [baslikOlcumH, setBaslikOlcumH] = useState<number>();
+  const [baslikOlcumH, setBaslikOlcumH] = useState<(number | undefined)[]>([]);
   const [ozetH, setOzetH] = useState(0);
   const [ozetOlcumH, setOzetOlcumH] = useState<(number | undefined)[]>([]);
 
-  const baslikTam = gun ? gunEtiketBaslik(gun) : '';
-  const baslikKisa = gun?.date ? gunEtiketKisa(gun) : null;
-  const baslik = baslikKisa && !tekSatiraSigiyor(baslikH, baslikOlcumH) ? baslikKisa : baslikTam;
+  const basliklar = gun ? gunBaslikAdaylari(gun) : [''];
+  const olculecekBasliklar = basliklar.slice(0, -1);
+  const baslik = basliklar[siganAday(basliklar.length, baslikH, baslikOlcumH)] ?? '';
   const olculecekOzetler = ozetler.slice(0, -1);
   const ozet = ozetler[siganAday(ozetler.length, ozetH, ozetOlcumH)] ?? '';
-  const olcum = !!baslikKisa || olculecekOzetler.length > 0;
+  const olcum = olculecekBasliklar.length > 0 || olculecekOzetler.length > 0;
 
   return (
     <View style={s.kolon}>
@@ -79,13 +102,19 @@ export function GunBasligi({ gun, ozetler }: Props) {
         style={s.gun}
         numberOfLines={1}
         accessibilityRole="header"
-        accessibilityLabel={gun ? gunEtiketOkunur(gun) : undefined}
+        accessibilityLabel={gun ? gunBaslikOkunur(gun) : undefined}
         onLayout={(e) => setBaslikH(e.nativeEvent.layout.height)}>
         {baslik}
       </Text>
-      <Text style={s.ozet} numberOfLines={1} onLayout={(e) => setOzetH(e.nativeEvent.layout.height)}>
-        {ozet}
-      </Text>
+      {kaydedildi ? (
+        <Text testID="gunBasligiKaydedildi" style={[s.ozet, s.kaydedildi]} numberOfLines={1} accessibilityLiveRegion="polite">
+          {t('program.liste.kaydedildi')}
+        </Text>
+      ) : (
+        <Text style={s.ozet} numberOfLines={1} onLayout={(e) => setOzetH(e.nativeEvent.layout.height)}>
+          {ozet}
+        </Text>
+      )}
       {olcum ? (
         <View
           testID="gunBasligiOlcum"
@@ -94,11 +123,22 @@ export function GunBasligi({ gun, ozetler }: Props) {
           aria-hidden
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants">
-          {baslikKisa ? (
-            <Text testID="gunBasligiOlcumBaslik" style={s.gun} onLayout={(e) => setBaslikOlcumH(e.nativeEvent.layout.height)}>
-              {baslikTam}
+          {olculecekBasliklar.map((metin, i) => (
+            <Text
+              key={`b${i}`}
+              testID={i === 0 ? 'gunBasligiOlcumBaslik' : `gunBasligiOlcumBaslik${i}`}
+              style={s.gun}
+              onLayout={(e) => {
+                const h = e.nativeEvent.layout.height;
+                setBaslikOlcumH((onceki) => {
+                  const yeni = [...onceki];
+                  yeni[i] = h;
+                  return yeni;
+                });
+              }}>
+              {metin}
             </Text>
-          ) : null}
+          ))}
           {olculecekOzetler.map((metin, i) => (
             <Text
               key={i}
@@ -123,7 +163,9 @@ export function GunBasligi({ gun, ozetler }: Props) {
 
 const s = StyleSheet.create({
   kolon: { flex: 1, minWidth: 0 },
-  gun: { ...baslikStili(19), color: renk.metin },
-  ozet: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
+  // #1577 KK2: gün adı 15/700, özet 13 (önce 19 başlık yazısı); iki satır 20 + 17 = 37 ≤ 44 pt.
+  gun: { fontFamily: yazi.kalin, fontSize: 15, lineHeight: 20, color: renk.metin },
+  ozet: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 17, color: renk.ikincil },
+  kaydedildi: { fontFamily: yazi.ekstra, color: renk.basariMetin },
   olcum: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
 });

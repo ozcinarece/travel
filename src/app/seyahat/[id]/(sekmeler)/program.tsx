@@ -27,11 +27,6 @@ import {
   durakOzeti,
   HARITAYA_DON_HAP,
   haritayaDonYerlesimi,
-  KAYDEDILDI_SATIR,
-  KAYDEDILDI_UST,
-  KAYDEDILDI_YAZI_CARPANI,
-  LISTE_BASLIK_UST_BOSLUK,
-  LISTE_BASLIK_YUKSEKLIK,
   ListemBekliyorSatiri,
   type PlanSatirGorunumu,
 } from '@/components/plan/PlanListesi';
@@ -41,7 +36,6 @@ import { GunMenusuSayfasi } from '@/components/plan/GunMenusuSayfasi';
 import { PlanGenel, PlanGunDetayi, PlanHaritasi, GENEL_HARITA_BOY, GUN_HARITA_BOY, type YuzV13 } from '@/components/plan/PlanV13';
 import { PlanHazirV13 } from '@/components/plan/PlanHazirV13';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
-import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { LISTE_YATAY, SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaListesi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
@@ -110,15 +104,22 @@ import { bacakModu, dakikaSaat, kestirimAracSn, kestirimYuruyusSn, saatDakika, t
 import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
-import { baslikStili, dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
+import { dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
 const YURUME_YARICAPI_M = 1500;
 /** #140 KK2: sürükleme kaydı sonrası başlıkta "Kaydedildi ✓" bu kadar kalır. */
 const KAYDEDILDI_MS = 4000;
-/** #1088 KK1: sabit "+ Durak ekle"nin gövdeden aldığı yer — üst 8 + düğme 52 (`TuruncuDugme`) + alt menüyle 12. */
-const DURAK_EKLE_PAYI = 8 + 52 + 12;
+/** #1577 KK3: "+ Durak ekle" ikincil (kenarlı) düğme, 40 pt (önce 52 pt dolu turuncu). */
+const DURAK_EKLE_H = 40;
+/** #1088 KK1 → #1577 KK3: sabit "+ Durak ekle"nin gövdeden aldığı yer — üst 8 + düğme 40 + alt menüyle 12. */
+const DURAK_EKLE_PAYI = 8 + DURAK_EKLE_H + 12;
+/** #1577 KK1 · KK5: gün açıkken alt panelin yarım kademesi (önce %45, `HaritaEkrani` `YARI_ORAN`). İssue ~%60 diyor; 390×844'te
+ * %60 görünen durağı yalnız +1 artırıyordu (KK5 en az +2), %65 ile +2. Tam kademe aynı. */
+const PLAN_YARI_ORAN = 0.65;
+/** #1577 KK2: gün başlığı satırı ≤ 44 pt. */
+const GUN_BASLIK_H = 44;
 /** #1088 KK1: düğme altta sabitken listenin en az yüksekliği (bir durak satırı + bacak). */
 const LISTE_EN_AZ_DUGMELI = 88;
 
@@ -1417,11 +1418,21 @@ function ProgramSekmesi({
   const [durakEkleH, durakEkleOlc] = useOlculenYukseklik(!prog?.bugun, DURAK_EKLE_PAYI);
   const durakEkleSatiri = prog?.bugun ? null : (
     <View style={s.durakEkleKap} onLayout={durakEkleOlc}>
-      <TuruncuDugme metin={t('planV13.durakEkle')} etiket={t('planV13.durakEkleEtiket')} onPress={() => {
+      {/* #1577 KK3: 40 pt ikincil (kenarlı) düğme; metin aynı. */}
+      <Pressable
+        testID="durakEkleDugmesi"
+        accessibilityRole="button"
+        accessibilityLabel={t('planV13.durakEkleEtiket')}
+        onPress={() => {
           if (!gun) return;
           if (gundenAcildi.current) yerEkleyeGidildi.current = true;
           router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: { id: seyahat.id, gun: String(gun.index), n: String(Date.now()) } });
-        }} />
+        }}
+        style={({ pressed }) => [s.durakEkleDugme, pressed && { opacity: 0.8 }]}>
+        <Text style={s.durakEkleMetin} numberOfLines={1}>
+          {t('planV13.durakEkle')}
+        </Text>
+      </Pressable>
     </View>
   );
 
@@ -1461,24 +1472,17 @@ function ProgramSekmesi({
               <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{gun.index}</Text>
             </View>
           ) : null}
-          <GunBasligi gun={gun} ozetler={listeOzetleri} />
+          <GunBasligi gun={gun} ozetler={listeOzetleri} kaydedildi={kaydedildi > 0} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('program.diger')} onPress={() => setListeMenuAcik(true)} style={s.ikonDugme}>
             <Ikon ad="daha" boyut={20} renk={renk.ana} kalinlik={2.4} />
           </Pressable>
-          <View style={haritayaDonYerlesimi(kaydedildi > 0).kap}>
-            {/* #562 KK3: dokunma alanı 44 pt (üst kap hitSlop'a izin vermez); görünen hap kanvastaki gibi 36 pt. */}
-            <Pressable testID="haritayaDon" accessibilityRole="button" onPress={() => setPanel('katli')} style={({ pressed }) => [haritayaDonYerlesimi(kaydedildi > 0).alan, pressed && { opacity: 0.8 }]}>
+          {/* #562 KK3: dokunma alanı 44 pt; görünen hap 36 pt. #1577 KK2: "Kaydedildi" artık başlığın alt satırında, hap hep ortalı. */}
+          <View style={haritayaDonYerlesimi(false).kap}>
+            <Pressable testID="haritayaDon" accessibilityRole="button" onPress={() => setPanel('katli')} style={({ pressed }) => [haritayaDonYerlesimi(false).alan, pressed && { opacity: 0.8 }]}>
               <View style={s.haritayaDon}>
                 <Text style={s.haritayaDonMetin}>{t('program.liste.haritayaDon')}</Text>
               </View>
             </Pressable>
-            {kaydedildi ? (
-              <View pointerEvents="none" style={s.kaydedildiKap}>
-                <Text style={s.kaydedildi} accessibilityLiveRegion="polite" maxFontSizeMultiplier={KAYDEDILDI_YAZI_CARPANI}>
-                  {t('program.liste.kaydedildi')}
-                </Text>
-              </View>
-            ) : null}
           </View>
         </View>
       )}
@@ -2090,7 +2094,7 @@ function ProgramSekmesi({
             </>
           ) : null
         }
-        altSayfa={{ hal: panel, onHal: setPanel, ust: ustSerit, govde }}
+        altSayfa={{ hal: panel, onHal: setPanel, ust: ustSerit, govde, yariOran: PLAN_YARI_ORAN, govdeYalnizUstten: true }}
         ustEk={
           <View>
             {/* #871 (kanvas `Harita_GeziGunu`): gezi modunda gün kartları yok; gün değiştirmek için "‹ Gezi" ile dönülür. */}
@@ -2427,6 +2431,9 @@ const s = StyleSheet.create({
   // #1088 KK1: sabit "+ Durak ekle" — yanlarda 16, listeyle arası 8, alt menüyle 12 (kanvas 84 + 12, `PlanV13` `altDugme`). KK5: boş
   // günde içerik kabın kalanını alır, düğmeyle arası yalnız bu 8 + `bosGunIcerik` 2 = 10 (kabın `gap`'i kadar) — çift boşluk yok.
   durakEkleKap: { paddingTop: 8, paddingBottom: 12, paddingHorizontal: 16 },
+  // #1577 KK3: ikincil düğme — 40 pt, tam yuvarlak, 1,5 Gece kenar, beyaz zemin, Gece 15/800 (`CerceveliDugme` deseni, 48 → 40).
+  durakEkleDugme: { minHeight: DURAK_EKLE_H, paddingHorizontal: 20, borderRadius: DURAK_EKLE_H / 2, borderWidth: 1.5, borderColor: renk.ana, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  durakEkleMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.ana },
   // #1447 KK3: boş günde de başlangıç satırı, metin ve "Listende bekliyor" listedeki gibi soldan ve sağdan 16 pt.
   bosGunGovde: { gap: 10, paddingHorizontal: LISTE_YATAY },
   // #1511 KK1: harita uyarısı, konum izni ve hata satırı listeyle hizalı.
@@ -2470,14 +2477,12 @@ const s = StyleSheet.create({
   // #310 KK4 (kanvas `Harita_GeziGunu`): Konumum sağdan 16.
   konumumSatir: { alignItems: 'flex-end', paddingHorizontal: 16, paddingBottom: 12 },
   // #140 (kanvas 11): liste başlığı.
-  listeBaslik: { minHeight: LISTE_BASLIK_YUKSEKLIK, flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: LISTE_BASLIK_UST_BOSLUK, paddingBottom: 4 },
-  gunKare: { width: 40, height: 40, borderRadius: kose.alan, alignItems: 'center', justifyContent: 'center' },
-  gunKareMetin: { ...baslikStili(16) },
+  // #1577 KK2: tek ince satır, 44 pt (önce 2 + 58 + 4); gün karesi 28 pt (önce 40).
+  listeBaslik: { minHeight: GUN_BASLIK_H, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  gunKare: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  gunKareMetin: { fontFamily: yazi.ekstra, fontSize: 13 },
   // #562 KK3 (kanvas 11): 44 pt dokunma alanı ve hizası `haritayaDonYerlesimi`'nde. "Kaydedildi" varken hap üstte:
   // 2 + 40 + 13 = 55 ≤ 58, başlık satırından taşmaz; yokken hap ortalı.
   haritayaDon: { height: HARITAYA_DON_HAP, paddingHorizontal: 12, borderRadius: kose.alan, backgroundColor: renk.yuzey, justifyContent: 'center' },
   haritayaDonMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
-  // #562 KK3: "Kaydedildi" akışın dışında (başlık satırı büyümesin); dokunmaları alttaki 44 pt alana bırakır.
-  kaydedildiKap: { position: 'absolute', top: KAYDEDILDI_UST, right: 0 },
-  kaydedildi: { fontFamily: yazi.ekstra, fontSize: 11, lineHeight: KAYDEDILDI_SATIR, color: renk.basariMetin },
 });

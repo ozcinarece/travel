@@ -70,6 +70,13 @@ export function altParcala(r: { alt: string; altTur?: string | null }): { tur: s
   return { tur, ara: `${tur ? AYRAC : ''}${kalan}` };
 }
 const KAYMA_HIZI = 7;
+/**
+ * #1577 KK4: ≡ sürüklemesi kısa bir tutuşla başlar. Dokunur dokunmaz başlasaydı (eski hal) sağ başparmağın listeyi kaydırırken
+ * ≡ sütununa (40 pt) değmesi satırı kaldırıp kaydırmayı kilitliyordu. Bu süre dolmadan parmak `TUTMA_TOLERANS`'tan fazla
+ * kayarsa dokunuş kaydırmadır: sürükleme başlamaz, liste kayar.
+ */
+export const TUTMA_MS = 200;
+export const TUTMA_TOLERANS = 8;
 
 /** Ölçülen yuva (yürüyüş satırı + durak satırı): içerikteki y ve yükseklik. */
 export type Yuva = { y: number; h: number };
@@ -296,6 +303,18 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
     durum.current.ilkAraVar = ilkAraVar;
   }, [ilkAraVar]);
   // Ref yalnız jest işleyicilerinin içinde okunur (render sırasında değil); lint kapanışı ayırt edemiyor.
+  // #1577 KK4: tutuş bekleniyor (zamanlayıcı) / sürükleme başladı. Kaydırma görünümü bu sürede kapanmaz; parmak kayarsa
+  // yerel kaydırma dokunuşu alır (onPanResponderTerminate) ya da hareket toleransı aşar, ikisinde de sürükleme başlamaz.
+  const tutus = useRef<{ zaman: ReturnType<typeof setTimeout> | null; surukluyor: boolean }>({ zaman: null, surukluyor: false });
+  const tutusuBirak = () => {
+    const tu = tutus.current;
+    if (tu.zaman) clearTimeout(tu.zaman);
+    tu.zaman = null;
+    const surukluyordu = tu.surukluyor;
+    tu.surukluyor = false;
+    return surukluyordu;
+  };
+  useEffect(() => () => void tutusuBirak(), []);
   const tutamaclar = useMemo(
     () =>
       // eslint-disable-next-line react-hooks/refs
@@ -303,11 +322,26 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
         PanResponder.create({
           onStartShouldSetPanResponder: () => true,
           onMoveShouldSetPanResponder: () => true,
-          onPanResponderTerminationRequest: () => false,
-          onPanResponderGrant: () => islem.current.basla(i),
-          onPanResponderMove: (e, g) => islem.current.hareket(g.dy, e.nativeEvent.pageY),
-          onPanResponderRelease: () => islem.current.birak(),
-          onPanResponderTerminate: () => islem.current.birak(),
+          // Sürükleme başladıysa dokunuş bırakılmaz; tutuş beklenirken yerel kaydırma alabilir.
+          onPanResponderTerminationRequest: () => !tutus.current.surukluyor,
+          onPanResponderGrant: () => {
+            tutusuBirak();
+            tutus.current.zaman = setTimeout(() => {
+              tutus.current.zaman = null;
+              tutus.current.surukluyor = true;
+              islem.current.basla(i);
+            }, TUTMA_MS);
+          },
+          onPanResponderMove: (e, g) => {
+            if (tutus.current.surukluyor) islem.current.hareket(g.dy, e.nativeEvent.pageY);
+            else if (tutus.current.zaman && Math.hypot(g.dx, g.dy) > TUTMA_TOLERANS) tutusuBirak();
+          },
+          onPanResponderRelease: () => {
+            if (tutusuBirak()) islem.current.birak();
+          },
+          onPanResponderTerminate: () => {
+            if (tutusuBirak()) islem.current.birak();
+          },
         }),
       ),
     [adet],

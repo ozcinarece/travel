@@ -13,7 +13,7 @@ import { gunBasligiSutunu } from '@/testYardim/gunBasligiDuzeni';
 import { metinGenisligi } from '@/testYardim/yaziOlcumu';
 import { baslikStili, yazi } from '@/theme';
 
-import { GunBasligi, olcumStili, siganAday, tekSatiraSigiyor } from '../GunBasligi';
+import { GunBasligi, gunBaslikAdaylari, olcumStili, siganAday, tekSatiraSigiyor } from '../GunBasligi';
 import { gunEtiketBaslik, gunEtiketKisa, gunEtiketOkunur, gunEtiketUzun } from '../GunKartlari';
 
 const gun = (date: string | null, index = 1): Gun =>
@@ -27,11 +27,12 @@ const EN_UZUNLAR: [string, string, string, string][] = [
 ];
 
 const sutun = gunBasligiSutunu;
-const BASLIK = baslikStili(19);
+// #1577 KK2: başlık 15/700 (önce 19/800 başlık yazısı).
+const BASLIK = { fontFamily: yazi.kalin, fontSize: 15 };
 const OZET = { fontFamily: yazi.normal, fontSize: 13 };
 // Kerning yok sayıldığı için 2 pt pay.
 const PAY = 2;
-const BASLIK_SATIR = 19 * 1.2;
+const BASLIK_SATIR = 20;
 const OZET_SATIR = 13 * 1.2;
 // jest'te onLayout yok: görünmez kopyanın sütun genişliğinde kaç satır tutacağını ölçülen genişlikten hesaplayıp yerleşimi
 // biz veririz (cihazdaki `onLayout` gibi). Pay, sınırdaki metni "sığmıyor" tarafına iter.
@@ -49,53 +50,65 @@ describe('#1439 KK1 · başlık kısa gün adıyla', () => {
     expect(gunEtiketBaslik(gun(null, 3))).toBe(gunEtiketUzun(gun(null, 3)));
     expect(gunEtiketBaslik(gun(null, 3))).toBe('3. gün');
   });
-  it('başlık bileşende kısa adla çizilir', () => {
+  it('#1577 KK2: başlık bileşende "1. gün · Cmt 26 Aralık"', () => {
     render(<GunBasligi gun={gun('2026-12-26')} ozetler={['x']} />);
-    expect(screen.getByText('Cmt 26 Aralık')).toBeTruthy();
+    expect(screen.getByText('1. gün · Cmt 26 Aralık')).toBeTruthy();
     expect(screen.queryByText(/Cumartesi/)).toBeNull();
+  });
+  it('#1577 KK2: adaylar uzundan kısaya; tarihsiz gün tek hal', () => {
+    expect(gunBaslikAdaylari(gun('2026-12-26', 2))).toEqual(['2. gün · Cmt 26 Aralık', '2. gün · Cmt 26 Ara', '2. gün · 26 Ara']);
+    expect(gunBaslikAdaylari(gun(null, 3))).toEqual(['3. gün']);
   });
 });
 
 describe('#1439 KK2 · 360 ve 390 pt\'de kesilmeden sığar; sığmazsa üç harfli ay', () => {
   it('eski uzun biçim 390 pt\'de sığmıyordu (hata yeniden üretilir)', () => {
-    expect(metinGenisligi(gunEtiketUzun(gun('2026-12-26')), BASLIK)).toBeGreaterThan(sutun(390));
+    // #1439 zamanındaki başlık yazısıyla (19/800); #1577'de başlık 15/700.
+    expect(metinGenisligi(gunEtiketUzun(gun('2026-12-26')), baslikStili(19))).toBeGreaterThan(sutun(390));
   });
   it('ay kısaltmaları tr.json\'dan', () => {
     expect(Array.from({ length: 12 }, (_, i) => t(`takvim.aylarKisa.${i + 1}`))).toEqual(['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']);
     expect(gunEtiketKisa(gun('2029-08-30'))).toBe('Per 30 Ağu');
   });
 
-  // Bileşen sütun genişliğinde yerleştirilir; görünen başlık metni ve genişliği denetlenir.
+  // Bileşen sütun genişliğinde yerleştirilir; görünen başlık metni ve genişliği denetlenir. #1577 KK2: üç aday.
   const gorunenBaslik = (tarih: string, ekran: number) => {
     render(<GunBasligi gun={gun(tarih)} ozetler={['x']} />);
-    const tam = gunEtiketBaslik(gun(tarih));
+    const [tam, kisa] = gunBaslikAdaylari(gun(tarih));
     act(() => {
       yerles(screen.getByText(tam, gorunen), ekran, BASLIK_SATIR);
       yerles(gizli('gunBasligiOlcumBaslik'), ekran, satirSayisi(tam, BASLIK, ekran) * BASLIK_SATIR);
+      yerles(gizli('gunBasligiOlcumBaslik1'), ekran, satirSayisi(kisa, BASLIK, ekran) * BASLIK_SATIR);
     });
     const metin = String(screen.getByRole('header').props.children);
     expect(metinGenisligi(metin, BASLIK) + PAY).toBeLessThanOrEqual(sutun(ekran));
     return metin;
   };
-  it.each(EN_UZUNLAR)('390 pt: %s → tam ayla "%s" sığar', (tarih, kisa) => {
-    expect(gorunenBaslik(tarih, 390)).toBe(kisa);
+  const beklenen = (tarih: string, ekran: number) => gunBaslikAdaylari(gun(tarih)).find((m) => metinGenisligi(m, BASLIK) + PAY <= sutun(ekran));
+  it.each(EN_UZUNLAR)('390 pt: %s → sığan ilk aday, kesilmeden', (tarih, kisa) => {
+    expect(gorunenBaslik(tarih, 390)).toBe(beklenen(tarih, 390));
+    // Aralık ve Kasım tam ayla sığar.
+    if (!kisa.includes('Ağustos')) expect(gorunenBaslik(tarih, 390)).toBe(`1. gün · ${kisa}`);
   });
-  it.each(EN_UZUNLAR)('360 pt: %s → "%s" sığmaz, üç harfli ayla sığar', (tarih, kisa, _okunur, kisaAy) => {
-    expect(metinGenisligi(kisa, BASLIK) + PAY).toBeGreaterThan(sutun(360));
-    expect(gorunenBaslik(tarih, 360)).toBe(kisaAy);
+  it.each(EN_UZUNLAR)('360 pt: %s → "1. gün · %s" sığmaz, kısa hal sığar', (tarih, kisa) => {
+    expect(metinGenisligi(`1. gün · ${kisa}`, BASLIK) + PAY).toBeGreaterThan(sutun(360));
+    expect(gorunenBaslik(tarih, 360)).toBe(beklenen(tarih, 360));
   });
   it('ölçülmeden önce tam ay; tarihsiz günde ölçüm yok', () => {
     render(<GunBasligi gun={gun('2026-12-26')} ozetler={['x']} />);
-    expect(screen.getByText('Cmt 26 Aralık', gorunen)).toBeTruthy();
+    expect(screen.getByText('1. gün · Cmt 26 Aralık', gorunen)).toBeTruthy();
     render(<GunBasligi gun={gun(null, 2)} ozetler={['x']} />);
     expect(screen.queryByTestId('gunBasligiOlcum', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByText('2. gün')).toBeTruthy();
   });
-  it('başlık stili ölçülenle aynı (19/800, −0,3), ölçüm kopyası da', () => {
+  it('#1577 KK2: başlık stili ölçülenle aynı (15/700), ölçüm kopyası da; özet 13', () => {
     render(<GunBasligi gun={gun('2026-12-26')} ozetler={['x']} />);
-    const st = StyleSheet.flatten(screen.getByText('Cmt 26 Aralık', gorunen).props.style);
-    expect(st).toMatchObject({ fontFamily: BASLIK.fontFamily, fontSize: 19, letterSpacing: -0.3 });
-    expect(StyleSheet.flatten(gizli('gunBasligiOlcumBaslik').props.style)).toMatchObject({ fontFamily: BASLIK.fontFamily, fontSize: 19, letterSpacing: -0.3 });
+    const st = StyleSheet.flatten(screen.getByText('1. gün · Cmt 26 Aralık', gorunen).props.style);
+    expect(st).toMatchObject({ fontFamily: yazi.kalin, fontSize: 15 });
+    expect(StyleSheet.flatten(gizli('gunBasligiOlcumBaslik').props.style)).toMatchObject({ fontFamily: yazi.kalin, fontSize: 15 });
+    expect(StyleSheet.flatten(screen.getByText('x').props.style)).toMatchObject({ fontSize: 13 });
+    // İki satır (20 + 17) 44 pt'lik başlık satırına sığar.
+    expect((st.lineHeight as number) + (StyleSheet.flatten(screen.getByText('x').props.style).lineHeight as number)).toBeLessThanOrEqual(44);
   });
 });
 
@@ -153,23 +166,33 @@ describe('#1439 KK3 · alt satır; sığmazsa önce "· {yol} dk yol", sonra "·
   });
 });
 
+describe('#1577 KK2 · "Kaydedildi" alt satırda', () => {
+  it('kaydedildi iken özetin yerinde, Başarı yeşili; değilken özet', () => {
+    const r = render(<GunBasligi gun={gun('2026-12-26')} ozetler={['09:00 – 13:00']} kaydedildi />);
+    expect(screen.getByText(t('program.liste.kaydedildi'))).toBeTruthy();
+    expect(screen.queryByText('09:00 – 13:00', gorunen)).toBeNull();
+    r.rerender(<GunBasligi gun={gun('2026-12-26')} ozetler={['09:00 – 13:00']} />);
+    expect(screen.getByText('09:00 – 13:00', gorunen)).toBeTruthy();
+  });
+});
+
 describe('#1439 KK4 · ekran okuyucu tam gün adını okur', () => {
-  it.each(EN_UZUNLAR)('%s → "%s" görünür, "%s" okunur', (tarih, kisa, okunur) => {
+  it.each(EN_UZUNLAR)('%s → "1. gün · %s" görünür, "1. gün, %s" okunur', (tarih, kisa, okunur) => {
     expect(gunEtiketOkunur(gun(tarih))).toBe(okunur);
     render(<GunBasligi gun={gun(tarih)} ozetler={['x']} />);
-    const baslik = screen.getByText(kisa);
-    expect(baslik.props.accessibilityLabel).toBe(okunur);
+    const baslik = screen.getByText(`1. gün · ${kisa}`);
+    expect(baslik.props.accessibilityLabel).toBe(`1. gün, ${okunur}`);
     expect(baslik.props.accessibilityRole).toBe('header');
-    expect(screen.getByLabelText(okunur)).toBeTruthy();
+    expect(screen.getByLabelText(`1. gün, ${okunur}`)).toBeTruthy();
   });
   it('üç harfli ay gösterilirken de tam ad okunur', () => {
     render(<GunBasligi gun={gun('2026-12-26')} ozetler={['x']} />);
     act(() => {
-      yerles(screen.getByText('Cmt 26 Aralık', gorunen), 360, BASLIK_SATIR);
+      yerles(screen.getByText('1. gün · Cmt 26 Aralık', gorunen), 360, BASLIK_SATIR);
       yerles(gizli('gunBasligiOlcumBaslik'), 360, 2 * BASLIK_SATIR);
     });
-    expect(screen.getByText('Cmt 26 Ara', gorunen).props.accessibilityLabel).toBe('Cumartesi 26 Aralık');
-    expect(screen.getByLabelText('Cumartesi 26 Aralık')).toBeTruthy();
+    expect(screen.getByText('1. gün · Cmt 26 Ara', gorunen).props.accessibilityLabel).toBe('1. gün, Cumartesi 26 Aralık');
+    expect(screen.getByLabelText('1. gün, Cumartesi 26 Aralık')).toBeTruthy();
   });
   it('tarihsiz günde okunan da görünenle aynı', () => {
     expect(gunEtiketOkunur(gun(null, 2))).toBe('2. gün');

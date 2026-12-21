@@ -9,7 +9,7 @@ import { metinGenisligi } from './yaziOlcumu';
 export const LISTE_BASLIK_DUZENI = {
   seritYatay: 16,
   bosluk: 10,
-  gunKare: 40,
+  gunKare: 28,
   ikonDugme: 40,
   hapYatay: 12,
   hapMetin: { fontFamily: yazi.ekstra, fontSize: 13 },

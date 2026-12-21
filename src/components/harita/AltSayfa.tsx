@@ -74,6 +74,8 @@ type Props = {
   /** Sayfanın hemen üstünde yüzen içerik (sayfayla birlikte hareket eder). */
   ustunde?: ReactNode;
   altDolgu?: number;
+  /** #1577 KK4: gövdeden çekiş yalnız dokunuş anında liste en üstteyse (kaymış listede başlayan hareket yalnız listeyi kaydırır). */
+  govdeYalnizUstten?: boolean;
 };
 
 /**
@@ -90,6 +92,7 @@ export function AltSayfa({
   children,
   ustunde,
   altDolgu = 0,
+  govdeYalnizUstten = false,
 }: Props) {
   const [oteleme] = useState(
     () => new Animated.Value(yukseklik.tam - yukseklik[hal]),
@@ -174,6 +177,7 @@ export function AltSayfa({
   /* eslint-enable react-hooks/refs */
   const { govde: govdeCekme, deger: kaydirmaDegeri } = useIcerikCekme({
     etkin: hal !== "katli",
+    yalnizUstten: govdeYalnizUstten,
     onBasla: isleyiciler.basla,
     onCek: isleyiciler.tasi,
     onBirak: (b) => isleyiciler.birak(b.vy),

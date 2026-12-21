@@ -981,6 +981,8 @@
     "liste": {
       "haritayaDon": "Haritaya dön",
       "kaydedildi": "Kaydedildi ✓",
+      "gunBaslik": "{n}. gün · {tarih}",
+      "gunBaslikOkunur": "{n}. gün, {tarih}",
       "ozet": "{bas} – {bit} · {n} durak · {yol} dk yol",
       "ozetKisa": "{bas} – {bit} · {n} durak",
       "ozetSaat": "{bas} – {bit}",

@@ -20,11 +20,12 @@ export type CekmeKarari = 'bekle' | 'basla' | 'birak';
  * Gövdeden çekiş kararı (saf; test edilir): kilitliyse ya da yatay / yukarı hareketse bırakılır (içerik kayar); aşağı ve içerik en
  * üstteyse başlar; aşağı ama içerik henüz kaymış durumdaysa beklenir — içerik en üste varınca aynı hareketle sayfa taşınır.
  */
-export function cekmeKarari(g: { dx: number; dy: number; icerikY: number; kilitli: boolean }): CekmeKarari {
+export function cekmeKarari(g: { dx: number; dy: number; icerikY: number; kilitli: boolean; /** #1577 KK4: dokunuş içerik kaymışken başladı. */ kaymistaBasladi?: boolean }): CekmeKarari {
   if (g.kilitli) return 'birak';
   if (Math.abs(g.dx) > YATAY_ESIK && Math.abs(g.dx) > Math.abs(g.dy)) return 'birak';
   if (g.dy < -CEKME_ESIGI) return 'birak';
-  if (g.dy > CEKME_ESIGI) return g.icerikY <= 0 ? 'basla' : 'bekle';
+  // #1577 KK4: kaymış listede başlayan dokunuş yalnız listeyi kaydırır; liste aynı hareketle en üste varsa da sayfa oynamaz.
+  if (g.dy > CEKME_ESIGI) return g.kaymistaBasladi ? 'birak' : g.icerikY <= 0 ? 'basla' : 'bekle';
   return 'bekle';
 }
 
@@ -41,20 +42,31 @@ export class CekmeTakibi {
   kilit = false;
   /** Jest aktifleşti (sayfa taşınıyor); dokunuş bitince sıfırlanır. */
   aktif = false;
+  /**
+   * #1577 KK4: true ise sayfa yalnız dokunuş anında içerik en üstteyse çekilir. Kaymış listede başlayan aşağı sürükleme liste en
+   * üste varınca sayfayı taşımaya geçmez (liste kayarken panel kademesinden oynamaz).
+   */
+  readonly yalnizUstten: boolean;
+  private kaymistaBasladi = false;
   private x0 = 0;
   private y0 = 0;
   private aktifY = 0;
+
+  constructor(yalnizUstten = false) {
+    this.yalnizUstten = yalnizUstten;
+  }
 
   dokunma(x: number, y: number) {
     this.x0 = x;
     this.y0 = y;
     this.aktif = false;
+    this.kaymistaBasladi = this.yalnizUstten && this.icerikY > 0;
   }
 
   /** Aktifken 'yok' (hiçbir şey yapılmaz); değilse karar. 'basla' anındaki konum taşımanın başlangıcı olur. */
   hareket(x: number, y: number): CekmeKarari | 'yok' {
     if (this.aktif) return 'yok';
-    const karar = cekmeKarari({ dx: x - this.x0, dy: y - this.y0, icerikY: this.icerikY, kilitli: this.kilit });
+    const karar = cekmeKarari({ dx: x - this.x0, dy: y - this.y0, icerikY: this.icerikY, kilitli: this.kilit, kaymistaBasladi: this.kaymistaBasladi });
     if (karar === 'basla') {
       this.aktif = true;
       this.aktifY = y;
@@ -162,12 +174,13 @@ export type Birakis = { dy: number; vy: number };
  * Gövde çekiş jesti + sağlayıcı değeri. `onBasla` sayfa taşınmaya başlarken, `onCek(dy)` taşınırken (dy: taşımanın başladığı
  * noktadan bu yana, aşağı pozitif), `onBirak` bırakınca, `onIptal` jest kesilince çağrılır. Hepsi JS iş parçacığında.
  */
-export function useIcerikCekme(o: { etkin: boolean; onBasla: () => void; onCek: (dy: number) => void; onBirak: (b: Birakis) => void; onIptal: () => void }) {
+export function useIcerikCekme(o: { etkin: boolean; /** #1577 KK4: `CekmeTakibi.yalnizUstten`. */ yalnizUstten?: boolean; onBasla: () => void; onCek: (dy: number) => void; onBirak: (b: Birakis) => void; onIptal: () => void }) {
   const isleyici = useRef(o);
   useEffect(() => {
     isleyici.current = o;
   });
-  const takipRef = useRef(new CekmeTakibi());
+  const [ilkTakip] = useState(() => new CekmeTakibi(!!o.yalnizUstten));
+  const takipRef = useRef(ilkTakip);
   const [jest] = useState(() => Gesture.Native());
   // Kaydırma görünümü her kurulup kalktığında artar; Pan bu sayede yerel jestin yeni etiketiyle yeniden kurulur.
   const [kaydiriciSurumu, setKaydiriciSurumu] = useState(0);
