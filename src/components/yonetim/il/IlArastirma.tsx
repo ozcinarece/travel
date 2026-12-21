@@ -31,6 +31,8 @@ type Props = {
   hata: boolean;
   /** Başlat yeni istek açmadı (ilde açık ya da bugün biten araştırma vardı); odak eklenmedi. */
   mevcut?: boolean;
+  /** #1574 B3b (#1592): bu ay 10 il araştırıldı; yeni il gelecek ay. */
+  tavan?: boolean;
 };
 
 /** Adım dairesi: biten ✓ #E6F4EA/#137333, şu anki #FF7A1A + #0E1430 numara (Ürün #1581 kontrast), sıradaki #F1F3F6/#5B6178. */
@@ -47,7 +49,7 @@ const DAIRE: Record<AdimHali, { zemin: string; metin: string }> = {
  * 10 px dikey boşluk, alt çizgi). Sağda üç kart: "Bu araştırma ne yapar" (14 px, 1.55), "Maliyet ve süre" (14 px, değerler kalın),
  * "Odak" (dört çip + 13 px gri not). Başlat / yenile başlıktaki düğmede (sayfa); istek açıkken odak kilitlidir.
  */
-export function IlArastirma({ istek, odak, not, onOdak, onNot, onTekrar, mesgul, hata, mevcut }: Props) {
+export function IlArastirma({ istek, odak, not, onOdak, onNot, onTekrar, mesgul, hata, mevcut, tavan }: Props) {
   const gorunum = arastirmaGorunumu(istek);
   const haller = adimHalleri(istek);
   const kilitli = gorunum.tur === 'bekliyor' || gorunum.tur === 'calisiyor';
@@ -103,7 +105,7 @@ export function IlArastirma({ istek, odak, not, onOdak, onNot, onTekrar, mesgul,
         ) : null}
         {hata ? (
           <Text style={s.hata} accessibilityRole="alert">
-            {ty('ilCalisma.arastirma.baslatilamadi')}
+            {ty(tavan ? 'ilCalisma.arastirma.tavan' : 'ilCalisma.arastirma.baslatilamadi')}
           </Text>
         ) : null}
         {mevcut ? <Text style={s.not}>{ty('ilCalisma.arastirma.mevcut')}</Text> : null}

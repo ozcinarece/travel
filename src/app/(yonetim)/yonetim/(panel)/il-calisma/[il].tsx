@@ -103,6 +103,7 @@ export default function IlCalismaSayfasi() {
   const [odakNotu, setOdakNotu] = useState('');
   const [arastirmaMesgul, setArastirmaMesgul] = useState(false);
   const [arastirmaHata, setArastirmaHata] = useState(false);
+  const [arastirmaTavan, setArastirmaTavan] = useState(false);
   const [arastirmaMevcut, setArastirmaMevcut] = useState(false);
 
   const onay = useMemo(() => {
@@ -206,6 +207,7 @@ export default function IlCalismaSayfasi() {
     if (!slug || arastirmaMesgul || !window.confirm(ty('ilCalisma.arastirma.onay', { il: liste?.il ?? slug, ai: m('aiTutar'), konum: m('konumTutar'), sure: m('sureTutar') }))) return;
     setArastirmaMesgul(true);
     setArastirmaHata(false);
+    setArastirmaTavan(false);
     setArastirmaMevcut(false);
     try {
       const g = istekGirdisi(odak, odakNotu);
@@ -218,7 +220,9 @@ export default function IlCalismaSayfasi() {
         setOdak([]);
         setOdakNotu('');
       }
-    } catch {
+    } catch (e) {
+      // #1592: ayda en çok 10 il (veritabanı 54000).
+      setArastirmaTavan((e as { code?: string } | null)?.code === '54000');
       setArastirmaHata(true);
     } finally {
       setArastirmaMesgul(false);
@@ -302,6 +306,7 @@ export default function IlCalismaSayfasi() {
                 onTekrar={() => void arastirmaBaslat()}
                 mesgul={arastirmaMesgul}
                 hata={arastirmaHata}
+                tavan={arastirmaTavan}
                 mevcut={arastirmaMevcut}
               />
             )

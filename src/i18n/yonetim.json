@@ -1148,7 +1148,7 @@
         "konum": "Google konum (yalnız OSM'de yoksa)",
         "konumTutar": "~0,05 $",
         "ai": "Araştırma (AI)",
-        "aiTutar": "~1–2 $",
+        "aiTutar": "ek ücret yok (Claude planı içinde)",
         "sure": "Süre",
         "sureTutar": "20–30 dk"
       },
@@ -1164,10 +1164,11 @@
         "kilitli": "Bu araştırmanın odağı",
         "yazilanNot": "Not: {not}"
       },
-      "onay": "{il} için araştırma başlasın mı? Tahmini maliyet {ai} (AI) + Google konum {konum}, süre {sure}. Sonuçlar taslak gelir.",
-      "bekliyor": "Sıra bekliyor. Araştırma başlayınca adımlar burada ilerler.",
+      "onay": "{il} için araştırma başlasın mı? Araştırma (AI): {ai}. Google konum: {konum}. Süre: {sure}. Sonuçlar taslak gelir.",
+      "bekliyor": "Sıra bekliyor. Editör kuyruğa saatte bir bakar; araştırma başlayınca adımlar burada ilerler.",
       "bugun": "Bugün araştırıldı. Yeniden araştırma 24 saat sonra açılır.",
       "baslatilamadi": "Araştırma başlatılamadı, tekrar dene.",
+      "tavan": "Bu ay 10 il için araştırma açıldı. Bu ay araştırılan illeri yeniden isteyebilirsin; yeni il gelecek ay.",
       "yuklenemedi": "Araştırma durumu yüklenemedi. Sayfayı yenile.",
       "hata": {
         "yarida": "Araştırma yarıda kesildi.",
