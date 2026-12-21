@@ -10486,4 +10486,200 @@ reset role;
 delete from public.places_yenileme_deneme where place_id like 'ChIJ_1526_%' or place_id like 'ChIJ_1535_%';
 delete from public.il_listeleri where il_slug like 'il-1526%' or il_slug = 'il-1535a';
 
+-- ── #1574 B1: il çalışma alanı verisi ──
+-- Yer durumu: gorunur ikiye ayrılır; yer_durumu yazılır, durum okunur, gorunur hep durum = 'oneri' ile aynı.
+select public.icerik_il_taslak_yukle('{"il": "B1 Deneme", "slug": "il-1574", "oneriler": [
+  {"sira": 1, "ad": "Kale", "kategori": "tarih", "osm": "node/15741"},
+  {"sira": 2, "ad": "Küçük cami", "kategori": "tarih", "osm": "node/15742"},
+  {"sira": 3, "ad": "Göl", "kategori": "doga", "osm": "node/15743"},
+  {"sira": 4, "ad": "Han", "kategori": "tarih", "osm": "node/15744"}]}'::jsonb);
+do $$ begin
+  assert (select bool_and(durum = 'oneri' and yer_durumu = 'oneri' and gorunur) from public.il_oneriler where il_slug = 'il-1574'),
+    '#1574 B1: yüklenen yer öneri';
+end $$;
+-- Eski BO "Gizle" anahtarı aday yapar; yer_durumu yazılınca gorunur ondan türer.
+update public.il_oneriler set gorunur = false where il_slug = 'il-1574' and sira = 2;
+update public.il_oneriler set yer_durumu = 'yeni' where il_slug = 'il-1574' and sira = 3;
+update public.il_oneriler set yer_durumu = 'elendi', konum_dogrulanamadi = true where il_slug = 'il-1574' and sira = 4;
+do $$ begin
+  assert (select durum = 'aday' and not gorunur from public.il_oneriler where il_slug = 'il-1574' and sira = 2), '#1574 B1: gizle → aday';
+  assert (select durum = 'yeni' and not gorunur from public.il_oneriler where il_slug = 'il-1574' and sira = 3), '#1574 B1: yeni görünmez';
+  assert (select durum = 'elendi' and not gorunur and konum_dogrulanamadi from public.il_oneriler where il_slug = 'il-1574' and sira = 4),
+    '#1574 B1: elendi görünmez, konum işareti ayrı';
+end $$;
+update public.il_oneriler set yer_durumu = 'oneri' where il_slug = 'il-1574' and sira = 3;
+update public.il_oneriler set gorunur = true where il_slug = 'il-1574' and sira = 4;
+do $$ begin
+  assert (select durum = 'oneri' and gorunur from public.il_oneriler where il_slug = 'il-1574' and sira = 3), '#1574 B1: yeni → öneri görünür';
+  assert (select durum = 'oneri' and gorunur from public.il_oneriler where il_slug = 'il-1574' and sira = 4), '#1574 B1: göster → öneri';
+end $$;
+update public.il_oneriler set yer_durumu = 'yeni' where il_slug = 'il-1574' and sira = 3;
+-- Var olan (B1 öncesi) satır: yer_durumu boş, durum gorunur'dan türer. Tutarsız çift reddedilir; bilinmeyen durum reddedilir.
+do $$ begin
+  assert (select count(*) from public.il_oneriler where yer_durumu is null and durum <> case when gorunur then 'oneri' else 'aday' end) = 0,
+    '#1574 B1: boş yer_durumu gorunur''dan türer';
+end $$;
+select pg_temp.hata_bekle($$update public.il_oneriler set yer_durumu = 'gizli' where il_slug = 'il-1574' and sira = 1$$, '23514');
+select pg_temp.hata_bekle($$update public.il_oneriler set durum = 'aday' where il_slug = 'il-1574' and sira = 1$$, '428C9');
+-- Tanıtım: değer biçimi alan alan denetlenir.
+insert into public.il_tanitim (il_slug, alan, taslak, onayli, kaynaklar) values
+  ('il-1574', 'tema', '["Doğa ve göller", "Tarih"]', '["Doğa ve göller", "Tarih"]', '{https://example.org/bitlis}'),
+  ('il-1574', 'ideal_sure', '{"gun": 3, "not": "merkez · Ahlat"}', '{"gun": 3, "not": "merkez · Ahlat"}', '{}'),
+  ('il-1574', 'iyi_aylar', '["kis","kis","kis","ilkbahar","ilkbahar","yok","yok","yok","sonbahar","sonbahar","yok","kis"]', null, '{}'),
+  ('il-1574', 'havalimani', '"Yok · en yakın Muş (~1 sa)"', null, '{}');
+insert into public.il_tanitim (il_slug, alan, onayli)
+  select 'il-1574', 'one_cikan', jsonb_build_array(
+    (select id from public.il_oneriler where il_slug = 'il-1574' and sira = 1)::text,
+    (select id from public.il_oneriler where il_slug = 'il-1574' and sira = 2)::text);
+select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, taslak) values ('il-1574', 'kapak', '"x"')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, taslak) values ('il-1574', 'bolge', '""')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, taslak) values ('il-1574', 'mevsim_notu', to_jsonb(repeat('a', 201)))$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set taslak = '{"gun": 15}' where il_slug = 'il-1574' and alan = 'ideal_sure'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set taslak = '{"gun": 2, "x": 1}' where il_slug = 'il-1574' and alan = 'ideal_sure'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set taslak = '["kis"]' where il_slug = 'il-1574' and alan = 'iyi_aylar'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set taslak = '["kis","kis","kis","kis","kis","yaz","yaz","yaz","kis","kis","kis","kis"]' where il_slug = 'il-1574' and alan = 'iyi_aylar'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set taslak = '["a","b","c","d","e","f","g"]' where il_slug = 'il-1574' and alan = 'tema'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set kaynaklar = '{http://example.org}' where il_slug = 'il-1574' and alan = 'tema'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_tanitim set onayli = '["x"]' where il_slug = 'il-1574' and alan = 'one_cikan'$$, '23514');
+do $$ begin
+  assert (select taslak_at is not null and onaylandi_at is not null from public.il_tanitim where il_slug = 'il-1574' and alan = 'tema'),
+    '#1574 B1: damgalar kendiliğinden';
+  assert (select taslak_at is not null and onaylandi_at is null from public.il_tanitim where il_slug = 'il-1574' and alan = 'havalimani'),
+    '#1574 B1: onaysız alanın onay damgası boş';
+end $$;
+-- İlgi alanları ve eşleme: yalnız aynı ilin yeri; aynı ad iki kez olmaz.
+insert into public.il_listeleri (il_slug, il) values ('il-1574b', 'Başka');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, osm) values ('il-1574b', 1, 'Başka yer', 'doga', 'node/15749');
+update public.il_tanitim set onayli = onayli || jsonb_build_array((select id from public.il_oneriler where il_slug = 'il-1574b')::text)
+ where il_slug = 'il-1574' and alan = 'one_cikan';
+insert into public.il_ilgi_alanlari (il_slug, sira, ad, aciklama, durum) values
+  ('il-1574', 1, 'Tarihi yapılar', 'Kale, medrese, kervansaray', 'onayli'),
+  ('il-1574', 2, 'Göller ve doğa', null, 'bekliyor'),
+  ('il-1574', 3, 'Kapalı seçenek', null, 'onayli');
+update public.il_ilgi_alanlari set acik = false where il_slug = 'il-1574' and sira = 3;
+insert into public.il_ilgi_alani_yerleri (ilgi_alani_id, oneri_id, oncelik, sira)
+  select a.id, o.id, case o.sira when 1 then 'mutlaka' when 2 then 'yer_kalirsa' else 'tercihen' end, o.sira
+    from public.il_ilgi_alanlari a, public.il_oneriler o
+   where a.il_slug = 'il-1574' and a.sira = 1 and o.il_slug = 'il-1574' and o.sira in (1, 2, 3);
+insert into public.il_ilgi_alani_yerleri (ilgi_alani_id, oneri_id, oncelik, sira)
+  select a.id, o.id, 'mutlaka', 1 from public.il_ilgi_alanlari a, public.il_oneriler o
+   where a.il_slug = 'il-1574' and a.sira = 2 and o.il_slug = 'il-1574' and o.sira = 1;
+select pg_temp.hata_bekle($$insert into public.il_ilgi_alani_yerleri (ilgi_alani_id, oneri_id, oncelik, sira)
+  select a.id, o.id, 'mutlaka', 9 from public.il_ilgi_alanlari a, public.il_oneriler o
+   where a.il_slug = 'il-1574' and a.sira = 1 and o.il_slug = 'il-1574b'$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_ilgi_alani_yerleri (ilgi_alani_id, oneri_id, oncelik, sira)
+  select a.id, o.id, 'bazen', 9 from public.il_ilgi_alanlari a, public.il_oneriler o
+   where a.il_slug = 'il-1574' and a.sira = 1 and o.il_slug = 'il-1574' and o.sira = 4$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 9, ' tarihi yapılar ')$$, '23505');
+insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values
+  ('il-1574', 1, 'ilce_kumesi', 'Günler ilçe kümelerine göre', '{"kumeler": [["Merkez"], ["Ahlat", "Adilcevaz"]]}'),
+  ('il-1574', 2, 'otel_ussu', 'Otel üssü önerisi: Tatvan', null);
+select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin) values ('il-1574', 3, 'hava', 'X')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin, ayrinti) values ('il-1574', 3, 'diger', 'X', '[1]')$$, '23514');
+-- Taslak il: okuma fonksiyonları boş döner.
+set role anon;
+do $$ begin
+  assert public.il_tanitimi_oku('il-1574') = '{}'::jsonb, '#1574 B1: taslak ilin tanıtımı anon''a boş';
+  assert public.il_ilgi_alanlari_oku('il-1574') = '[]'::jsonb, '#1574 B1: taslak ilin ilgi alanları anon''a boş';
+end $$;
+select pg_temp.hata_bekle($$select 1 from public.il_tanitim$$, '42501');
+select pg_temp.hata_bekle($$select 1 from public.il_ilgi_alanlari$$, '42501');
+select pg_temp.hata_bekle($$select 1 from public.il_ilgi_alani_yerleri$$, '42501');
+select pg_temp.hata_bekle($$select 1 from public.il_plan_kurallari$$, '42501');
+reset role;
+update public.il_listeleri set yayinda = true, yayinlandi_at = now() where il_slug = 'il-1574';
+-- Yayındaki il: anon yalnız onaylı alanları ve açık + onaylı ilgi alanlarını okur; tablolara doğrudan erişemez.
+set role anon;
+do $$
+declare
+  t jsonb := public.il_tanitimi_oku('il-1574');
+  i jsonb := public.il_ilgi_alanlari_oku('il-1574');
+begin
+  assert t ? 'tema' and t ? 'ideal_sure' and not (t ? 'havalimani') and not (t ? 'iyi_aylar'), '#1574 B1: yalnız onaylı alan döner';
+  assert (t -> 'ideal_sure' ->> 'gun') = '3', '#1574 B1: onaylı değer döner';
+  assert jsonb_array_length(t -> 'one_cikan') = 1 and (t -> 'one_cikan' -> 0 ->> 'ad') = 'Kale',
+    '#1574 B1: öne çıkanlarda yalnız bu ilin öneri durumundaki yeri, adıyla (aday ve başka ilin yeri düşer)';
+  assert t::text not like '%example.org%', '#1574 B1: kaynak bağlantısı uygulamaya dönmez';
+  assert jsonb_array_length(i) = 1 and (i -> 0 ->> 'ad') = 'Tarihi yapılar', '#1574 B1: yalnız açık ve onaylı ilgi alanı';
+  assert (i -> 0 ->> 'yer_sayisi') = '2', '#1574 B1: yeni yer ilgi alanında dönmez, aday döner';
+  assert (select array_agg(e ->> 'ad' order by n) from jsonb_array_elements(i -> 0 -> 'yerler') with ordinality x(e, n)) = '{Kale,"Küçük cami"}',
+    '#1574 B1: yerler sırayla';
+  assert (i -> 0 -> 'yerler' -> 1 ->> 'oncelik') = 'yer_kalirsa', '#1574 B1: öncelik döner';
+  assert not exists (select 1 from public.il_oneriler where il_slug = 'il-1574' and ad = 'Küçük cami'),
+    '#1574 B1: aday yer uygulamanın öneri listesinde görünmez';
+end $$;
+select pg_temp.hata_bekle($$select 1 from public.il_tanitim$$, '42501');
+select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, onayli) values ('il-1574', 'bolge', '"x"')$$, '42501');
+reset role;
+-- Sıradan hesap: okumaz, yazamaz (RLS); okuma fonksiyonlarını çağırır.
+select (select id from public.il_ilgi_alanlari where il_slug = 'il-1574' and sira = 2) as "B1_ALAN",
+       (select id from public.il_oneriler where il_slug = 'il-1574' and sira = 2) as "B1_YER" \gset
+set role authenticated;
+select pg_temp.as_user(:A);
+do $$ begin
+  assert not exists (select 1 from public.il_tanitim), '#1574 B1: sıradan hesap tanıtım tablosunu görmez';
+  assert not exists (select 1 from public.il_ilgi_alanlari), '#1574 B1: sıradan hesap ilgi alanlarını görmez';
+  assert not exists (select 1 from public.il_ilgi_alani_yerleri), '#1574 B1: sıradan hesap eşlemeyi görmez';
+  assert not exists (select 1 from public.il_plan_kurallari), '#1574 B1: sıradan hesap plan kurallarını görmez';
+  assert public.il_tanitimi_oku('il-1574') ? 'tema', '#1574 B1: sıradan hesap onaylı tanıtımı okur';
+end $$;
+select pg_temp.hata_bekle($$insert into public.il_tanitim (il_slug, alan, onayli) values ('il-1574', 'bolge', '"x"')$$, '42501');
+select pg_temp.hata_bekle($$insert into public.il_ilgi_alanlari (il_slug, sira, ad) values ('il-1574', 8, 'X')$$, '42501');
+select pg_temp.hata_bekle($$insert into public.il_plan_kurallari (il_slug, sira, tur, metin) values ('il-1574', 8, 'diger', 'X')$$, '42501');
+select pg_temp.hata_bekle(format($$insert into public.il_ilgi_alani_yerleri (ilgi_alani_id, oneri_id, oncelik, sira)
+  values (%L, %L, 'mutlaka', 9)$$, :'B1_ALAN', :'B1_YER'), '42501');
+select pg_temp.hata_bekle($$select public.il_oneri_durum_esle()$$, '42501');
+select pg_temp.hata_bekle($$select public.il_ilgi_alani_yeri_denetle()$$, '42501');
+update public.il_tanitim set onayli = '["Saldırgan"]' where alan = 'tema';
+update public.il_oneriler set yer_durumu = 'elendi' where il_slug = 'il-1574';
+delete from public.il_ilgi_alani_yerleri;
+reset role;
+do $$ begin
+  assert (select onayli = '["Doğa ve göller", "Tarih"]' from public.il_tanitim where il_slug = 'il-1574' and alan = 'tema'),
+    '#1574 B1: sıradan hesap tanıtımı değiştiremez';
+  assert not exists (select 1 from public.il_oneriler where il_slug = 'il-1574' and durum = 'elendi'), '#1574 B1: sıradan hesap yer durumunu değiştiremez';
+  assert (select count(*) from public.il_ilgi_alani_yerleri e join public.il_ilgi_alanlari a on a.id = e.ilgi_alani_id where a.il_slug = 'il-1574') = 4,
+    '#1574 B1: sıradan hesap eşlemeyi silemez';
+end $$;
+-- Admin: okur, onaylar, durumu değiştirir.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+update public.il_tanitim set onayli = taslak where il_slug = 'il-1574' and alan = 'havalimani';
+update public.il_oneriler set yer_durumu = 'aday' where il_slug = 'il-1574' and sira = 3;
+update public.il_ilgi_alanlari set durum = 'onayli' where il_slug = 'il-1574' and sira = 2;
+do $$ begin
+  assert (select count(*) from public.il_tanitim where il_slug = 'il-1574') = 5, '#1574 B1: admin tanıtımı okur';
+  assert (select count(*) from public.il_plan_kurallari where il_slug = 'il-1574') = 2, '#1574 B1: admin plan kurallarını okur';
+  assert public.il_tanitimi_oku('il-1574') ? 'havalimani', '#1574 B1: admin onayı uygulamaya geçer';
+  assert jsonb_array_length(public.il_ilgi_alanlari_oku('il-1574')) = 2, '#1574 B1: onaylanan ilgi alanı döner';
+  assert (public.il_ilgi_alanlari_oku('il-1574') -> 0 ->> 'yer_sayisi') = '3', '#1574 B1: adaya çevrilen yer ilgi alanına girer';
+end $$;
+update public.il_oneriler set yer_durumu = 'elendi' where il_slug = 'il-1574' and sira = 2;
+do $$ begin
+  assert (public.il_ilgi_alanlari_oku('il-1574') -> 0 ->> 'yer_sayisi') = '2', '#1574 B1: elenen yer ilgi alanından düşer';
+end $$;
+reset role;
+-- Sınır (başlıkta yazılı): taslak ilin yeniden yüklenmesi yerleri yeniden yazar; eşleme gider, il verisi kalır.
+insert into public.il_ilgi_alanlari (il_slug, sira, ad, durum) values ('il-1574b', 1, 'Doğa', 'onayli');
+insert into public.il_ilgi_alani_yerleri (ilgi_alani_id, oneri_id, oncelik, sira)
+  select a.id, o.id, 'mutlaka', 1 from public.il_ilgi_alanlari a, public.il_oneriler o where a.il_slug = 'il-1574b' and o.il_slug = 'il-1574b';
+select public.icerik_il_taslak_yukle('{"il": "Başka", "slug": "il-1574b", "oneriler": [{"sira": 1, "ad": "Başka yer", "kategori": "doga", "osm": "node/15749"}]}'::jsonb);
+do $$ begin
+  assert exists (select 1 from public.il_ilgi_alanlari where il_slug = 'il-1574b'), '#1574 B1: yeniden yüklemede ilgi alanı kalır';
+  assert not exists (select 1 from public.il_ilgi_alani_yerleri e join public.il_ilgi_alanlari a on a.id = e.ilgi_alani_id where a.il_slug = 'il-1574b'),
+    '#1574 B1: yeniden yüklemede eşleme gider (B3 koruyacak)';
+end $$;
+-- Yer silinince eşlemesi gider; liste silinince her şey gider (yeni tablolar).
+delete from public.il_oneriler where il_slug = 'il-1574' and sira = 3;
+do $$ begin
+  assert (select count(*) from public.il_ilgi_alani_yerleri e join public.il_ilgi_alanlari a on a.id = e.ilgi_alani_id where a.il_slug = 'il-1574') = 3,
+    '#1574 B1: silinen yerin eşlemesi gider';
+end $$;
+delete from public.il_listeleri where il_slug in ('il-1574', 'il-1574b');
+do $$ begin
+  assert not exists (select 1 from public.il_tanitim where il_slug = 'il-1574')
+     and not exists (select 1 from public.il_ilgi_alanlari where il_slug = 'il-1574')
+     and not exists (select 1 from public.il_plan_kurallari where il_slug = 'il-1574'), '#1574 B1: liste silinince il verisi gider';
+end $$;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
