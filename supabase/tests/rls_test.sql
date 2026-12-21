@@ -357,7 +357,23 @@ select pg_temp.as_user(:X);
 update public.trips set name = 'Nice Gezisi' where city_label = 'Nice';
 do $$ begin assert (select name from public.trips where city_label = 'Nice') = 'Nice Gezisi', 'seyahat adı yazılır'; end $$;
 select pg_temp.hata_bekle($$update public.trips set name = repeat('a', 81) where city_label = 'Nice'$$, '23514');
+-- #1573 KK4: Kur cevapları (`kur_tercihleri`) üye tarafından yazılır ve aynı okunur; biçim dışı değer reddedilir.
+update public.trips set kur_tercihleri = '{"il":"nice","ilgi_alanlari":["a"],"tempo":"sakin","molalar":["kahve"],"otel":["luks"],"us":"merkez"}'
+  where city_label = 'Nice';
+do $$ begin
+  assert (select kur_tercihleri ->> 'tempo' from public.trips where city_label = 'Nice') = 'sakin', '#1573: tempo yazılır';
+  assert (select kur_tercihleri -> 'molalar' from public.trips where city_label = 'Nice') = '["kahve"]'::jsonb, '#1573: molalar aynı okunur';
+end $$;
+select pg_temp.hata_bekle($$update public.trips set kur_tercihleri = '{"tempo":"hizli"}' where city_label = 'Nice'$$, '23514');
+select pg_temp.hata_bekle($$update public.trips set kur_tercihleri = '["dengeli"]' where city_label = 'Nice'$$, '23514');
+select pg_temp.hata_bekle($$update public.trips set kur_tercihleri = '{"molalar":"kahve"}' where city_label = 'Nice'$$, '23514');
 reset role;
+-- Üye olmayan yazamaz (trips_update; satır görünmez, 0 satır).
+set role authenticated;
+select pg_temp.as_user(:A);
+update public.trips set kur_tercihleri = '{"tempo":"yogun"}' where city_label = 'Nice';
+reset role;
+do $$ begin assert (select kur_tercihleri ->> 'tempo' from public.trips where city_label = 'Nice') = 'sakin', '#1573: üye olmayan yazamaz'; end $$;
 
 -- ---------------------------------------------------------------- #97: geziler, kaydedilenler, olaylar
 reset role;
