@@ -35,7 +35,13 @@ export async function onerilerdenEkle(
   page: Page,
   { istenen = 3, ilkDokunus }: { istenen?: number; ilkDokunus?: (dokun: () => Promise<unknown>, artti: () => Promise<unknown>) => Promise<unknown> } = {},
 ): Promise<EklemeDenemesi> {
-  const cubuk = page.getByTestId('plan-cubugu-v24').filter({ visible: true }).first();
+  // #1571: il listesi olan şehirde adım haritasız "Tripmate önerileri" listesi (`tm-cubuk`); haritalı eski adım il listesi
+  // olmayan şehirde kaldı.
+  const tm = page.getByTestId('tm-cubuk').filter({ visible: true }).first();
+  const eski = page.getByTestId('plan-cubugu-v24').filter({ visible: true }).first();
+  await tm.or(eski).first().waitFor({ timeout: 30_000 });
+  if (await tm.isVisible()) return tmdenEkle(page, tm, istenen, ilkDokunus);
+  const cubuk = eski;
   const sayi = async () => yerSayisi(await cubuk.innerText({ timeout: 2_000 }).catch(() => ''), tr.sihirbaz.onerilenler.ozetYer);
   // Eklenmemiş öneri satırları: öneri kutusu (`liste-foto-*`; fotoğrafsız kutuda #1285'ten beri rozet yok) var, tik dairesi yok.
   const adaylar = page
@@ -112,6 +118,46 @@ export async function onerilerdenEkle(
     const sonuc = deneme === 0 && ilkDokunus ? ilkDokunus(dokun, artti) : dokun().then(artti);
     // Eklenmeyen satır bir daha denenmez; sonraki satıra geçilir. `artmadi` sayılır: hedefe sonrakilerle varılsa da adım hata
     // verir (`eklemeSonucu`), tepkisiz "+ Ekle" gizlenmez.
+    if (!(await sonuc.then(() => true, () => false))) {
+      artmadi += 1;
+      atla += 1;
+    }
+    await bekle(300);
+  }
+  return { once, sonra: await sayi(), oneri, hedef, artmadi, erisilemedi };
+}
+
+/** #1571: "Tripmate önerileri" listesinde art arda "+ Seç" (liste kendi kayar; düğme görünür alana getirilip dokunulur). */
+async function tmdenEkle(
+  page: Page,
+  cubuk: Locator,
+  istenen: number,
+  ilkDokunus?: (dokun: () => Promise<unknown>, artti: () => Promise<unknown>) => Promise<unknown>,
+): Promise<EklemeDenemesi> {
+  const sayi = async () => yerSayisi(await cubuk.innerText({ timeout: 2_000 }).catch(() => ''), tr.sihirbaz.tm.secilen);
+  const secDeseni = new RegExp(`^${sablonDeseni(tr.sihirbaz.tm.secEtiket)}$`);
+  const adaylar = page.getByRole('button', { name: secDeseni }).filter({ visible: true });
+  await adaylar.first().waitFor({ timeout: 30_000 });
+  const once = await sayi();
+  const oneri = await adaylar.count();
+  const hedef = Math.min(istenen, oneri);
+  let artmadi = 0;
+  let erisilemedi = 0;
+  let atla = 0;
+  for (let deneme = 0; deneme < hedef + 3 && (await sayi()) - once < hedef && atla < (await adaylar.count()); deneme += 1) {
+    const onceki = await sayi();
+    const dugme = adaylar.nth(atla);
+    await dugme.scrollIntoViewIfNeeded().catch(() => undefined);
+    const b = await dugme.boundingBox();
+    const cubukUst = (await cubuk.boundingBox())?.y ?? page.viewportSize()?.height ?? 844;
+    if (!b || b.y + b.height > cubukUst) {
+      erisilemedi += 1;
+      atla += 1;
+      continue;
+    }
+    const dokun = () => page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    const artti = () => expect.poll(sayi, { timeout: 10_000 }).toBeGreaterThan(onceki);
+    const sonuc = deneme === 0 && ilkDokunus ? ilkDokunus(dokun, artti) : dokun().then(artti);
     if (!(await sonuc.then(() => true, () => false))) {
       artmadi += 1;
       atla += 1;

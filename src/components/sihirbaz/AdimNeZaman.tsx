@@ -3,8 +3,14 @@
 // #581 KK1: ilk dokunuştan sonra üstte "Dönüş günü?" ipucu (satır yeri hep ayrılı; takvim parmağın altında kaymaz).
 // #581 KK2: "Tarihim belli değil" seçilince özet kartının yerinde "Kaç gün? − N +" sayacı (#583 "Seyahatime al" sayacıyla
 // aynı dil); takvimde bir güne dokunmak tarihli seçime döner. #581 KK3: tarih kilidi kalktı.
+// #1571 KK2 (UX önerileri kanvası r55 `Kur_v52_Soru2`, not `nKur52`): sihirbazda en üstte iki seçenek, "Tarihim belli" ve
+// "Henüz belli değil" (bugünkü düğmenin altındaki bağlantının yerine); takvim yalnız "belli"de, "belli değil"de "Kaç gün?" sayacı.
+// Seçili kart 2 pt Mandalina kenar, #FFFAF5 zemin, 40 pt #FFF4EB ikon kutusu, 24 pt Mandalina tik kutusu (köşe 7); seçili
+// olmayan 1,5 pt #E4E7EE kenar, #EEF3FF ikon kutusu (Gece ikon), 2 pt #C8CDD9 boş kutu. Kanvastaki "{İL}'TE YIL" şeridi
+// (iyi aylar) il tanıtım verisi (#1572) gelene kadar gizli.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Ikon } from '@/components/ui/Ikon';
 import { donusSinirDisi, gunFarki, tarihDokun, TARIHSIZ_EN_AZ, TARIHSIZ_EN_COK, type Aralik } from '@/features/sihirbaz/sihirbaz';
@@ -52,6 +58,11 @@ type Props = {
    * Verilmezse `Europe/Istanbul`.
    */
   tz?: string | null;
+  /**
+   * #1571 KK2: verilirse üstte "Tarihim belli" / "Henüz belli değil" seçenekleri; takvim yalnız `belli`de. Verilmezse (çekmece)
+   * bugünkü düzen.
+   */
+  secenekler?: { belli: boolean; onSec: (belli: boolean) => void };
 };
 
 /** #648 KK2: şehir bilinmezken "bugün"ün dilimi (#670: `lib/zaman`'da, tarih seçicilerle ortak). */
@@ -66,7 +77,7 @@ export function gunEtiketi(gun: string, secilemez: boolean, buYil?: number): str
   return secilemez ? t('sihirbaz.nezaman.secilemez', { tarih }) : tarih;
 }
 
-export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozetSatiri, dokun = tarihDokun, donusBekleniyor, enCokGun, sinirAraligi = aralik, tz }: Props) {
+export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozetSatiri, dokun = tarihDokun, donusBekleniyor, enCokGun, sinirAraligi = aralik, tz, secenekler }: Props) {
   const sayacEnCok = enCokGun ?? TARIHSIZ_EN_COK;
   // #662 KK3: sınır dışı gün ve sınırdaki "+" için ekran okuyucu ipucu (görünen metin yok).
   const enCokIpucu = t('sihirbaz.nezaman.enCokGunIpucu', { gun: sayacEnCok });
@@ -82,8 +93,17 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
   // #1453 KK1: dönüş beklenirken süre rozeti yok ("1 gün" ile "Dönüş günü?" çelişmesin); koşul ipucununkiyle aynı.
   const donusBekle = donusBekleniyor ?? (!!aralik && !aralik.donus);
   const hucreler = ayIzgarasi(ay.yil, ay.ay);
+  const takvimVar = !secenekler || secenekler.belli;
   return (
     <View style={s.kap}>
+      {secenekler ? (
+        <View style={s.secenekler} accessibilityRole="radiogroup">
+          <TarihSecenegi belli baslik={t('sihirbaz.nezaman.belli')} alt={t('sihirbaz.nezaman.belliAlt')} secili={secenekler.belli} onPress={() => secenekler.onSec(true)} />
+          <TarihSecenegi belli={false} baslik={t('sihirbaz.nezaman.belliDegil')} alt={t('sihirbaz.nezaman.belliDegilAlt')} secili={!secenekler.belli} onPress={() => secenekler.onSec(false)} />
+        </View>
+      ) : null}
+      {takvimVar ? (
+      <>
       {/* #670 KK1: ipucu kesilmez, büyük yazıda iki satıra iner. Satırın yeri görünmez bir kopyayla hep ayrılı (kopya ipucunun
           kendisi olduğundan her yazı boyutunda aynı yükseklikte); ipucu çıkınca takvim kaymaz. */}
       <View style={s.ipucuYeri}>
@@ -143,6 +163,8 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
           })}
         </View>
       </View>
+      </>
+      ) : null}
       {tarihsizGun !== null ? (
         <View style={s.sayacKart}>
           <Text style={s.sayacEtiket}>{t('sihirbaz.nezaman.kacGun')}</Text>
@@ -192,8 +214,63 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
   );
 }
 
+/** #1571 KK2 (`Kur_v52_Soru2`): tarih seçeneği kartı. */
+function TarihSecenegi({ belli, baslik, alt, secili, onPress }: { belli: boolean; baslik: string; alt: string; secili: boolean; onPress: () => void }) {
+  const ikonRengi = secili ? SECENEK.turuncu : renk.ana;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={`${baslik}, ${alt}`}
+      accessibilityState={{ checked: secili }}
+      onPress={onPress}
+      style={({ pressed }) => [s.secenek, secili && s.secenekSecili, pressed && { opacity: 0.85 }]}
+      testID={belli ? 'tarih-belli' : 'tarih-belli-degil'}>
+      <View style={[s.secenekIkon, secili && s.secenekIkonSecili]}>
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={ikonRengi} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          {belli ? (
+            <>
+              <Rect x={4} y={5} width={16} height={15} rx={2} />
+              <Path d="M4 10h16M9 3v4M15 3v4" />
+            </>
+          ) : (
+            <>
+              <Circle cx={12} cy={12} r={4} />
+              <Path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" />
+            </>
+          )}
+        </Svg>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.secenekBaslik}>{baslik}</Text>
+        <Text style={s.secenekAlt}>{alt}</Text>
+      </View>
+      {secili ? (
+        <View style={s.tikKutu}>
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <Path d="M5 12.5l4.5 4.5L19 7.5" />
+          </Svg>
+        </View>
+      ) : (
+        <View style={s.bosKutu} />
+      )}
+    </Pressable>
+  );
+}
+
+/** #1571 KK2: kanvas renkleri. */
+const SECENEK = { turuncu: '#FF7A1A', seciliZemin: '#FFFAF5', ikonSecili: '#FFF4EB', ikon: '#EEF3FF', cizgi: '#E4E7EE', bosKutu: '#C8CDD9', ikincil: '#5B6178', metin: '#0E1430' } as const;
+
 const s = StyleSheet.create({
   kap: { gap: 16 },
+  secenekler: { gap: 10 },
+  secenek: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1.5, borderColor: SECENEK.cizgi, backgroundColor: renk.zemin },
+  secenekSecili: { borderWidth: 2, borderColor: SECENEK.turuncu, backgroundColor: SECENEK.seciliZemin },
+  secenekIkon: { width: 40, height: 40, borderRadius: 12, backgroundColor: SECENEK.ikon, alignItems: 'center', justifyContent: 'center' },
+  secenekIkonSecili: { backgroundColor: SECENEK.ikonSecili },
+  secenekBaslik: { fontFamily: yazi.ekstra, fontSize: 16, color: SECENEK.metin },
+  secenekAlt: { fontFamily: yazi.normal, fontSize: 13, color: SECENEK.ikincil, marginTop: 2 },
+  tikKutu: { width: 24, height: 24, borderRadius: 7, backgroundColor: SECENEK.turuncu, alignItems: 'center', justifyContent: 'center' },
+  bosKutu: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: SECENEK.bosKutu },
   not: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
   ozetSatir: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin, paddingTop: 6 },
   // KK1: yeri hep ayrılı (boşken de); ipucu çıkınca takvim kaymaz. #670 KK1: kesilmez, büyük yazıda satır sayısı artar.

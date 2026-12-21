@@ -94,7 +94,7 @@ describe('#603 KK1 gün kurma düşerse doğru metin', () => {
   it('seyahat oluştu, günler kurulamadı → tarih uyarısı; ikinci Devam yeni seyahat açmaz', async () => {
     mockGunKur.mockRejectedValueOnce(new Error('ağ'));
     render(<SihirbazEkrani />);
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     fireEvent.press(screen.getByLabelText(t('sihirbaz.nezaman.gunArttir')));
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     expect(await screen.findByText(t('sihirbaz.nezaman.tarihHata'))).toBeTruthy();
@@ -111,7 +111,7 @@ describe('#603 KK1 gün kurma düşerse doğru metin', () => {
   it('seyahat oluşmadan düşerse bugünkü metin kalır', async () => {
     mockOlustur.mockRejectedValueOnce(new Error('ağ'));
     render(<SihirbazEkrani />);
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     expect(await screen.findByText(t('sihirbaz.nezaman.hata'))).toBeTruthy();
     expect(mockGunKur).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('#603 KK2 şehir kaydı sürerken çift dokunuş', () => {
     // Taslak kurulur (kopya düşer, taslak kalır), sonra 1. adıma dönülüp şehir değiştirilir.
     mockKopyala.mockRejectedValueOnce(new Error('ağ'));
     render(<SihirbazEkrani />);
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     fireEvent.press(screen.getByLabelText(t('sihirbaz.nezaman.gunAzalt')));
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     await screen.findByText(t('sihirbaz.nezaman.hata'));

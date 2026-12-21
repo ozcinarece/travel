@@ -15,7 +15,7 @@ test.use({ ...TELEFON });
 /** Satırın kaydırılan (taşması gizli) atalarından kaydırılmış olanlar: kullanıcı bu kapları kaydıramaz. */
 const kayanAtalar = (page: Page) =>
   page
-    .locator('[data-testid^="satir-"]')
+    .locator('[data-testid^="tm-satir-"]')
     .first()
     .evaluate((e) => {
       const k: number[] = [];
@@ -28,10 +28,11 @@ test('#1144: art arda üç "+ Ekle" — her biri satırı Eklendi yapar, alt çu
   await onerilereGel(page, gidis, donus);
   const d = await onerilerdenEkle(page);
   expect(d).toMatchObject({ once: 0, sonra: 3, hedef: 3, artmadi: 0, erisilemedi: 0 });
-  await expect(page.getByTestId('plan-cubugu-v24').filter({ visible: true }).first()).toContainText(tr.sihirbaz.onerilenler.ozetYer.replace('{n}', '3'));
+  // #1571: il listesinde haritasız "Tripmate önerileri"; alt çubuk "3 yer seçtin", satırlar "Seçildi".
+  await expect(page.getByTestId('tm-cubuk')).toContainText(tr.sihirbaz.tm.secilen.replace('{n}', '3'));
   expect(yazilan.map((y) => y.place_id)).toEqual(['test-yer-1', 'test-yer-2', 'test-yer-3']);
-  for (const n of [1, 2, 3]) await expect(page.getByTestId(`eklendi-dairesi-test-yer-${n}`)).toBeVisible();
-  // Konumlu satırlar için places-light'a gidilmez (yalnız çubuğun fotoğrafları için; konum isteği yok).
+  for (const n of [1, 2, 3]) await expect(page.getByTestId(`tm-sec-il-${n}`)).toContainText(tr.sihirbaz.tm.secildi);
+  // Konumlu satırlar için places-light'a gidilmez.
   expect(hafifIstenen.filter((id) => !['test-yer-1', 'test-yer-2', 'test-yer-3'].includes(id))).toEqual([]);
   // Betik taşması gizli kabı kaydırmadı (koşu 8'deki scrollIntoViewIfNeeded ~340 px kaydırıyordu).
   expect(await kayanAtalar(page)).toEqual([]);

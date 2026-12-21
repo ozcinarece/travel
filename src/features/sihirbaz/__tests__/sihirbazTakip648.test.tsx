@@ -166,7 +166,7 @@ describe('#648 KK3 "Bu şehre seyahat kur" yeniden denemesi', () => {
     mockGunKur.mockRejectedValueOnce(new Error('ağ'));
     render(<SihirbazEkrani />);
     fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     fireEvent.press(screen.getByLabelText(t('sihirbaz.nezaman.gunArttir')));
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     expect(await screen.findByText(t('sihirbaz.nezaman.tarihHata'))).toBeTruthy();
@@ -203,7 +203,7 @@ describe('#648 KK3 kaydedilen yerler henüz gelmediyse', () => {
     mockGunKur.mockRejectedValueOnce(new Error('ağ'));
     const ekran = render(<SihirbazEkrani />);
     fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     fireEvent.press(screen.getByLabelText(t('sihirbaz.nezaman.gunArttir')));
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     await screen.findByText(t('sihirbaz.nezaman.tarihHata'));
@@ -225,7 +225,7 @@ describe('#648 KK4 (#647 KK4) şehir değişimi yarıda düşerse, ekran', () =>
     mockKopyala.mockRejectedValueOnce(new Error('ağ'));
     mockMekanlar = [{ id: 'm1', place_id: 'pid-eski' }];
     render(<SihirbazEkrani />);
-    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.atla')));
+    fireEvent.press(await screen.findByText(t('sihirbaz.nezaman.belliDegil')));
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     await screen.findByText(t('sihirbaz.nezaman.hata'));
     fireEvent.press(screen.getByLabelText(t('sihirbaz.geri')));
@@ -246,7 +246,7 @@ describe('#648 KK4 (#647 KK4) şehir değişimi yarıda düşerse, ekran', () =>
     expect(screen.queryByText(t('sihirbaz.nereye.sehirDegisti', { n: 1 }))).toBeNull();
     expect(mockSehriKur.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ seyahatId: 'yeni', sehir: mockKars, yerleriCikar: true }));
     // Şehir yazıldı: Ne zaman adımı açılır, yeni seyahat açılmaz.
-    expect(await screen.findByText(t('sihirbaz.nezaman.baslik'))).toBeTruthy();
+    expect(await screen.findByText(t('sihirbaz.nezaman.belliMi'))).toBeTruthy();
     expect(mockOlustur).toHaveBeenCalledTimes(1);
   });
 });

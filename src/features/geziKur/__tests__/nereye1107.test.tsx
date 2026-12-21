@@ -80,9 +80,10 @@ describe('#1107 KK1 geri okunun dokunma alanı', () => {
     expect(geri).toMatchObject({ width: minDokunma, height: minDokunma, marginVertical: -6 });
     expect(ust.paddingBottom).toBe(6);
     expect(ust.paddingTop).toBeGreaterThanOrEqual(6);
-    const kutu = StyleSheet.flatten(screen.getByTestId('kur-sehir-kutu').props.style);
-    expect(kutu.marginTop).toBe(8);
-    expect((ust.paddingBottom as number) + (kutu.marginTop as number)).toBe(14);
+    // #1571 KK1: kutu yapışık sarmalın içinde; 8 pt boşluk sarmalın üst iç boşluğu.
+    const kutu = StyleSheet.flatten(screen.getByTestId('kur-sehir-yapiskan').props.style);
+    expect(kutu.paddingTop).toBe(8);
+    expect((ust.paddingBottom as number) + (kutu.paddingTop as number)).toBe(14);
   });
 });
 
@@ -136,3 +137,6 @@ describe('#1107 KK3 ✕ simgesi (kanvas Kur_v39_Nereye)', () => {
     expect(ic.queryByText('✕')).toBeNull();
   });
 });
+
+// #1571: popüler şehirlerin tema isteği bu testlerde yok (QueryClient yok).
+jest.mock('@/features/geziKur/populer', () => ({ ...jest.requireActual<object>('@/features/geziKur/populer'), useIlTemalari: () => ({ data: undefined }) }));
