@@ -223,8 +223,11 @@ const adAnahtari = (ad) => String(ad ?? '').trim().toLocaleLowerCase('tr-TR');
  */
 export function secim(il, yerAdaylari, durum) {
   return yerAdaylari.map((y) => {
-    const d = (y.osm && durum.find((x) => x.osm === y.osm)) || durum.find((x) => adAnahtari(x.ad) === adAnahtari(y.ad));
-    const temel = { sira: y.sira, ad: y.ad, osm: y.osm, oneriler: [] };
+    // #1574 B2d: kuyruk yolunda yer kimliğiyle (aynı ad ya da OSM'li başka yerle karışmasın).
+    const d = y.oneri_id
+      ? durum.find((x) => x.oneri_id === y.oneri_id)
+      : (y.osm && durum.find((x) => x.osm === y.osm)) || durum.find((x) => adAnahtari(x.ad) === adAnahtari(y.ad));
+    const temel = { sira: y.sira, ad: y.ad, osm: y.osm, ...(y.oneri_id ? { oneri_id: y.oneri_id } : {}), oneriler: [] };
     if (!d) return { ...temel, durum: 'eslesmedi' };
     if (d.fotolu) return { ...temel, durum: 'fotolu' };
     if (Number(d.bekleyen) > 0) return { ...temel, durum: 'bekliyor' };
@@ -244,6 +247,7 @@ export function yazimVerisi(il, yerler) {
     yerler: yerler
       .filter((y) => y.oneriler.length)
       .map((y) => ({
+        ...(y.oneri_id ? { oneri_id: y.oneri_id } : {}),
         osm: y.osm,
         ad: y.ad,
         oneriler: y.oneriler.map(({ sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif }) => ({ sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif })),
@@ -278,6 +282,7 @@ export function yetimYollari(r) {
 // Kategori süzgeci yok: istenen her yer aranır. Tek çalıştırmada en çok KUYRUK_EN_COK yer (veritabanı da sınırlar).
 export const KUYRUK_EN_COK = 20;
 const IL_SLUG = /^[a-z0-9-]{2,60}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Kuyruk satırları (`icerik_yer_foto_kuyrugu`) → il başına {il_slug, il, yerler: [{sira, ad, osm}]} (secret'sız adımın girdisi). */
 export function kuyrukIlleri(satirlar) {
@@ -285,7 +290,8 @@ export function kuyrukIlleri(satirlar) {
   for (const s of Array.isArray(satirlar) ? satirlar.slice(0, KUYRUK_EN_COK) : []) {
     if (!s || !IL_SLUG.test(s.il_slug ?? '') || typeof s.ad !== 'string' || !s.ad.trim() || !Number.isInteger(s.sira)) continue;
     if (!iller.has(s.il_slug)) iller.set(s.il_slug, { il_slug: s.il_slug, il: String(s.il ?? ''), yerler: [] });
-    iller.get(s.il_slug).yerler.push({ sira: s.sira, ad: s.ad.trim(), osm: typeof s.osm === 'string' ? s.osm : null });
+    const oneri = typeof s.oneri_id === 'string' && UUID.test(s.oneri_id) ? { oneri_id: s.oneri_id } : {};
+    iller.get(s.il_slug).yerler.push({ sira: s.sira, ad: s.ad.trim(), osm: typeof s.osm === 'string' ? s.osm : null, ...oneri });
   }
   return [...iller.values()];
 }
@@ -297,7 +303,14 @@ export function kuyrukDenetle(k) {
   for (const il of k.iller) {
     if (!il || !IL_SLUG.test(il.il_slug ?? '') || typeof il.il !== 'string' || !Array.isArray(il.yerler)) return 'kuyrukta bozuk il';
     for (const y of il.yerler) {
-      if (!y || !Number.isInteger(y.sira) || typeof y.ad !== 'string' || !y.ad.trim() || (y.osm !== null && typeof y.osm !== 'string')) {
+      if (
+        !y ||
+        !Number.isInteger(y.sira) ||
+        typeof y.ad !== 'string' ||
+        !y.ad.trim() ||
+        (y.osm !== null && typeof y.osm !== 'string') ||
+        (y.oneri_id !== undefined && !UUID.test(String(y.oneri_id)))
+      ) {
         return 'kuyrukta bozuk yer';
       }
       n++;
@@ -307,7 +320,8 @@ export function kuyrukDenetle(k) {
 }
 
 /** Kuyruk satırının hat seçimindeki durum biçimi (`secim`'in `durum` girdisi; `icerik_yer_foto_durumu` ile aynı alanlar). */
-export const kuyrukDurumu = (satirlar) => satirlar.map(({ osm, ad, kategori, fotolu, bekleyen, bilinen }) => ({ osm, ad, kategori, fotolu, bekleyen, bilinen }));
+export const kuyrukDurumu = (satirlar) =>
+  satirlar.map(({ oneri_id, osm, ad, kategori, fotolu, bekleyen, bilinen }) => ({ oneri_id, osm, ad, kategori, fotolu, bekleyen, bilinen }));
 
 /**
  * Hattın sonucu → istek sonuçları (`icerik_yer_foto_istekleri_bitir`). `secilenler`: il → `secim` çıktısı (kovaya
@@ -318,7 +332,7 @@ export function istekSonuclari(satirlar, secilenler, ilHatasi = new Map()) {
   return satirlar.map((s) => {
     const kod = ilHatasi.get(s.il_slug);
     if (kod) return { istek_id: s.istek_id, durum: 'hata', hata: kod };
-    const y = (secilenler.get(s.il_slug) ?? []).find((x) => x.sira === s.sira && x.ad === String(s.ad ?? '').trim());
+    const y = (secilenler.get(s.il_slug) ?? []).find((x) => (x.oneri_id ? x.oneri_id === s.oneri_id : x.sira === s.sira && x.ad === String(s.ad ?? '').trim()));
     if (!y) return { istek_id: s.istek_id, durum: 'hata', hata: 'arama' };
     if (y.durum === 'eslesmedi') return { istek_id: s.istek_id, durum: 'hata', hata: 'eslesmedi' };
     if (y.kovaHatasi) return { istek_id: s.istek_id, durum: 'hata', hata: 'kova' };

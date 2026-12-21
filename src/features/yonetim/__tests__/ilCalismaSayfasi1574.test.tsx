@@ -238,6 +238,20 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
     expect(panel().queryByRole('button', { name: 'Şerefiye Camii için yeni fotoğraf adayı ara' })).toBeNull();
   });
 
+  it('#1574 B2d: sunucu reddederse (adaylar bu arada geldi) önce karar istenir', async () => {
+    mockIstek = null;
+    mockIste.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('bekleyen'), { name: 'YerFotoIstekReddi', kod: 'bekleyen' });
+    });
+    ciz();
+    fireEvent.press(tablo().getByRole('button', { name: /^Şerefiye Camii:/ }));
+    const dugme = await panel().findByRole('button', { name: 'Şerefiye Camii için yeni fotoğraf adayı ara' });
+    await act(async () => {
+      fireEvent.press(dugme);
+    });
+    expect(await panel().findByText('Önce bu adaylara karar ver: birini onayla ya da hepsini reddet.')).toBeTruthy();
+  });
+
   it('#1574 B2d: hatalı istekte kısa mesaj ve Tekrar dene; son 24 saatte bulunamadıysa yeniden istenmez', async () => {
     mockIste.mockClear();
     mockIstek = { id: 'i0', durum: 'hata', istendi_at: new Date().toISOString(), aday_sayisi: null, hata: 'yarida' };

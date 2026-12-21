@@ -1054,8 +1054,14 @@ async function yetimleriSil({ icerik, aday }) {
 async function yerFotoAdaylariniYaz({ il, yerler, liste, durum, dizin, anahtar }) {
   const bozuk = manifestDenetle(liste, il);
   if (bozuk) throw new HatHatasi(bozuk);
-  // Yalnız dosyadaki yerler (adım a'nın listesi il dosyasıyla aynı olmalı).
-  const istenen = liste.yerler.filter((y) => yerler.some((h) => h.ad === y.ad && h.osm === y.osm));
+  // Yalnız dosyadaki yerler (adım a'nın listesi il dosyasıyla aynı olmalı). #1574 B2d: yer kimliği listeden değil, güvenilen
+  // `yerler`den (kuyrukta veritabanı) alınır.
+  const istenen = liste.yerler
+    .filter((y) => yerler.some((h) => h.ad === y.ad && h.osm === y.osm))
+    .map(({ oneri_id: _, ...y }) => {
+      const h = yerler.find((x) => x.sira === y.sira && x.ad === y.ad && x.osm === y.osm);
+      return h?.oneri_id ? { ...y, oneri_id: h.oneri_id } : y;
+    });
   let bilgi;
   try {
     bilgi = await adayBilgisi(istenen.flatMap((y) => y.basliklar));

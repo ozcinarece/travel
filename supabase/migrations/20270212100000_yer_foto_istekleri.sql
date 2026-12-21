@@ -14,7 +14,8 @@
 --
 -- Yetki: tabloyu yalnız admin okur (RLS); istemci doğrudan yazmaz, yalnız `yer_foto_iste` (admin denetimli) yazar. Hattın
 -- üç fonksiyonu yalnız Yönetim API'sinden (postgres) çağrılır; anon, authenticated ve service_role çalıştıramaz.
--- Google verisi yok (yer kimliği, zaman, durum, sayı). Veri silen ifade yok: yeni tablo, indeks, fonksiyon, politika,
+-- Hattın yazması kuyruk yolunda yeri kimliğiyle eşler (`icerik_yer_foto_onerisi_yaz`'a `oneri_id`; aynı adlı ya da aynı OSM'li
+-- iki yerde adaylar yanlış yere gitmesin). Google verisi yok (yer kimliği, zaman, durum, sayı). Veri silen ifade yok: yeni tablo, indeks, fonksiyon, politika,
 -- `grant`/`revoke`, `comment`. Yer silinince istekleri de gider (yabancı anahtar).
 create table public.yer_foto_istekleri (
   id uuid primary key default gen_random_uuid(),
@@ -25,8 +26,7 @@ create table public.yer_foto_istekleri (
   bitti_at timestamptz,
   -- bitti: kaç yeni aday yazıldı (0 = bulunamadı). hata: kısa kod; BO metni `yonetim.json` `ilCalisma.panel.istek.hata.<kod>`.
   aday_sayisi smallint check (aday_sayisi is null or aday_sayisi between 0 and 3),
-  hata text check (hata is null or hata in ('yarida', 'arama', 'kova', 'eslesmedi', 'bilinmiyor')),
-  isteyen uuid default auth.uid()
+  hata text check (hata is null or hata in ('yarida', 'arama', 'kova', 'eslesmedi', 'bilinmiyor'))
 );
 create unique index yer_foto_istekleri_acik on public.yer_foto_istekleri (oneri_id) where durum in ('istendi', 'calisiyor');
 create index yer_foto_istekleri_sira on public.yer_foto_istekleri (istendi_at) where durum = 'istendi';
@@ -86,6 +86,7 @@ language sql stable security invoker set search_path = ''
 as $$
   select coalesce(jsonb_agg(jsonb_build_object(
       'istek_id', i.id,
+      'oneri_id', o.id,
       'il_slug', o.il_slug,
       'il', l.il,
       'sira', o.sira,
@@ -95,7 +96,7 @@ as $$
       'fotolu', o.foto_url is not null,
       'bekleyen', (select count(*) from public.yer_foto_onerileri y where y.oneri_id = o.id and y.durum = 'bekliyor'),
       'bilinen', coalesce((select jsonb_agg(y.kaynak_url) from public.yer_foto_onerileri y where y.oneri_id = o.id), '[]'::jsonb)
-    ) order by o.il_slug, o.sira), '[]'::jsonb)
+    ) order by i.istendi_at, i.id), '[]'::jsonb)
   from public.yer_foto_istekleri i
   join public.il_oneriler o on o.id = i.oneri_id
   join public.il_listeleri l on l.il_slug = o.il_slug
@@ -103,8 +104,8 @@ as $$
 $$;
 revoke execute on function public.icerik_yer_foto_kuyrugu() from public, anon, authenticated, service_role;
 
--- Hattın ilk adımı: yarıda kalanları `hata` yapar, en eski `p_en_cok` (≤ 20) isteği `calisiyor` yapar, kuyruğu döndürür.
--- Kuyruk boşsa `[]` (iş orada biter).
+-- Hattın ilk adımı: yarıda kalanları `hata` yapar, en eski istekleri `calisiyor` yapar (hâlâ çalışanlarla birlikte en çok
+-- `p_en_cok` ≤ 20; iptal edilen bir işin istekleri 2 saat dolana dek yer tutar), kuyruğu döndürür. Boşsa `[]` (iş orada biter).
 create function public.icerik_yer_foto_kuyrugu_al(p_en_cok integer default 20) returns jsonb
 language plpgsql volatile security invoker set search_path = ''
 as $$
@@ -113,7 +114,10 @@ begin
    where i.durum = 'calisiyor' and i.baslandi_at < now() - interval '2 hours';
   update public.yer_foto_istekleri i set durum = 'calisiyor', baslandi_at = now()
    where i.id in (select s.id from public.yer_foto_istekleri s where s.durum = 'istendi'
-                   order by s.istendi_at limit least(greatest(coalesce(p_en_cok, 20), 1), 20) for update skip locked);
+                   order by s.istendi_at
+                   limit greatest(least(greatest(coalesce(p_en_cok, 20), 1), 20)
+                                  - (select count(*) from public.yer_foto_istekleri c where c.durum = 'calisiyor'), 0)
+                   for update skip locked);
   return public.icerik_yer_foto_kuyrugu();
 end;
 $$;
@@ -141,3 +145,71 @@ begin
 end;
 $$;
 revoke execute on function public.icerik_yer_foto_istekleri_bitir(jsonb) from public, anon, authenticated, service_role;
+
+-- #1318 hattının yazması (son tanımı 20270202100000_yer_foto_kaldir), tek fark: yer nesnesinde isteğe bağlı `oneri_id`.
+create or replace function public.icerik_yer_foto_onerisi_yaz(p_veri jsonb) returns jsonb
+language plpgsql volatile security invoker set search_path = ''
+as $$
+declare
+  v_il text := p_veri ->> 'il_slug';
+  v_yer jsonb;
+  v_oneri public.il_oneriler;
+  a jsonb;
+  v_n integer;
+  v_eklenen integer := 0;
+  v_var integer := 0;
+  v_eslesmeyen integer := 0;
+  v_atlanan integer := 0;
+  v_hatali integer := 0;
+begin
+  if v_il is null or jsonb_typeof(p_veri -> 'yerler') is distinct from 'array' then
+    raise exception 'veri {il_slug, yerler[]} olmalı' using errcode = '22023';
+  end if;
+  for v_yer in select * from jsonb_array_elements(p_veri -> 'yerler') loop
+    if jsonb_typeof(v_yer -> 'oneriler') is distinct from 'array' or jsonb_array_length(v_yer -> 'oneriler') not between 1 and 3 then
+      raise exception 'yer başına 1–3 aday' using errcode = '22023';
+    end if;
+    v_oneri := null;
+    -- #1574 B2d: kuyruk yolu yeri kimliğiyle verir (yalnız bu ilde); verilmişse OSM ya da adla aranmaz.
+    if nullif(v_yer ->> 'oneri_id', '') is not null then
+      select * into v_oneri from public.il_oneriler o where o.il_slug = v_il and o.id::text = v_yer ->> 'oneri_id';
+      if v_oneri.id is null then
+        v_eslesmeyen := v_eslesmeyen + 1;
+        continue;
+      end if;
+    end if;
+    if v_oneri.id is null and nullif(v_yer ->> 'osm', '') is not null then
+      select * into v_oneri from public.il_oneriler o where o.il_slug = v_il and o.osm = v_yer ->> 'osm' order by o.sira limit 1;
+    end if;
+    if v_oneri.id is null then
+      select * into v_oneri from public.il_oneriler o
+        where o.il_slug = v_il and lower(btrim(o.ad)) = lower(btrim(v_yer ->> 'ad')) order by o.sira limit 1;
+    end if;
+    if v_oneri.id is null then
+      v_eslesmeyen := v_eslesmeyen + 1;
+      continue;
+    end if;
+    if v_oneri.foto_url is not null
+       or exists (select 1 from public.yer_foto_onerileri y where y.oneri_id = v_oneri.id and y.durum = 'bekliyor') then
+      v_atlanan := v_atlanan + 1;
+      continue;
+    end if;
+    for a in select * from jsonb_array_elements(v_yer -> 'oneriler') loop
+      begin
+        insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+          values (v_oneri.id, (a ->> 'sira')::smallint, a ->> 'yol', a ->> 'kaynak', a ->> 'kaynak_url', a ->> 'sayfa_url',
+            a ->> 'lisans', a ->> 'yazar', a ->> 'atif')
+          on conflict do nothing;
+        get diagnostics v_n = row_count;
+        v_eklenen := v_eklenen + v_n;
+        v_var := v_var + 1 - v_n;
+      exception when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range then
+        v_hatali := v_hatali + 1;
+      end;
+    end loop;
+  end loop;
+  return jsonb_build_object('eklenen', v_eklenen, 'var_olan', v_var, 'eslesmeyen', v_eslesmeyen, 'atlanan', v_atlanan,
+    'hatali', v_hatali);
+end;
+$$;
+revoke execute on function public.icerik_yer_foto_onerisi_yaz(jsonb) from public, anon, authenticated, service_role;

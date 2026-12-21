@@ -24,6 +24,8 @@ jobs:
   kuyruk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      bos: ${{ steps.al.outputs.bos }}
     env:
       SUPABASE_PROJECT_REF: xwqeobelyeuzoxyuvauw
       YONETIM_URL: ${{ vars.YONETIM_URL || 'https://gezi-yonetim.pages.dev' }}
@@ -66,8 +68,23 @@ jobs:
           ISLEM: yer-foto-kuyruk
           KAPAK_DIZIN: ${{ runner.temp }}/kapak
         run: node scripts/icerik/hat.mjs
-      - name: İş düştüyse açık istekleri kapat
-        if: failure() && steps.al.outputs.bos == 'false'
+  # İş düştüyse, iptal edildiyse ya da zamanı dolduysa açık istekler `hata` olur (panelde "Tekrar dene"). AYRI runner: secret'sız
+  # adımların (nobody süreçleri dahil) çalıştığı makinede secret'lı adım çalışmasın (#891 KK5).
+  kapat:
+    needs: kuyruk
+    if: always() && needs.kuyruk.result != 'success' && needs.kuyruk.outputs.bos != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_PROJECT_REF: xwqeobelyeuzoxyuvauw
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Açık istekleri kapat
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           ISLEM: yer-foto-kuyruk-hata
