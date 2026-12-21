@@ -874,7 +874,8 @@
     "kaydedilemedi": "Değişiklik kaydedilemedi, tekrar dene.",
     "sekme": {
       "yerler": "Yerler · {n}",
-      "onaylar": "Onaylar"
+      "onaylar": "Onaylar",
+      "geziler": "Geziler · {n}"
     },
     "hepsi": "Hepsi · {n}",
     "durumSayi": "{durum} · {n}",
@@ -1035,6 +1036,45 @@
       "ilgiOnaylaErisim": "{ad} ilgi alanını onayla",
       "ilgiReddetErisim": "{ad} ilgi alanını reddet (kapanır, uygulamada çıkmaz)",
       "ilgiReddetSoru": "\"{ad}\" ilgi alanı kapatılsın mı? Kayıt durur, uygulamada çıkmaz."
+    },
+    "geziler": {
+      "baslik": "{il} gezileri",
+      "yeni": "+ Yeni gezi",
+      "yakinda": "Henüz hazır değil; gezi yaratıcı ve örnek plan geldiğinde açılır.",
+      "yol": {
+        "sorular": {
+          "baslik": "Sorularla oluştur",
+          "aciklama": "İlgi alanı, gün ve otel seç; gezi yaratıcı taslağı kursun, sen düzenle"
+        },
+        "bos": {
+          "baslik": "Boş başla",
+          "aciklama": "Gezi editöründe durakları kendin dizersin"
+        },
+        "ornek": {
+          "baslik": "Örnek plandan",
+          "aciklama": "İlgi alanları sekmesindeki örnek planı geziye çevir"
+        }
+      },
+      "olusturulamadi": "Gezi açılamadı, tekrar dene.",
+      "sehirYok": "Bu ilin şehir kaydı yok. Gezi açmak için önce Şehirler'den ili ekle.",
+      "bos": "Bu ilde henüz hazır gezi yok. + Yeni gezi ile başla.",
+      "olcu": "{gun} gün · {durak} durak",
+      "duzenle": "Düzenle",
+      "duzenleErisim": "{baslik}: düzenle",
+      "yuklenemedi": "İlin gezileri yüklenemedi. Sayfayı yenile.",
+      "ozet": {
+        "baslik": "Kullanıcıların kurduğu geziler · son {gun} gün",
+        "kurulan": "Kurulan gezi",
+        "ortalamaGun": "Ortalama gün",
+        "enCokEklenen": "En çok eklenen yerler",
+        "gizlilik": "Yalnız toplu sayılar; kimin gezisi olduğu görünmez. Bir yer en az 3 gezide eklenince listelenir.",
+        "yuklenemedi": "Özet yüklenemedi."
+      },
+      "bosluk": {
+        "baslik": "Boşluk",
+        "on": "Kullanıcılar ",
+        "son": " ekliyor ama hazır gezide yok."
+      }
     }
   }
 }

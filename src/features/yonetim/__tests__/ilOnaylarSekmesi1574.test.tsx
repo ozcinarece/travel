@@ -119,6 +119,8 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   tanitimOnayla: (...a: unknown[]) => mockTanitim(...a),
   ilgiAlaniKarar: (...a: unknown[]) => mockIlgi(...a),
 }));
+jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
+jest.mock('@/features/yonetim/ilGeziSorgulari', () => ({ useIlGezileri: () => ({ data: [] }), useIlGeziOzeti: () => ({ data: undefined }) }));
 jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   YER_FOTO_ADAYLARI: ['yer-foto-adaylari'],
   onayliKopyaSil: jest.fn(),

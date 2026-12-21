@@ -6,11 +6,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MetinKutusu } from '@/components/yonetim/Form';
 import { MekanArama, type MekanKimligi } from '@/components/yonetim/gezi/MekanArama';
 import { IlDugme, IlSekmeleri, Rozet, SuzgecCipi, yCalisma } from '@/components/yonetim/il/IlCalismaOrtak';
+import { IlGeziler } from '@/components/yonetim/il/IlGeziler';
 import { IlOnaylar } from '@/components/yonetim/il/IlOnaylar';
 import { IlYerPaneli } from '@/components/yonetim/il/IlYerPaneli';
 import { IlYerTablosu } from '@/components/yonetim/il/IlYerTablosu';
 import { Aciklama, YonetimSayfasi } from '@/components/yonetim/Kabuk';
 import { yRenk } from '@/components/yonetim/tema';
+import { useIlGeziOzeti, useIlGezileri } from '@/features/yonetim/ilGeziSorgulari';
 import { FOTO_DURUMLARI, YER_DURUMLARI, suzgecSayilari, yerleriSuz, type FotoDurumu, type IlYeri, type YerDurumu } from '@/features/yonetim/ilCalisma';
 import {
   ilgiAlaniKarar,
@@ -40,7 +42,7 @@ import { onayliKopyaSil, useYerFotoAdaylari, YER_FOTO_ADAYLARI } from '@/feature
 import { konumu } from '@/lib/konum';
 import { yazi } from '@/theme';
 
-type SekmeAnahtari = 'onaylar' | 'yerler';
+type SekmeAnahtari = 'onaylar' | 'yerler' | 'geziler';
 
 /**
  * #1574 B2a (kanvas UX önerileri r57 `BO_v54_Yerler`, not `nBO54`): /yonetim/il-calisma/<il>. Başlıkta il adı, Taslak/Yayında
@@ -48,6 +50,7 @@ type SekmeAnahtari = 'onaylar' | 'yerler';
  * (öneri, aday, yeni, elendi) tek tabloda, durum ve fotoğraf süzgeçleri, Ara, + Yer ekle; satıra basınca sağda fotoğraf
  * adayları ve durum düğmeleri. Eski "İl önerileri" sayfası sekmeler birleşene kadar durur (sürükleyerek sıralama orada).
  * #1574 B2b (`BO_v54_Onaylar`): ilk sekme Onaylar, rozetinde bekleyen karar sayısı; başlıkta "n yer · m onay bekliyor".
+ * #1574 B5 (`BO_v53_Geziler`): Geziler sekmesi; ilin hazır gezileri ve kullanıcı gezilerinin yalnız toplu özeti.
  */
 export default function IlCalismaSayfasi() {
   const { il: slug } = useLocalSearchParams<{ il: string }>();
@@ -85,6 +88,9 @@ export default function IlCalismaSayfasi() {
   const secili = (seciliId ? yerler.find((y) => y.id === seciliId) : null) ?? gorunen[0] ?? null;
   const anahtar = ilYerleriAnahtari(slug);
   const sehir = sehirler.data?.find((s) => s.slug === slug);
+  const geziSorgu = useIlGezileri(sehir?.id);
+  // Özet yalnız sekme açılınca istenir (seyahat tablolarını sayar).
+  const ozetSorgu = useIlGeziOzeti(sekme === 'geziler' ? slug : undefined);
 
   const onay = useMemo(() => {
     const g = {
@@ -184,6 +190,7 @@ export default function IlCalismaSayfasi() {
   const sekmeler = [
     { anahtar: 'onaylar' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.onaylar'), rozet: onayHazir ? onay.sayilar.hepsi : undefined },
     { anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) },
+    { anahtar: 'geziler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.geziler', { n: geziSorgu.data?.length ?? 0 }) },
   ];
 
   return (
@@ -218,7 +225,15 @@ export default function IlCalismaSayfasi() {
       {liste ? (
         <View style={s.govde}>
           <IlSekmeleri sekmeler={sekmeler} secili={sekme} onSec={setSekme} />
-          {sekme === 'onaylar' ? (
+          {sekme === 'geziler' ? (
+            sehirler.isError || geziSorgu.isError ? (
+              <Aciklama>{ty('ilCalisma.geziler.yuklenemedi')}</Aciklama>
+            ) : !sehirler.data || (sehir && !geziSorgu.data) ? (
+              <Aciklama>{ty('ilCalisma.yukleniyor')}</Aciklama>
+            ) : (
+              <IlGeziler ilAdi={liste.il} sehirId={sehir?.id ?? null} geziler={geziSorgu.data ?? []} ozet={ozetSorgu.data} ozetHata={ozetSorgu.isError} />
+            )
+          ) : sekme === 'onaylar' ? (
             yerSorgu.isError || tanitimSorgu.isError || ilgiSorgu.isError || fotoSorgu.isError ? (
               <Aciklama>{ty('ilCalisma.onaylar.yuklenemedi')}</Aciklama>
             ) : !onayHazir ? (

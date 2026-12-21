@@ -108,6 +108,8 @@ jest.mock('@/features/yonetim/ilCalismaSorgulari', () => ({
   tanitimOnayla: jest.fn(),
   ilgiAlaniKarar: jest.fn(),
 }));
+jest.mock('@/components/yonetim/il/IlGeziler', () => ({ IlGeziler: () => null }));
+jest.mock('@/features/yonetim/ilGeziSorgulari', () => ({ useIlGezileri: () => ({ data: [] }), useIlGeziOzeti: () => ({ data: undefined }) }));
 jest.mock('@/features/yonetim/yerFotoSorgulari', () => ({
   YER_FOTO_ADAYLARI: ['yer-foto-adaylari'],
   onayliKopyaSil: jest.fn(),
