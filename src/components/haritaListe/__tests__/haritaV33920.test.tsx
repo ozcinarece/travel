@@ -103,24 +103,31 @@ describe('#920 Harita v33', () => {
     expect(screen.getByTestId('v37-gizli')).toBeTruthy();
   });
 
-  it('#1125 KK2: listede yer olsa da haritada tik yoksa yazmaz — listedekiler verilmemiş, konumsuz ya da seçili sekmede değil', () => {
-    // Tikli pin hiç çizilmiyor (listedekiler yok): yazı da ekran okuyucu metni de yok.
-    kur();
-    expect(mockHarita.son.pinler?.some((x) => (x as { v40Bicim?: string }).v40Bicim === 'listende')).toBe(false);
-    expect(screen.queryByTestId('v37-gizli')).toBeNull();
-    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, liste");
-    screen.unmount();
-    // Listedeki yer konumsuz: pin çizilmez, yazı çıkmaz.
-    kur({ listedekiler: [{ place_id: 'p2', ad: null, lat: null, lng: null, primary_type: null }] });
-    expect(screen.queryByTestId('v37-gizli')).toBeNull();
-    screen.unmount();
-    // Seçili "Yemek" sekmesinde müze tiki çizilmez: yazı çıkmaz; "Müze" sekmesinde çıkar.
+  // #1452 KK1: dört senaryo ayrı `it`; `tikliPinVar` koşulu kalkınca en az biri düşer.
+  describe('#1125 KK2: listede yer olsa da haritada tik yoksa "Listendekiler haritada ✓ ile" yazmaz', () => {
     const muze = [{ place_id: 'g-muze', ad: null, lat: 40.7, lng: 31.5, primary_type: 'museum' }];
-    kur({ listedekiler: muze, kategori: 'yemek' as never });
-    expect(screen.queryByTestId('v37-gizli')).toBeNull();
-    screen.unmount();
-    kur({ listedekiler: muze, kategori: 'muze' as never });
-    expect(screen.getByTestId('v37-gizli')).toHaveTextContent(t('kesfet.v37.listendekilerHaritada'));
+
+    it('listedekiler verilmemiş: tikli pin yok, yazı da ekran okuyucu metni de yok', () => {
+      kur();
+      expect(mockHarita.son.pinler?.some((x) => (x as { v40Bicim?: string }).v40Bicim === 'listende')).toBe(false);
+      expect(screen.queryByTestId('v37-gizli')).toBeNull();
+      expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, liste");
+    });
+
+    it('listedeki yer konumsuz: pin çizilmez, yazı çıkmaz', () => {
+      kur({ listedekiler: [{ place_id: 'p2', ad: null, lat: null, lng: null, primary_type: null }] });
+      expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    });
+
+    it('seçili "Yemek" sekmesinde müze tiki çizilmez: yazı çıkmaz', () => {
+      kur({ listedekiler: muze, kategori: 'yemek' as never });
+      expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    });
+
+    it('"Müze" sekmesinde tik çizilir: yazı çıkar', () => {
+      kur({ listedekiler: muze, kategori: 'muze' as never });
+      expect(screen.getByTestId('v37-gizli')).toHaveTextContent(t('kesfet.v37.listendekilerHaritada'));
+    });
   });
 
   it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "Listendekiler haritada ✓ ile" yazmaz', () => {

@@ -1,5 +1,10 @@
 // Google birincil tip → kategori etiketi ve varsayılan kalınacak süre (PRD §6).
+// #1452 KK2: kategori adları tablo olarak gerektiği için t() yerine tr.json doğrudan okunur.
+import tr from '@/i18n/tr.json';
+
 import { eslesenKategori, konaklamaMi, type PinKategorisi } from './pinIkonu';
+
+const MEKAN = tr.kategoriAdi.mekan;
 
 /** PRD §6: dakika. Listede olmayan tip 45. İçerik hattı (`scripts/icerik/dogrula.mjs`) aynı tabloyu kullanır; test eşitliği denetler. */
 export const VARSAYILAN_DAKIKA: Record<string, number> = {
@@ -35,89 +40,22 @@ export function varsayilanDakika(primaryType: string | null | undefined): number
  * Ekran etiketi. v1 Türkçe. #189 KK4: Nearby'nin Turistik'te döndürebileceği bütün tipler burada; etiketi olmayan tipte ham
  * İngilizce ad değil, kategorinin genel adı gösterilir (kategoriEtiketi).
  */
-const ETIKET: Record<string, string> = {
-  museum: 'Müze',
-  art_museum: 'Müze',
-  history_museum: 'Müze',
-  art_gallery: 'Galeri',
-  tourist_attraction: 'Gezilecek yer',
-  historical_landmark: 'Tarihî yer',
-  historical_place: 'Tarihî yer',
-  cultural_landmark: 'Kültürel yer',
-  monument: 'Anıt',
-  sculpture: 'Heykel',
-  castle: 'Kale',
-  fountain: 'Çeşme',
-  church: 'Kilise',
-  mosque: 'Cami',
-  synagogue: 'Sinagog',
-  hindu_temple: 'Tapınak',
-  place_of_worship: 'İbadet yeri',
-  park: 'Park',
-  garden: 'Bahçe',
-  viewpoint: 'Manzara',
-  scenic_point: 'Manzara',
-  observation_deck: 'Manzara',
-  botanical_garden: 'Botanik bahçesi',
-  national_park: 'Milli park',
-  state_park: 'Tabiat parkı',
-  city_park: 'Park',
-  hiking_area: 'Yürüyüş alanı',
-  beach: 'Plaj',
-  restaurant: 'Restoran',
-  cafeteria: 'Lokanta',
-  turkish_restaurant: 'Türk restoranı',
-  italian_restaurant: 'İtalyan restoranı',
-  pizza_restaurant: 'Pizzacı',
-  seafood_restaurant: 'Balık restoranı',
-  fast_food_restaurant: 'Fast food',
-  steak_house: 'Et lokantası',
-  kebab_shop: 'Kebapçı',
-  meal_takeaway: 'Paket yemek',
-  cafe: 'Kafe',
-  coffee_shop: 'Kahveci',
-  tea_house: 'Çay evi',
-  bar: 'Bar',
-  bakery: 'Fırın',
-  dessert_shop: 'Tatlıcı',
-  confectionery: 'Şekerci',
-  ice_cream_shop: 'Dondurmacı',
-  shopping_mall: 'AVM',
-  market: 'Pazar',
-  farmers_market: 'Pazar',
-  department_store: 'Mağaza',
-  store: 'Mağaza',
-  zoo: 'Hayvanat bahçesi',
-  aquarium: 'Akvaryum',
-  amusement_park: 'Lunapark',
-  plaza: 'Meydan',
-  neighborhood: 'Mahalle',
-  lodging: 'Konaklama',
-  hotel: 'Otel',
-};
+// #1452 KK2: metinler tr.json'da (`kategoriAdi.tip`).
+const ETIKET: Record<string, string> = tr.kategoriAdi.tip;
 
-/** #189 KK4: etiketsiz tipte kategorinin genel adı (Keşfet çipinin adı gibi). */
-const GENEL_AD: Record<PinKategorisi, string> = {
-  gezilecek: 'Gezilecek yer',
-  muze: 'Müze',
-  ibadet: 'İbadet yeri',
-  yemek: 'Yemek',
-  kafe: 'Kafe',
-  park: 'Park',
-  manzara: 'Manzara',
-  alisveris: 'Alışveriş',
-};
+/** #189 KK4: etiketsiz tipte kategorinin genel adı (Keşfet çipinin adı gibi). #1452 KK2: metinler tr.json'da (`kategoriAdi.genel`). */
+const GENEL_AD: Record<PinKategorisi, string> = tr.kategoriAdi.genel;
 /** Eşleme tablosunda olmayan ama gezilecek yer olduğu belli tipler (ör. ileride eklenecek tarihî tipler). */
 const GEZILECEK_DESENI = /attraction|landmark|historic|monument|heritage|ruins|archaeolog|castle|palace|fortress|memorial|sculpture|cultural/;
 
 export function kategoriEtiketi(primaryType: string | null | undefined): string {
-  if (!primaryType) return 'Mekan';
+  if (!primaryType) return MEKAN;
   const etiket = ETIKET[primaryType];
   if (etiket) return etiket;
-  if (konaklamaMi(primaryType)) return 'Konaklama';
+  if (konaklamaMi(primaryType)) return tr.kategoriAdi.konaklama;
   const k = eslesenKategori(primaryType);
   if (k) return GENEL_AD[k];
-  return GEZILECEK_DESENI.test(primaryType) ? GENEL_AD.gezilecek : 'Mekan';
+  return GEZILECEK_DESENI.test(primaryType) ? GENEL_AD.gezilecek : MEKAN;
 }
 
 /** Türkçe etiketi olan tipte etiket, yoksa null (ham İngilizce gösterilmesin diye; #156 rehber kartı). */
