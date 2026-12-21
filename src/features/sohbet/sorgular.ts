@@ -97,6 +97,8 @@ export function useSohbetDegisiklikleri(seyahatId: string | undefined) {
         // #200: Günlere dağıt tek sistem satırı (işlemin satırları kayda bağlı).
         .is('grup', null)
         .order('at', { ascending: false })
+        // #1544 KK1: aynı an içinde sıra kararlı.
+        .order('id', { ascending: false })
         .limit(DEGISIKLIK_SINIRI);
       if (error) throw error;
       return (data ?? []) as Degisiklik[];

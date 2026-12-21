@@ -348,3 +348,47 @@ describe('#1553 alan kaydında boş old/new ekleme ya da silme sayılmaz', () =>
     }
   });
 });
+
+describe('#1544 limitle bölünen kesinleştirme grubu', () => {
+  // Kesinleştirme (#1531) tek işlemde üç alan satırı yazar; `taslak` satırı en küçük id'liyse limitin dışında kalabilir.
+  const an = '2026-10-13T11:00:00Z';
+  const yeni = d(20, { entity: 'stops', entity_id: 's9', at: '2026-10-13T12:00:00Z', field: 'start_time', old: '09:00', new: '10:00' });
+  const kesik = [
+    yeni,
+    d(13, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', at: an, field: 'updated_at', old: '2026-10-13T09:00:00Z', new: an }),
+    d(12, { entity: 'harcamalar', entity_id: 'h1', user_id: 'mert', at: an, field: 'tl_kurus', old: 120000, new: 135000 }),
+    // d(11, field: 'taslak') limitin dışında.
+  ];
+
+  it('KK3: limit dolu ve en alttaki grup kesilmiş: geri alınamaz (taslak satırı görünmese de)', () => {
+    const g = degisiklikGruplari(kesik, kesik.length);
+    expect(g).toHaveLength(2);
+    expect(g[1].satirlar.map((x) => x.id)).toEqual([13, 12]);
+    expect(g[1].eksik).toBe(true);
+    // Düzeltmeden önce burada true dönüyordu: düğme göründü, sunucu 22023 verdi.
+    expect(geriAlinabilir(g[1])).toBe(false);
+    // Üstteki tam grup etkilenmez.
+    expect(g[0].eksik).toBeUndefined();
+    expect(geriAlinabilir(g[0])).toBe(true);
+  });
+
+  it('limit dolmadıysa en alttaki grup tam sayılır; sınır verilmezse eski davranış', () => {
+    const tam = degisiklikGruplari(kesik, 10);
+    expect(tam[1].eksik).toBeUndefined();
+    expect(geriAlinabilir(tam[1])).toBe(true);
+    expect(degisiklikGruplari(kesik)[1].eksik).toBeUndefined();
+    expect(degisiklikGruplari([], 0)).toEqual([]);
+  });
+});
+
+describe('#1544 akışta görünmeyen son satır', () => {
+  it('en alttaki ham satır görünmüyorsa (ad değişikliği) üstteki tam grup eksik sayılmaz', () => {
+    const liste = [
+      d(5, { field: 'start_time', old: '09:00', new: '10:00' }),
+      d(4, { entity: 'members', entity_id: 'm1', field: 'display_name', old: 'A', new: 'B', at: '2026-10-13T09:00:00Z' }),
+    ];
+    const g = degisiklikGruplari(liste, liste.length);
+    expect(g).toHaveLength(1);
+    expect(g[0].eksik).toBeUndefined();
+  });
+});
