@@ -1065,6 +1065,10 @@
         "bos": {
           "baslik": "Boş başla",
           "aciklama": "Gezi editöründe durakları kendin dizersin"
+        },
+        "ornek": {
+          "baslik": "Örnek plandan",
+          "aciklama": "İlgi alanları sekmesindeki örnek planı geziye çevir"
         }
       },
       "olusturulamadi": "Gezi açılamadı, tekrar dene.",
@@ -1088,7 +1092,9 @@
         "on": "Kullanıcılar ",
         "son": " ekliyor ama hazır gezide yok."
       },
-      "yeniKapat": "Yeni gezi seçeneğini kapat"
+      "yeniKapat": "Yeni gezi seçeneğini kapat",
+      "ornekBaslik": "{il} örnek planı",
+      "ornekEksik": "Taslak gezi açıldı: {durak} durak eklendi. {konumsuz} yerin konumu olmadığı için eklenmedi; editörde elle ekleyebilirsin."
     },
     "arastirma": {
       "baslat": "Araştırmayı başlat",
