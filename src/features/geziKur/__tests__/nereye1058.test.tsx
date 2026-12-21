@@ -8,6 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
 import { AdimNereye } from '@/components/sihirbaz/AdimNereye';
 import { adParcalari, kisaAd, nereyeEslesmeleri, oneriAdlari, SATIR_EN_COK, satirSehirleri, sehrinIli } from '@/features/geziKur/nereye';
+import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { t } from '@/i18n';
 import tr from '@/i18n/tr.json';
@@ -70,7 +71,10 @@ jest.mock('@/features/sihirbaz/girisler', () => ({
   useIcerikSehirSecimi: () => ({ data: undefined }),
 }));
 // Vurgulu il satırının il listesi (yayındaki il önerileri).
-let mockIlYerleri: { ad: string }[] | undefined;
+let mockIlYerleri: IlYeri[] | undefined;
+// #1546: il satırı `ilListesiYerleri`'nden sayar; kimlikli, `sira`lı satırlar.
+const ilSatirlari = (adlar: string[]): IlYeri[] =>
+  adlar.map((ad, i) => ({ id: `y${i + 1}`, sira: i + 1, ad, kategori: 'doga', ilce: null, merkeze_km: null, neden: null, place_id: `p-${i + 1}`, primary_type: null, lat: null, lng: null }));
 const mockIlIstegi = jest.fn((_e: unknown) => undefined);
 jest.mock('@/features/icerik/ilOnerileri', () => ({
   ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
@@ -91,7 +95,7 @@ jest.mock('@/features/yerler/api', () => ({
 }));
 
 beforeEach(() => {
-  mockIlYerleri = [{ ad: 'Abant Gölü' }, { ad: 'Gölcük Tabiat Parkı' }, { ad: 'Yedigöller Milli Parkı' }, { ad: 'Mudurnu Arasta Çarşısı' }];
+  mockIlYerleri = ilSatirlari(['Abant Gölü', 'Gölcük Tabiat Parkı', 'Yedigöller Milli Parkı', 'Mudurnu Arasta Çarşısı']);
   mockArkadaslar = [];
   mockGoogle = undefined;
   jest.clearAllMocks();
