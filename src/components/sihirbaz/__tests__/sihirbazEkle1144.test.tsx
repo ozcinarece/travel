@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe('#1144: art arda "+ Seç"', () => {
-  it('ilk eklemeden sonra düğmeler kilitlenmez: 1, 2, 3 sırayla "Eklendi"', async () => {
+  it('ilk eklemeden sonra düğmeler kilitlenmez: 1, 2, 3 sırayla "Seçildi"', async () => {
     const onHata = jest.fn();
     render(<Kap onHata={onHata} />);
     for (const n of [1, 2, 3]) await ekleVeBekle(n);

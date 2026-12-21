@@ -842,7 +842,8 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
     Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${panel.lat},${panel.lng}&destination_place_id=${encodeURIComponent(panel.place_id)}&travelmode=walking`);
   };
   // #401: liste yoksa ya da alınamadıysa bugünkü akış (#400); istek sürerken Google'a gidilmez.
-  const ilListesi = ilYerleri.data && ilYerleri.data.length > 0 ? ilYerleri.data : null;
+  // #846 KK6 · #1546: kimliksiz satır seçilemez; kimlikli satırı olmayan liste de "yok" sayılır (boş "Hepsi 0" adımı açılmaz).
+  const ilListesi = ilYerleri.data && ilYerleri.data.some((y) => !!y.place_id) ? ilYerleri.data : null;
   const ilBekliyor = ilYerleri.isLoading;
   const secim = havuz.map((m) => ({ id: m.id, lat: m.lat, lng: m.lng, dakika: m.default_minutes }));
   // Seçim varken "Planı kur" etkin, çıkmaz yok: v24 kalır.

@@ -1,6 +1,6 @@
-// #1546 (koşu 31 madde 3): Kur › Nereye'deki il satırının "İl · {n} öneri" sayısı sihirbazın "Tüm {il} · N" hapıyla aynı kaynaktan.
-// KK1: ikisi de yayındaki il listesini aynı sorguyla (`useIlYerleri`: `gorunur = true`) alır ve `ilListesiYerleri`'nden geçirir
-// (#846 KK6: kimliksiz satır düşer). KK2: gizli bir satır ve kimliksiz bir satır içeren listede iki ekran aynı sayıyı verir;
+// #1546 (koşu 31 madde 3): Kur › Nereye'deki il satırının "İl · {n} öneri" sayısı sihirbazın "Hepsi N" sekmesiyle (#1575
+// `AdimTripmateOnerileri`) aynı kaynaktan. KK1: ikisi de yayındaki il listesini aynı sorguyla (`useIlYerleri`: `gorunur = true`)
+// alır; il satırı `ilListesiYerleri`'nden geçirir, sihirbaz adımı kimliksiz satırı süzer (#846 KK6: kimliksiz satır düşer). KK2: gizli bir satır ve kimliksiz bir satır içeren listede iki ekran aynı sayıyı verir;
 // il satırı ham listenin uzunluğunu (`liste.length`) sayarsa bu test düşer.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
