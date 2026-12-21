@@ -7,6 +7,7 @@
 // KK8: sayfa ekranın altına değil, kabın ilk (klavyesiz) yüksekliğine göre yerleşir — Android'de klavye pencereyi küçültse de
 // sayfa ve harita zıplamaz. #1440 KK1: web'de sürükleyip bırakınca tarayıcının gönderdiği `click` sayfanın içindeki düğmeye
 // (tutamak, satır, kart) ulaşmaz (`surukleTiklamasi`): sürüklemenin oturttuğu yükseklik dokunma eylemiyle bozulmaz.
+// #1459 KK1: parmakla sürüklemede `click` gelmez; bayrak bırakıştan kısa süre sonra kendiliğinden iner (`surukleTiklamasi`).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';

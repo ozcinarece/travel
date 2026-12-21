@@ -5,11 +5,15 @@
 // tarayıcının gönderdiği `click` tutamağın dokunma eylemini çalıştırıp yüksekliği bozmaz (fare: kısa → tam sürükle, bırak → yarıma
 // iniyordu). Dokunma (sürüklemesiz) ve klavye etkinleştirmesi eskisi gibi. KK2: dokunma ve bırakma sonrası geçiş `EN_UZUN_MS`
 // (350 ms, #921) içinde oturur.
+// #1459 KK1: parmakla sürüklemede tarayıcı `click` göndermez; bayrak bırakıştan `BIRAKIS_TIK_MS` sonra iner, işaretçisiz gelen
+// ilk etkinleştirme (ekran okuyucu, `detail` 1) boşa gitmez. KK2: üç jestin `onBegin` sıfırlaması ayrı ayrı sınanır (sürüklemenin
+// hemen ardından gelen dokunuş, bekleyen indirme iptal edilmişken de çalışır).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, useState, type ReactNode } from 'react';
 import { Pressable, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { BIRAKIS_TIK_MS } from '@/components/haritaListe/surukleTiklamasi';
 import { UcYukseklikliSayfa } from '@/components/haritaListe/UcYukseklikliSayfa';
 import { basliktaDokun, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { EN_UZUN_MS } from '@/ui/hareket';
@@ -27,6 +31,9 @@ class IsaretciOlayi extends MouseEvent {
     super(tur, o);
     this.pointerId = o.pointerId ?? 1;
     this.pointerType = o.pointerType ?? 'mouse';
+    // #1459: Gesture Handler hızı `timeStamp`ten hesaplar; jsdom onu gerçek saatten verir. Sahte saatle aynı olsun, yoksa
+    // bırakmadan önceki duruş (`ilerlet`) görülmez ve kısa sürüklemeler fırlatma sayılır (kararsız test).
+    Object.defineProperty(this, 'timeStamp', { value: Date.now() });
   }
 }
 
@@ -38,8 +45,10 @@ const ust = (h: SayfaHali33) => ALAN - Y[h];
 const tutamakDokunusu = jest.fn();
 const satirDokunusu = jest.fn();
 const halBildirimi = jest.fn();
+const kartDokunusu = jest.fn();
+const kartKapandi = jest.fn();
 
-function Ekran() {
+function Ekran({ kartli = false }: { kartli?: boolean }) {
   const [hal, setHal] = useState<SayfaHali33>('kisa');
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -52,7 +61,19 @@ function Ekran() {
           setHal(h);
         }}
         onUstYukseklik={() => undefined}
-        kart={null}
+        kart={
+          kartli
+            ? {
+                icerik: (
+                  <Pressable testID="kart-dugme" onPress={() => kartDokunusu()}>
+                    <Text>Ekle</Text>
+                  </Pressable>
+                ),
+                onKapat: () => kartKapandi(),
+                tahmin: 200,
+              }
+            : null
+        }
         ust={
           // HaritaListe'deki gibi: tutamak + başlık bir Pressable, dokununca sıradaki yükseklik (`basliktaDokun`).
           <Pressable
@@ -125,6 +146,8 @@ beforeEach(() => {
   tutamakDokunusu.mockClear();
   satirDokunusu.mockClear();
   halBildirimi.mockClear();
+  kartDokunusu.mockClear();
+  kartKapandi.mockClear();
   // Gesture Handler işaretçiyi görünümün kutusu içinde sayar; jsdom'da kutu yok (0 × 0): bütün öğeler ekran boyunda.
   jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844, toJSON: () => ({}) } as DOMRect);
   Object.assign(Element.prototype, { setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true });
@@ -223,5 +246,80 @@ describe('#1440 KK2: geçiş süresi (#921 EN_UZUN_MS)', () => {
     expect(birakista).toBeGreaterThan(ust('tam'));
     ilerlet(EN_UZUN_MS - 16);
     expect(ustKenar()).toBe(ust('tam'));
+  });
+});
+
+describe('#1459 KK1: parmakla sürüklemeden sonra bayrak açık kalmaz', () => {
+  it('bırakış süresi tarayıcının click\'ini kaçırmayacak kadar uzun', () => {
+    expect(BIRAKIS_TIK_MS).toBeGreaterThanOrEqual(100);
+  });
+
+  it('satırdan parmakla sürükle → işaretçisiz click (detail 1) satıra 1 kez ulaşır', () => {
+    tutamaktanSurukle(450, 'touch');
+    ilerlet(EN_UZUN_MS);
+    const satir = ogesi('satir');
+    surukle(satir, 500, 230, 'touch');
+    ilerlet(EN_UZUN_MS);
+    expect(ustKenar()).toBe(ust('tam'));
+    tikla(satir, 1);
+    expect(satirDokunusu).toHaveBeenCalledTimes(1);
+  });
+
+  it('tutamaktan parmakla sürükle → işaretçisiz click (detail 1) tutamağın eylemini çalıştırır', () => {
+    tutamaktanSurukle(160, 'touch');
+    ilerlet(EN_UZUN_MS);
+    expect(ustKenar()).toBe(ust('tam'));
+    tikla(ogesi('v33-tutamak'), 1);
+    ilerlet(EN_UZUN_MS);
+    expect(tutamakDokunusu).toHaveBeenCalledTimes(1);
+    expect(ustKenar()).toBe(ust('yarim'));
+  });
+
+  it('parmakla bırakıştan hemen sonra fareyle sürükleme: eski indirme yeni sürüklemenin bayrağını indirmez, click yutulur', () => {
+    tutamaktanSurukle(450, 'touch');
+    tutamaktanSurukle(160, 'mouse');
+    ilerlet(EN_UZUN_MS);
+    expect(tutamakDokunusu).not.toHaveBeenCalled();
+    expect(ustKenar()).toBe(ust('tam'));
+  });
+
+  it('fareyle sürüklemede bırakışla gelen click yine yutulur (bekleme onu geçirmez)', () => {
+    tutamaktanSurukle(160, 'mouse');
+    ilerlet(EN_UZUN_MS);
+    expect(tutamakDokunusu).not.toHaveBeenCalled();
+    expect(ustKenar()).toBe(ust('tam'));
+  });
+});
+
+describe('#1459 KK2: her jestin onBegin sıfırlaması', () => {
+  /** Sürüklemesiz dokunuş: bas, bırak, tarayıcının click'i. */
+  const dokun = (hedef: HTMLElement, y: number) => {
+    olay(hedef, 'pointerdown', y, 'mouse');
+    olay(hedef, 'pointerup', y, 'mouse');
+    tikla(hedef);
+  };
+
+  it('tutamak (üst jest): parmakla sürüklemenin hemen ardından dokunuş çalışır', () => {
+    tutamaktanSurukle(160, 'touch');
+    dokun(ogesi('v33-tutamak'), ustKenar() + 6);
+    expect(tutamakDokunusu).toHaveBeenCalledTimes(1);
+  });
+
+  it('satır (gövde jesti): parmakla sürüklemenin hemen ardından dokunuş çalışır', () => {
+    const satir = ogesi('satir');
+    surukle(satir, 760, 600, 'touch');
+    dokun(satir, 600);
+    expect(satirDokunusu).toHaveBeenCalledTimes(1);
+  });
+
+  it('yer kartı (kart jesti): parmakla sürüklemenin hemen ardından kart düğmesi çalışır', () => {
+    act(() => kok.render(<Ekran kartli />));
+    ilerlet(EN_UZUN_MS);
+    const dugme = ogesi('kart-dugme');
+    // Kapatma ya da açma yolunun (56) altında: kart yerinde kalır.
+    surukle(dugme, 650, 680, 'touch');
+    expect(kartKapandi).not.toHaveBeenCalled();
+    dokun(dugme, 650);
+    expect(kartDokunusu).toHaveBeenCalledTimes(1);
   });
 });
