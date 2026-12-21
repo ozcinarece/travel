@@ -1,6 +1,6 @@
-// #1546 (koşu 31 madde 3): Kur › Nereye'deki il satırının "İl · {n} öneri" sayısı sihirbazın "Tüm {il} · N" hapıyla aynı kaynaktan.
-// KK1: ikisi de yayındaki il listesini aynı sorguyla (`useIlYerleri`: `gorunur = true`) alır ve `ilListesiYerleri`'nden geçirir
-// (#846 KK6: kimliksiz satır düşer). KK2: gizli bir satır ve kimliksiz bir satır içeren listede iki ekran aynı sayıyı verir;
+// #1546 (koşu 31 madde 3): Kur › Nereye'deki il satırının "İl · {n} öneri" sayısı sihirbazın "Hepsi N" sekmesiyle (#1575
+// `AdimTripmateOnerileri`) aynı kaynaktan. KK1: ikisi de yayındaki il listesini aynı sorguyla (`useIlYerleri`: `gorunur = true`)
+// alır; il satırı `ilListesiYerleri`'nden geçirir, sihirbaz adımı kimliksiz satırı süzer (#846 KK6: kimliksiz satır düşer). KK2: gizli bir satır ve kimliksiz bir satır içeren listede iki ekran aynı sayıyı verir;
 // il satırı ham listenin uzunluğunu (`liste.length`) sayarsa bu test düşer.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing
 import type { ReactNode } from 'react';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
-import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
+import { AdimTripmateOnerileri } from '@/components/sihirbaz/AdimTripmateOnerileri';
 import { useIlYerleri, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
@@ -116,13 +116,13 @@ async function ilSatiriSayisi(): Promise<number> {
   return Number(/^İl · (\d+) öneri/.exec(String(alt.props.children))![1]);
 }
 
-/** Sihirbaz "Neleri görmek istersin?": aynı sorgunun listesiyle ilk hap "Tüm Bolu · N". */
+/** Sihirbaz il listesi adımı (#1575 `AdimTripmateOnerileri`, `yeni.tsx` ile aynı veri): aynı sorgunun listesiyle "Hepsi N" sekmesi. */
 async function sihirbazSayisi(): Promise<number> {
   const { result } = renderHook(() => useIlYerleri({ slug: 'bolu', ad: 'Bolu', ilceler: null }), { wrapper: Sarmal });
   await waitFor(() => expect(result.current.data).toBeDefined());
-  render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={result.current.data!} havuz={[] as never} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
-  const hap = screen.getByText(/^Tüm Bolu · \d+$/);
-  return Number(/(\d+)$/.exec(String(hap.props.children))![1]);
+  render(<AdimTripmateOnerileri seyahat={SEYAHAT} yerler={result.current.data!} havuz={[] as never} onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
+  const hepsi = screen.getByTestId('tm-sekme-hepsi');
+  return Number(new RegExp(`^${t('sihirbaz.tm.hepsi')}, (\\d+)$`).exec(String(hepsi.props.accessibilityLabel))![1]);
 }
 
 describe('#1546 il satırı ile sihirbaz aynı öneri sayısı', () => {

@@ -3,7 +3,6 @@
 // geziler (Keşfet akışı), arkadaşların açık paylaşımları (#533) ve rehberli şehirler. Google'a istek yok.
 import { sade } from '@/features/anasayfa/v9';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
-import type { Amac } from '@/features/icerik/amaclar';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { gunFarki, gunSayisiSinirla, TARIH_EN_COK_GUN, type Aralik } from '@/features/sihirbaz/sihirbaz';
@@ -14,23 +13,6 @@ import { AYLAR, GUNLER, haftaGunu, parcala, tarihEkle } from '@/lib/takvim';
 import type { Sehir } from '@/lib/tipler';
 
 export { sade };
-
-/** KK2: süzgeç çipleri, kanvastaki sırayla. Gün süzgeçleri gezinin gün sayısıyla, diğerleri `amaclar` ile süzer. */
-export const GUN_SUZGECLERI = ['iki', 'ucBes'] as const;
-export type GunSuzgeci = (typeof GUN_SUZGECLERI)[number];
-export const AMAC_SUZGECLERI = ['lezzet', 'doga', 'kultur_tarih'] as const satisfies readonly Amac[];
-export type AmacSuzgeci = (typeof AMAC_SUZGECLERI)[number];
-export type Suzgec = { gun: GunSuzgeci | null; amac: AmacSuzgeci | null };
-export const BOS_SUZGEC: Suzgec = { gun: null, amac: null };
-
-export function gunUyar(gun: GunSuzgeci, n: number): boolean {
-  return gun === 'iki' ? n === 2 : n >= 3 && n <= 5;
-}
-
-/** KK2: gün ve amaç süzgeci birlikte (ikisi de seçiliyse ikisine de uyan). Sıra korunur (Keşfet akışının sırası). */
-export function geziSuz<T extends Pick<AkisGezisi, 'gun_sayisi' | 'amaclar'>>(geziler: readonly T[], s: Suzgec): T[] {
-  return geziler.filter((g) => (!s.gun || gunUyar(s.gun, g.gun_sayisi)) && (!s.amac || !!g.amaclar?.includes(s.amac)));
-}
 
 /** KK3: yazılan metnin rehberli şehirleri. `tam`: adı aynen yazılan şehir (aksansız, Türkçe küçük harf: "eskisehir" →
  * Eskişehir); `sehirler`: tam eşleşme varsa yalnız o, yoksa adı yazılanla başlayan şehirler ("iz" → İzmir). Boş metinde ikisi de boş. */
@@ -56,32 +38,6 @@ export function durakSayisi(g: Pick<AkisGezisi, 'gunDuraklari' | 'mekan_sayisi'>
   const n = g.gunDuraklari.reduce((a, b) => a + b, 0);
   return n > 0 ? n : g.mekan_sayisi;
 }
-
-export type GidenArkadas = { id: string; ad: string; foto: string | null };
-
-/**
- * KK4: o hazır geziyi seyahatine almış gerçek arkadaşlar. Yeni veri yok: arkadaşların açık paylaşımlarından (#533) adı
- * gezinin başlığıyla ve şehri gezinin şehriyle aynı olanlar ("Seyahatime al" yeni seyahate gezinin başlığını ad verir).
- * Kişi başına bir kez, akış sırasıyla. Hiçbiri yoksa boş → satır gizlenir.
- */
-export function gidenArkadaslar(gezi: Pick<AkisGezisi, 'baslik' | 'sehirler'>, paylasimlar: readonly ArkadasPaylasimi[] | undefined): GidenArkadas[] {
-  const sehir = gezi.sehirler?.ad;
-  if (!paylasimlar || !sehir) return [];
-  const baslik = sade(gezi.baslik);
-  const gorulen = new Set<string>();
-  const sonuc: GidenArkadas[] = [];
-  for (const p of paylasimlar) {
-    if (!p.ad || sade(p.ad) !== baslik || sade(p.sehir) !== sade(sehir) || gorulen.has(p.paylasan)) continue;
-    const ad = ilkAd(p.paylasan_ad);
-    if (!ad) continue;
-    gorulen.add(p.paylasan);
-    sonuc.push({ id: p.paylasan, ad, foto: p.foto });
-  }
-  return sonuc;
-}
-
-/** Kartta en çok bu kadar yüz. */
-export const YUZ_EN_COK = 3;
 
 /** KK4: "Mert bu rotayla gitti" · "Ayşe ve Mert bu rotayla gitti" · "Ayşe, Mert ve 2 kişi bu rotayla gitti". */
 export function gittiMetni(adlar: readonly string[]): string | null {

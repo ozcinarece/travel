@@ -1,19 +1,18 @@
-// #1144 (test kullanıcısı koşu 8): sihirbazın "Neleri görmek istersin?" listesinde her "+ Ekle" ilk dokunuşta satırı "Eklendi"
-// yapar; ilk eklemeden sonra düğmeler kilitlenmez. Konumu boş il satırı (OSM'siz, Google konumu dolmamış; Bolu'da 48'in 26'sı)
-// önceden sessizce hiçbir şey yapmıyordu: konum ortak hafif önbellekten alınıp eklenir, alınamazsa hata metni çıkar.
+// #1144 (test kullanıcısı koşu 8): sihirbazın il listesi adımında her ekleme düğmesi ilk dokunuşta satırı seçili yapar; ilk
+// eklemeden sonra düğmeler kilitlenmez. Konumu boş il satırı (OSM'siz, Google konumu dolmamış; Bolu'da 48'in 26'sı) önceden
+// sessizce hiçbir şey yapmıyordu: konum ortak hafif önbellekten alınıp eklenir, alınamazsa hata metni çıkar.
+// #1575 (Kur v52): adım artık `AdimTripmateOnerileri` ("+ Seç" / "✓ Seçildi"); vakalar aynı kurallarla onun üstünde.
 // Yerler sentetik (ad ve konum elle yazılmış, Google verisi değil).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 
-import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
+import { AdimTripmateOnerileri } from '@/components/sihirbaz/AdimTripmateOnerileri';
 import { ilYeriEklemeMekani, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { GunlukSinir, type HafifYer } from '@/features/yerler/api';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
-jest.mock('@/features/konaklama/sorgular', () => ({ useKonaklamalar: () => ({ data: [] }) }));
 type Yeni = { place_id: string; lat: number; lng: number };
 const mockEkle: { fn: (y: Yeni) => Promise<void> } = { fn: async () => undefined };
 jest.mock('@/features/mekanlar/sorgular', () => ({
@@ -55,21 +54,22 @@ function Kap({ onHata }: { onHata: (m: string | null) => void }) {
       setHavuz((h) => [...h, { id: `m-${y.place_id}`, place_id: y.place_id, lat: y.lat, lng: y.lng, primary_type: null, default_minutes: 60 }]);
     };
   }, []);
-  return <AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={havuz as never} ilAdi="Bolu" onHata={onHata} onAc={jest.fn()} listeHazir />;
+  return <AdimTripmateOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={havuz as never} onHata={onHata} onAc={jest.fn()} listeHazir />;
 }
 
-function olc() {
-  const kap = screen.UNSAFE_root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
-  act(() => kap.props.onLayout({ nativeEvent: { layout: { width: 390, height: 600, x: 0, y: 0 } } }));
-}
-const ekleDugmesi = (n: number) => screen.getByLabelText(t('ilOneri.ekle', { ad: `Deneme Yeri ${n}` }));
+const ekleDugmesi = (n: number) => screen.getByTestId(`tm-sec-y${n}`);
 async function ekleVeBekle(n: number) {
   fireEvent.press(ekleDugmesi(n));
   await act(async () => {
     await jest.advanceTimersByTimeAsync(400);
   });
 }
-const eklenenler = () => screen.queryAllByTestId(/^eklendi-dairesi-/).map((d) => String(d.props.testID).replace('eklendi-dairesi-', ''));
+/** Seçili satırlar ("✓ Seçildi"), liste sırasıyla. */
+const eklenenler = () =>
+  screen
+    .queryAllByTestId(/^tm-sec-y\d+$/)
+    .filter((d) => d.props.accessibilityState?.checked)
+    .map((d) => `test-yer-${String(d.props.testID).replace('tm-sec-y', '')}`);
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -81,11 +81,10 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('#1144: art arda "+ Ekle"', () => {
-  it('ilk eklemeden sonra düğmeler kilitlenmez: 1, 2, 3 sırayla "Eklendi"', async () => {
+describe('#1144: art arda "+ Seç"', () => {
+  it('ilk eklemeden sonra düğmeler kilitlenmez: 1, 2, 3 sırayla "Seçildi"', async () => {
     const onHata = jest.fn();
     render(<Kap onHata={onHata} />);
-    olc();
     for (const n of [1, 2, 3]) await ekleVeBekle(n);
     expect(eklenenler()).toEqual(['test-yer-1', 'test-yer-2', 'test-yer-3']);
     // Konumlu satırlar için Google'a gidilmez.
@@ -95,7 +94,6 @@ describe('#1144: art arda "+ Ekle"', () => {
 
   it('konumu boş satır da eklenir: konum ortak önbellekten (places-light) alınır, kayıt o konumla yazılır', async () => {
     render(<Kap onHata={jest.fn()} />);
-    olc();
     await ekleVeBekle(1);
     await ekleVeBekle(4);
     await ekleVeBekle(5);
@@ -104,11 +102,10 @@ describe('#1144: art arda "+ Ekle"', () => {
     expect(yazilan.find((y) => y.place_id === 'test-yer-4')).toMatchObject({ lat: 40.46, lng: 31.2 });
   });
 
-  it('konum alınamazsa sessiz kalmaz: hata metni çıkar, düğme yeniden "+ Ekle" ve sonraki satır eklenebilir', async () => {
+  it('konum alınamazsa sessiz kalmaz: hata metni çıkar, düğme yeniden "+ Seç" ve sonraki satır eklenebilir', async () => {
     mockGetir.mockImplementation(async () => ({}));
     const onHata = jest.fn();
     render(<Kap onHata={onHata} />);
-    olc();
     await ekleVeBekle(4);
     expect(onHata).toHaveBeenLastCalledWith(t('sihirbaz.onerilenler.ekleHata'));
     expect(eklenenler()).toEqual([]);
@@ -126,7 +123,6 @@ describe('#1144 öz-inceleme: süren eklemeler ve günlük sınır', () => {
     const coz: Record<string, (k: Record<string, HafifYer>) => void> = {};
     mockGetir.mockImplementation((ids) => new Promise((r) => (coz[ids[0]] = r)));
     render(<Kap onHata={jest.fn()} />);
-    olc();
     fireEvent.press(ekleDugmesi(4));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(10);
@@ -157,7 +153,6 @@ describe('#1144 öz-inceleme: süren eklemeler ve günlük sınır', () => {
     });
     const onHata = jest.fn();
     render(<Kap onHata={onHata} />);
-    olc();
     await ekleVeBekle(4);
     expect(onHata).toHaveBeenLastCalledWith(t('kesfet.v24.satirSinir'));
     expect(eklenenler()).toEqual([]);

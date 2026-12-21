@@ -82,7 +82,6 @@ jest.mock('@/features/sihirbaz/taslak', () => ({
   useTaslakTarihi: () => mockTarihKur,
 }));
 jest.mock('@/components/mekan/MekanPaneli', () => ({ MekanPaneli: () => null }));
-jest.mock('@/components/sihirbaz/AdimIlOnerileri', () => ({ AdimIlOnerileri: () => null }));
 jest.mock('@/components/sihirbaz/AdimOnerilenler', () => ({ AdimOnerilenler: () => null }));
 jest.mock('@/components/sihirbaz/PlanCubugu', () => ({ PlanCubugu: () => null }));
 jest.mock('@/components/sihirbaz/AdimNereye', () => {

@@ -13,8 +13,6 @@ import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import {
   arkadasRotalari,
   cekmeceSecimi,
-  geziSuz,
-  gidenArkadaslar,
   gittiMetni,
   kaynakRotaMetni,
   sehirEslesmesi,
@@ -175,14 +173,6 @@ beforeEach(() => {
 const kartlar = () => screen.queryAllByTestId(/^hazir-kart-/).map((k) => k.props.testID as string);
 
 describe('#574 saf yardımcılar', () => {
-  it('KK2: gün süzgeçleri gün sayısıyla, diğerleri amaçlarla süzer; sıra korunur', () => {
-    expect(geziSuz(mockGeziler, { gun: 'iki', amac: null }).map((g) => g.id)).toEqual(['urla', 'esk2']);
-    expect(geziSuz(mockGeziler, { gun: 'ucBes', amac: null }).map((g) => g.id)).toEqual(['esk3', 'bolu']);
-    expect(geziSuz(mockGeziler, { gun: null, amac: 'kultur_tarih' }).map((g) => g.id)).toEqual(['esk3', 'esk2']);
-    expect(geziSuz(mockGeziler, { gun: 'iki', amac: 'lezzet' }).map((g) => g.id)).toEqual(['urla', 'esk2']);
-    expect(geziSuz(mockGeziler, { gun: null, amac: null })).toHaveLength(4);
-  });
-
   it('KK3: şehir aksansız ve harf harf bulunur; o şehrin gezileri ve arkadaş rotaları', () => {
     // Tam eşleşme (aksansız) şehri verir; önek yalnız listeyi süzer, şehir adı vermez.
     expect(sehirEslesmesi('Eskisehir', mockSehirListesi).tam?.id).toBe('s-esk');
@@ -197,16 +187,7 @@ describe('#574 saf yardımcılar', () => {
     expect(arkadasRotalari(p, '', undefined)).toHaveLength(2);
   });
 
-  it('KK4: yüzler yalnız o geziyi seyahatine almış arkadaşlardan (adı ve şehri aynı paylaşım); kişi başına bir kez', () => {
-    const p = [
-      paylasim('p1', 'u-ayse', 'Ayşe Yılmaz', 'İzmir', 'Urla bağ rotası'),
-      paylasim('p2', 'u-mert', 'Mert', 'Izmir', 'urla bag rotasi'),
-      paylasim('p3', 'u-ayse', 'Ayşe Yılmaz', 'İzmir', 'Urla bağ rotası'),
-      paylasim('p4', 'u-deniz', 'Deniz', 'Bolu', 'Urla bağ rotası'),
-      paylasim('p5', 'u-can', 'Can', 'İzmir', 'İzmir gezisi'),
-    ];
-    expect(gidenArkadaslar(mockGeziler[0], p).map((g) => g.ad)).toEqual(['Ayşe', 'Mert']);
-    expect(gidenArkadaslar(mockGeziler[1], p)).toEqual([]);
+  it('KK4: "… bu rotayla gitti" metni (davet ve uygulama içi bildirimde de kullanılır)', () => {
     expect(gittiMetni(['Mert'])).toBe('Mert bu rotayla gitti');
     expect(gittiMetni(['Ayşe', 'Mert'])).toBe('Ayşe ve Mert bu rotayla gitti');
     expect(gittiMetni(['Ayşe', 'Mert', 'Can', 'Su'])).toBe('Ayşe, Mert ve 2 kişi daha bu rotayla gitti');

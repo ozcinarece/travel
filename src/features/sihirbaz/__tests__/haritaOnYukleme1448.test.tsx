@@ -85,7 +85,6 @@ jest.mock('@/components/harita/haritaOnYukleme', () => {
   return { HaritaOnYukleme: () => <V testID="harita-on-yukleme" /> };
 });
 jest.mock('@/components/mekan/MekanPaneli', () => ({ MekanPaneli: () => null }));
-jest.mock('@/components/sihirbaz/AdimIlOnerileri', () => ({ AdimIlOnerileri: () => null }));
 jest.mock('@/components/sihirbaz/AdimOnerilenler', () => ({ AdimOnerilenler: () => null }));
 jest.mock('@/components/sihirbaz/PlanCubugu', () => ({ PlanCubugu: () => null }));
 jest.mock('@/components/sihirbaz/AdimNereye', () => {

@@ -65,7 +65,9 @@ type Props = {
   kilitli?: boolean;
 };
 
-export function AdimTripmateOnerileri({ seyahat, yerler, havuz, onHata, onAc, listeHazir = true, kilitli = false }: Props) {
+export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, onAc, listeHazir = true, kilitli = false }: Props) {
+  // #846 KK6 · #1546: kimliksiz satır seçilemez, listede ve sayılarda yok (Nereye'deki "İl · N öneri" ile aynı sayı).
+  const yerler = useMemo(() => hepsi.filter((y) => !!y.place_id), [hepsi]);
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const sekmeler = useMemo(() => tmSekmeleri(yerler), [yerler]);
   // Liste değişip seçili kategori boşalırsa "Hepsi"ye dönülür (boş sekme gösterilmez).
