@@ -1185,6 +1185,84 @@
       "kendim": "Planımı kendim yapacağım",
       "yukleniyor": "İl tanıtımı yükleniyor"
     },
+    "kur": {
+      "ilgi": {
+        "baslik": "{ilde} neler görmek istersin?",
+        "baslikEksiz": "{il} için neler görmek istersin?",
+        "alt": "Birden çok seçebilirsin. Seçenekler {ilde}ki önerilerimizden geliyor.",
+        "altEksiz": "Birden çok seçebilirsin. Seçenekler {il} için önerilerimizden geliyor.",
+        "yerSayisi": "{n} yer",
+        "bos": "{il} için ilgi alanları henüz hazır değil. Devam et; planını önerilerden birlikte kurarız.",
+        "yukleniyor": "İlgi alanları yükleniyor",
+        "secilen": "{n} ilgi alanı seçtin",
+        "secilenYok": "En az birini seç"
+      },
+      "tempo": {
+        "baslik": "Gezin hangi tempoda olsun?",
+        "alt": "Günde kaç yer gezeceğini ve molaları buna göre ayarlarız.",
+        "onerilen": "önerilen",
+        "sakin": {
+          "ad": "Sakin",
+          "buyuk": "SAKİN",
+          "alt": "Günde 3–4 yer · geç başlangıç · uzun molalar"
+        },
+        "dengeli": {
+          "ad": "Dengeli",
+          "buyuk": "DENGELİ",
+          "alt": "Günde 5–6 yer · öğlen ve ikindi molası"
+        },
+        "yogun": {
+          "ad": "Yoğun",
+          "buyuk": "YOĞUN",
+          "alt": "Günde 7+ yer · erken başlangıç · kısa molalar"
+        },
+        "molaBaslik": "MOLA VERMEK İSTER MİSİN?",
+        "mola": {
+          "kahve": "☕ Kahve molası",
+          "tatli": "🍰 Tatlı molası",
+          "cay_bahcesi": "🫖 Çay bahçesi",
+          "uzun_kahvalti": "🥐 Uzun kahvaltı"
+        },
+        "ornekBaslik": "ÖRNEK GÜN · {tempo}",
+        "ornekMola": {
+          "kahve": "☕ kahve molası",
+          "tatli": "🍰 tatlı molası",
+          "cay_bahcesi": "🫖 çay bahçesinde mola",
+          "uzun_kahvalti": "🥐 uzun kahvaltı"
+        },
+        "ozet": "{tempo} · {n} mola",
+        "ozetMolasiz": "{tempo} · molasız"
+      },
+      "otel": {
+        "baslik": "Otelini nasıl istersin?",
+        "alt": "Birden çok seçebilirsin. Planı otele göre kuracağız.",
+        "etiket": {
+          "butce_dostu": "Bütçe dostu",
+          "luks": "Lüks",
+          "kahvalti_dahil": "Kahvaltı dahil",
+          "sehir_merkezi": "Şehir merkezinde",
+          "gol_manzarali": "Göl manzaralı",
+          "aileye_uygun": "Aileye uygun",
+          "otoparkli": "Otoparklı",
+          "butik": "Butik"
+        },
+        "usBaslik": "NEREDE KALMAK İSTERSİN?",
+        "us": {
+          "merkez": {
+            "ad": "{il} merkez",
+            "alt": "Günler merkezden başlar"
+          },
+          "otelim_var": {
+            "ad": "Otelim var",
+            "alt": "Adresini sonra eklersin"
+          }
+        },
+        "dugme": "Planımı hazırla",
+        "ozet": "{il} · {gun} gün · {n} ilgi alanı",
+        "ozetIlgisiz": "{il} · {gun} gün",
+        "hata": "Planın hazırlanamadı. Tekrar dene."
+      }
+    },
     "kapat": "Kapat",
     "sayac": "{n}/{toplam}"
   },

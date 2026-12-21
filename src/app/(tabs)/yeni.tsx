@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, BackHandler, Linking, StyleSheet, Text, View 
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani, type KendiRotaGirisi } from '@/components/geziKur/GeziKurEkrani';
+import { AdimIlgi, AdimOtel, AdimTempo, SoruDugmesi, tempoOzeti } from '@/components/geziKur/KurSorulari';
 import { IlTanitimKapisi } from '@/components/geziKur/IlTanitimSayfasi';
 import { HaritaOnYukleme } from '@/components/harita/haritaOnYukleme';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
@@ -18,8 +19,9 @@ import { Buton } from '@/components/ui/Buton';
 import { davetHataMetni, useDavetGonder } from '@/features/davet/uygulamaIci';
 import { aramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
+import { degistir, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, useIlgiAlanlari, useKurTercihleriKaydet, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
-import { ilEslesmesi, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilEslesmesi, ilYeriEklemeMekani, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { ILLER } from '@/features/icerik/ilTablosu';
 import { icerikPlaceId, olayYaz, sehirEslestir, useSehirler, useYerlerIle } from '@/features/icerik/sorgular';
 import { useYerleriEkle } from '@/features/icerik/yerEkle';
@@ -30,7 +32,7 @@ import { seyahatiKopyala, useIcerikSehirSecimi, useTekrarKaynagi, yeniGirisNo } 
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { gunDolulugu, secimOzeti } from '@/features/sihirbaz/planKur';
 import { planiHesapla, usePlaniUygula, usePlanOnizlemeOnceligi } from '@/features/sihirbaz/planUygula';
-import { oncekiAdim, seyahatAdiOner, sonrakiAdim, TARIH_EN_COK_GUN, type Adim, type Aralik } from '@/features/sihirbaz/sihirbaz';
+import { ADIMLAR, oncekiAdim, seyahatAdiOner, sonrakiAdim, TARIH_EN_COK_GUN, TM_ADIMLARI, type Adim, type Aralik } from '@/features/sihirbaz/sihirbaz';
 import { gunSayisiSinirla, secimGunSayisi, sehirDegisti, tarihDegisti, tarihSecimi, tarihsizGunleriKur, TARIHSIZ_VARSAYILAN, useTaslakSehri, useTaslakTarihi } from '@/features/sihirbaz/taslak';
 import type { HafifYer } from '@/features/yerler/api';
 import { etiketIlAdi } from '@/features/yerler/haritaV24';
@@ -61,7 +63,11 @@ type YeniGirisi = {
 };
 
 /** Sihirbazın girişi: URL parametreleri ya da #1058 Nereye listesinde Google'da çözülmüş şehir (`secim`, tarih adımından). */
-type SihirbazGirisi = YeniGirisi & { secim?: SehirSecimi };
+type SihirbazGirisi = YeniGirisi & {
+  secim?: SehirSecimi;
+  /** #1573: il tanıtımında "Planımı Tripmate hazırlasın" (ilin slug'ı) → 4 soru (ilgi alanları, tempo, Ne zaman, otel). */
+  tripmate?: string;
+};
 
 /**
  * #574 Gezi oluşturma v11 (KK1): "Yeni gezi oluştur" (ana sayfa), Gezilerim'deki "+" ve ana sayfa aramasından şehirle gelen
@@ -101,8 +107,8 @@ export default function YeniEkrani() {
     if (il) return setTanitim({ il, g, arkadas });
     sihirbaziAc(g, arkadas);
   };
-  const sihirbaziAc = (g: KendiRotaGirisi, arkadas?: string) => {
-    const ek = arkadas ? { arkadas } : {};
+  const sihirbaziAc = (g: KendiRotaGirisi, arkadas?: string, tripmate?: string) => {
+    const ek = { ...(arkadas ? { arkadas } : {}), ...(tripmate ? { tripmate } : {}) };
     if (g === null) return setKendi(ek);
     if ('sehirId' in g) return setKendi({ sehir: g.sehirId, adim: 'nezaman', n: yeniGirisNo(), ...ek });
     // #1058 KK2: Nereye listesinde seçilen şehir (rehberli değil) → doğrudan tarih adımı.
@@ -110,11 +116,11 @@ export default function YeniEkrani() {
     setKendi({ metin: g.metin, n: yeniGirisNo(), ...ek });
   };
   // Sihirbaz açıkken "Nasıl bir gezi?" gizli ama kurulu kalır: 1. adımdan geri dönünce yazılan şehir ve süzgeçler yerinde.
-  // Tanıtımdan iki yol: "Kendim" → Ne zaman → öneriler (P1). "Tripmate hazırlasın"ın soruları (#1573 P3) gelene kadar aynı yol.
-  const tanitimdanDevam = () => {
+  // Tanıtımdan iki yol: "Kendim" → Ne zaman → öneriler (P1); "Tripmate hazırlasın" → 4 soru (#1573 P3), ilk sorudan geri tanıtıma.
+  const tanitimdanDevam = (tripmate: boolean) => {
     if (!tanitim) return;
     // Tanıtım kalır (sihirbazın altında, gizli): Ne zaman'dan geri tanıtıma döner. Atlanan tanıtım (veri yok) kalmaz: geri Nereye'ye.
-    sihirbaziAc(tanitim.g, tanitim.arkadas);
+    sihirbaziAc(tanitim.g, tanitim.arkadas, tripmate ? tanitim.il : undefined);
   };
   const tanitimAtlandi = () => {
     if (!tanitim) return;
@@ -126,7 +132,7 @@ export default function YeniEkrani() {
       <View style={{ flex: 1, display: kendi || tanitim ? 'none' : 'flex' }}>
         <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y, giris.x, giris.g)} onKendiRota={kendiRota} />
       </View>
-      {tanitim && !kendi ? <IlTanitimKapisi key={tanitim.il} il={tanitim.il} onGeri={() => setTanitim(null)} onTripmate={tanitimdanDevam} onKendim={tanitimdanDevam} onAtla={tanitimAtlandi} /> : null}
+      {tanitim && !kendi ? <IlTanitimKapisi key={tanitim.il} il={tanitim.il} onGeri={() => setTanitim(null)} onTripmate={() => tanitimdanDevam(true)} onKendim={() => tanitimdanDevam(false)} onAtla={tanitimAtlandi} /> : null}
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
     </>
   );
@@ -157,6 +163,16 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   const [kuruluyor, setKuruluyor] = useState(false);
   const kuruluyorRef = useRef(false);
   const [tripId, setTripId] = useState<string | null>(null);
+  // #1573: "Tripmate hazırlasın" cevapları (yerelde; "Planımı hazırla"da seyahate yazılır). Geri dönüp ileri gelince aynı kalır.
+  const [tercih, setTercih] = useState<KurTercihleri>(() => varsayilanTercihler(giris.tripmate ?? ''));
+  // İlgi alanlarından listeye eklenecek yer çıkmadıysa bugünkü öneriler adımına geçilir (3 adımlı dizi).
+  const [tmOneriye, setTmOneriye] = useState(false);
+  const tmAkis = !!giris.tripmate && !tmOneriye;
+  const dizi = tmAkis ? TM_ADIMLARI : ADIMLAR;
+  const ilgiAlanlari = useIlgiAlanlari(giris.tripmate);
+  const tercihKaydet = useKurTercihleriKaydet();
+  const [hazirlaniyor, setHazirlaniyor] = useState(false);
+  const hazirlaRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (!tripId) baslangicAni.current = Date.now();
@@ -228,6 +244,8 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
       setTarihsizGun(null);
       setHata(null);
       kimlerle.sifirla(giris.arkadas);
+      setTercih(varsayilanTercihler(giris.tripmate ?? ''));
+      setTmOneriye(false);
       if (tekrarKaynagi.data && giris.tekrar) {
         setSehir(tekrarKaynagi.data.sehir);
         setAd(tekrarKaynagi.data.ad);
@@ -237,14 +255,14 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         setSehir(girisSehri.data);
         setAd(null);
         setGirisPlani({ tur: 'yerler', sehirId: girisSehri.data.place_id });
-        // #574 KK1: "Kendi rotanı kur" şehir dolu, 2. adımdan açar.
-        setAdim(giris.adim === 'nezaman' ? 'nezaman' : 'nereye');
+        // #574 KK1: "Kendi rotanı kur" şehir dolu, 2. adımdan açar. #1573: "Tripmate hazırlasın" ilk sorudan.
+        setAdim(giris.tripmate ? 'ilgi' : giris.adim === 'nezaman' ? 'nezaman' : 'nereye');
       } else if (giris.secim) {
         // #1058 KK2: Nereye listesinde seçilen şehir; sihirbaz tarih adımından açılır (1. adımda şehir seçili, ✕ ile değişir).
         setSehir(giris.secim);
         setAd(null);
         setGirisPlani(null);
-        setAdim('nezaman');
+        setAdim(giris.tripmate ? 'ilgi' : 'nezaman');
       } else if (giris.metin) {
         setSehir(null);
         setAd(null);
@@ -276,7 +294,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         }
       : null;
 
-  const kayitSuruyor = kuruluyor || taslakTarihi.isPending || taslakSehri.isPending || adKaydet.isPending || planUygula.isPending;
+  const kayitSuruyor = hazirlaniyor || kuruluyor || taslakTarihi.isPending || taslakSehri.isPending || adKaydet.isPending || planUygula.isPending;
 
   // #581 KK4: Android geri tuşu sihirbazda bir önceki adıma döner (1. adımda sistem davranışı).
   const haritaGeri = useRef<(() => boolean) | null>(null);
@@ -298,7 +316,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         // #920 KK5: "Neleri görmek istersin?" adımında önce alt sayfa: yer kartı kapanır ya da sayfa kısaya iner. Tek dinleyici
         // (bu) sorar; dinleyici yeniden kaydolsa da (ör. panel kapanınca) sıra bozulmaz.
         if (haritaGeri.current?.()) return true;
-        const o = oncekiAdim(adim);
+        const o = oncekiAdim(adim, dizi);
         if (!o) {
           if (!onCik) return false;
           onCik();
@@ -310,13 +328,13 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
       });
       return () => abonelik.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [adim, panel, sehirOnayi, kayitSuruyor, seyahat.data, onCik]),
+    }, [adim, panel, sehirOnayi, kayitSuruyor, seyahat.data, onCik, dizi]),
   );
 
   const geri = () => {
     if (kayitSuruyor) return;
     setHata(null);
-    const o = oncekiAdim(adim);
+    const o = oncekiAdim(adim, dizi);
     if (o) setAdim(o);
     else if (onCik) onCik();
     else if (router.canGoBack()) router.back();
@@ -324,7 +342,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   };
   const ileri = () => {
     setHata(null);
-    const n = sonrakiAdim(adim);
+    const n = sonrakiAdim(adim, dizi);
     if (n) setAdim(n);
   };
 
@@ -520,7 +538,8 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         return;
       }
       if (sonuc === 'tamam') setGirisPlani(null);
-      setAdim('onerilenler');
+      // #1573: "Tripmate hazırlasın"da Ne zaman'dan sonra otel sorusu.
+      setAdim(sonrakiAdim('nezaman', dizi) ?? 'onerilenler');
     } catch {
       setHata(t('sihirbaz.nezaman.hata'));
     } finally {
@@ -547,6 +566,47 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
       router.replace({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: tripId, planKuruldu: '1' } });
     } catch {
       setHata(t('sihirbaz.onerilenler.planHata'));
+    }
+  };
+
+  // #1573 KK4: "Planımı hazırla" — cevaplar seyahate yazılır; gezi yaratıcı (#1570) gelene kadar bugünkü kurucu: seçilen ilgi
+  // alanlarının "Mutlaka" yerleri listeye (il listesinden ekleme ile aynı yol, `rehber` kaynağı), sonra "Planı kur" ile aynı dağıtım
+  // ve Program. Listeye yer çıkmadıysa (ilgi alanı verisi yok, kimliksiz yer) bugünkü öneriler adımı açılır.
+  const planimiHazirla = async () => {
+    if (!tripId || !giris.tripmate || hazirlaRef.current) return;
+    hazirlaRef.current = true;
+    setHazirlaniyor(true);
+    setHata(null);
+    try {
+      await tercihKaydet.mutateAsync({ seyahatId: tripId, tercih });
+      const yerler = mutlakaYerleri(ilgiAlanlari.data ?? [], tercih.ilgi_alanlari);
+      const once = await mekanlar.refetch();
+      const listede = new Set((once.data ?? []).map((m) => m.place_id));
+      for (const [i, y] of yerler.entries()) {
+        if (y.place_id && listede.has(y.place_id)) continue;
+        const m = await ilYeriEklemeMekani(ilgiYeriIlYeri(y, i)).catch(() => null);
+        if (!m || listede.has(m.place_id)) continue;
+        await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak: 'rehber', yerId: null });
+        listede.add(m.place_id);
+      }
+      const [mk, gn, dr] = await Promise.all([mekanlar.refetch(), gunler.refetch(), duraklar.refetch()]);
+      if (!mk.data?.length) {
+        setTmOneriye(true);
+        setAdim('onerilenler');
+        return;
+      }
+      if (!gn.data || !dr.data) throw new Error('veri yok');
+      const plan = await planUygula.mutateAsync({ mekanlar: mk.data, gunler: gn.data, duraklar: dr.data });
+      const atanan = plan.gunler.reduce((t0, g) => t0 + g.mekanlar.length, 0);
+      const doluGun = plan.gunler.filter((g) => g.mekanlar.length > 0).length;
+      olayYaz('sihirbaz_bitti', tripId, { mekan: mk.data.length, tripmate: true });
+      olayYaz('plan_kuruldu', tripId, { mekan: atanan, gun: doluGun, atanmamis: plan.atanmamis.length, bolge: plan.bolgeSayisi, sure_sn: Math.round((Date.now() - baslangicAni.current) / 1000), tripmate: true });
+      router.replace({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: tripId, planKuruldu: '1' } });
+    } catch {
+      setHata(t('sihirbaz.kur.otel.hata'));
+    } finally {
+      hazirlaRef.current = false;
+      setHazirlaniyor(false);
     }
   };
 
@@ -587,6 +647,86 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
       </AdimKabugu>
     );
   }
+  // #1573 Kur v52 P3: "Tripmate hazırlasın" soruları (kanvas `Kur_v52_Soru1`, `Kur_v52_SoruTempo`, `Kur_v52_Soru3`).
+  const tmIlAdi = giris.tripmate ? (ILLER[giris.tripmate] ?? sehir?.ad ?? '') : '';
+  const tmIlBulunma = tmIlAdi ? bulunmaEkli(tmIlAdi) : null;
+  if (adim === 'ilgi') {
+    const alanlar = ilgiAlanlari.data ?? [];
+    const secilen = tercih.ilgi_alanlari.filter((id) => alanlar.some((a) => a.id === id));
+    return (
+      <AdimKabugu
+        adim={adim}
+        adimlar={TM_ADIMLARI}
+        baslik={tmIlBulunma ? t('sihirbaz.kur.ilgi.baslik', { ilde: tmIlBulunma }) : t('sihirbaz.kur.ilgi.baslikEksiz', { il: tmIlAdi })}
+        alt={tmIlBulunma ? t('sihirbaz.kur.ilgi.alt', { ilde: tmIlBulunma }) : t('sihirbaz.kur.ilgi.altEksiz', { il: tmIlAdi })}
+        onGeri={geri}
+        hata={hata}
+        altIcerik={
+          <SoruDugmesi
+            baslik={t('sihirbaz.devam')}
+            ozet={alanlar.length ? (secilen.length ? t('sihirbaz.kur.ilgi.secilen', { n: secilen.length }) : t('sihirbaz.kur.ilgi.secilenYok')) : undefined}
+            pasif={ilgiAlanlari.isPending || (alanlar.length > 0 && secilen.length === 0)}
+            onPress={ileri}
+            testID="kur-ilgi-devam"
+          />
+        }>
+        <AdimIlgi alanlar={alanlar} yukleniyor={ilgiAlanlari.isPending} secilen={secilen} onDegistir={(id) => setTercih((x) => ({ ...x, ilgi_alanlari: degistir(x.ilgi_alanlari, id) }))} il={tmIlAdi} />
+      </AdimKabugu>
+    );
+  }
+  if (adim === 'tempo') {
+    const alanlar = ilgiAlanlari.data ?? [];
+    return (
+      <AdimKabugu
+        adim={adim}
+        adimlar={TM_ADIMLARI}
+        baslik={t('sihirbaz.kur.tempo.baslik')}
+        alt={t('sihirbaz.kur.tempo.alt')}
+        onGeri={geri}
+        hata={hata}
+        altIcerik={<SoruDugmesi baslik={t('sihirbaz.devam')} ozet={tempoOzeti(tercih.tempo, tercih.molalar)} onPress={ileri} testID="kur-tempo-devam" />}>
+        <AdimTempo
+          tempo={tercih.tempo}
+          onTempo={(tempo) => setTercih((x) => ({ ...x, tempo }))}
+          molalar={tercih.molalar}
+          onMola={(m) => setTercih((x) => ({ ...x, molalar: degistir(x.molalar, m) }))}
+          ornek={ornekGun(alanlar, tercih.ilgi_alanlari, tercih.tempo, tercih.molalar)}
+        />
+      </AdimKabugu>
+    );
+  }
+  if (adim === 'otel') {
+    const n = tercih.ilgi_alanlari.filter((id) => (ilgiAlanlari.data ?? []).some((a) => a.id === id)).length;
+    const gun = gunler.data?.length ?? 0;
+    return (
+      <AdimKabugu
+        adim={adim}
+        adimlar={TM_ADIMLARI}
+        baslik={t('sihirbaz.kur.otel.baslik')}
+        alt={t('sihirbaz.kur.otel.alt')}
+        onGeri={geri}
+        geriPasif={kayitSuruyor}
+        hata={hata}
+        altIcerik={
+          <SoruDugmesi
+            baslik={t('sihirbaz.kur.otel.dugme')}
+            ozet={n ? t('sihirbaz.kur.otel.ozet', { il: tmIlAdi, gun, n }) : t('sihirbaz.kur.otel.ozetIlgisiz', { il: tmIlAdi, gun })}
+            pasif={!tripId || !gunler.data}
+            yukleniyor={hazirlaniyor}
+            onPress={() => void planimiHazirla()}
+            testID="kur-planimi-hazirla"
+          />
+        }>
+        <AdimOtel
+          otel={tercih.otel}
+          onOtel={(x) => setTercih((o) => ({ ...o, otel: degistir(o.otel, x) }))}
+          us={tercih.us}
+          onUs={(us) => setTercih((o) => ({ ...o, us }))}
+          il={tmIlAdi}
+        />
+      </AdimKabugu>
+    );
+  }
   if (adim === 'nereye') {
     return (
       <>
@@ -601,6 +741,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
     return (
       <AdimKabugu
         adim={adim}
+        adimlar={tmAkis ? TM_ADIMLARI : undefined}
         baslik={t('sihirbaz.nezaman.belliMi')}
         alt={seyahat.data ? (seyahat.data.name ?? seyahat.data.city_label) : (ad ?? onerilenAd)}
         onGeri={geri} geriPasif={kayitSuruyor}

@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Buton } from '@/components/ui/Buton';
 import { Ikon } from '@/components/ui/Ikon';
-import { ADIMLAR, adimIndeksi, type Adim } from '@/features/sihirbaz/sihirbaz';
+import { ADIMLAR, adimIndeksi, type Adim, type AdimDizisi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { anaV5, baslikStili, bosluk, minDokunma, renk, yazi } from '@/theme';
 
@@ -33,23 +33,27 @@ type Props = {
   kaydirmasiz?: boolean;
   /** #1571 KK3: başlığın üstünde rozet ("TRIPMATE ÖNERİLERİ"). */
   rozet?: ReactNode;
+  /** #1573: adım dizisi (noktalar ve "n/4" sayacı); "Tripmate hazırlasın" yolunda ilk adımda da geri oku (tanıtıma döner). */
+  adimlar?: AdimDizisi;
 };
 
-export function AdimKabugu({ adim, baslik, alt, onGeri, geriPasif, children, devam, atla, altIcerik, hata, kaydirmasiz, altNot, rozet }: Props) {
-  const aktif = adimIndeksi(adim);
+export function AdimKabugu({ adim, baslik, alt, onGeri, geriPasif, children, devam, atla, altIcerik, hata, kaydirmasiz, altNot, rozet, adimlar }: Props) {
+  const dizi = adimlar ?? ADIMLAR;
+  const aktif = adimIndeksi(adim, dizi);
+  const kapat = aktif === 0 && !adimlar;
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.ust}>
-          <Pressable accessibilityRole="button" accessibilityLabel={aktif === 0 ? t('sihirbaz.kapat') : t('sihirbaz.geri')} accessibilityState={{ disabled: !!geriPasif }} disabled={!!geriPasif} onPress={onGeri} hitSlop={8} style={[s.geri, geriPasif && s.geriPasif]}>
-            {aktif === 0 ? <Text style={s.kapat}>×</Text> : <Ikon ad="geri" boyut={22} renk={renk.metin} kalinlik={2.4} />}
+          <Pressable accessibilityRole="button" accessibilityLabel={kapat ? t('sihirbaz.kapat') : t('sihirbaz.geri')} accessibilityState={{ disabled: !!geriPasif }} disabled={!!geriPasif} onPress={onGeri} hitSlop={8} style={[s.geri, geriPasif && s.geriPasif]}>
+            {kapat ? <Text style={s.kapat}>×</Text> : <Ikon ad="geri" boyut={22} renk={renk.metin} kalinlik={2.4} />}
           </Pressable>
           <View style={s.noktalar} accessibilityLabel={t('sihirbaz.adim', { n: aktif + 1 })}>
-            {ADIMLAR.map((a, i) => (
+            {dizi.map((a, i) => (
               <View key={a} style={[s.nokta, i === aktif && s.noktaAktif, i < aktif && s.noktaGecildi]} />
             ))}
           </View>
-          <Text style={s.sayac}>{t('sihirbaz.sayac', { n: aktif + 1, toplam: ADIMLAR.length })}</Text>
+          <Text style={s.sayac}>{t('sihirbaz.sayac', { n: aktif + 1, toplam: dizi.length })}</Text>
         </View>
         <View style={s.basliklar}>
           {rozet}

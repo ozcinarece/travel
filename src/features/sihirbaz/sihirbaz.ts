@@ -4,15 +4,21 @@ import type { Gun, SehirSecimi } from '@/lib/tipler';
 
 // #139 KK1: 3 adım — Nereye → Ne zaman → Neleri görmek istersin. Otel Program'a, davet Plan hazır'a taşındı.
 export const ADIMLAR = ['nereye', 'nezaman', 'onerilenler'] as const;
-export type Adim = (typeof ADIMLAR)[number];
+/**
+ * #1573 Kur v52 P3 (kanvas `Kur_v52_Soru1` → `Kur_v52_SoruTempo` → `Kur_v52_Soru2` → `Kur_v52_Soru3`): "Planımı Tripmate
+ * hazırlasın" yolu 4 adım — ilgi alanları, tempo ve molalar, Ne zaman, otel; sonra "Planımı hazırla".
+ */
+export const TM_ADIMLARI = ['ilgi', 'tempo', 'nezaman', 'otel'] as const;
+export type Adim = (typeof ADIMLAR)[number] | (typeof TM_ADIMLARI)[number];
+export type AdimDizisi = readonly Adim[];
 
-export function sonrakiAdim(a: Adim): Adim | null {
-  const i = ADIMLAR.indexOf(a);
-  return ADIMLAR[i + 1] ?? null;
+export function sonrakiAdim(a: Adim, dizi: AdimDizisi = ADIMLAR): Adim | null {
+  const i = dizi.indexOf(a);
+  return i < 0 ? null : (dizi[i + 1] ?? null);
 }
-export function oncekiAdim(a: Adim): Adim | null {
-  const i = ADIMLAR.indexOf(a);
-  return i > 0 ? ADIMLAR[i - 1] : null;
+export function oncekiAdim(a: Adim, dizi: AdimDizisi = ADIMLAR): Adim | null {
+  const i = dizi.indexOf(a);
+  return i > 0 ? dizi[i - 1] : null;
 }
 
 /** KK2: "Eskişehir Gezisi"; iki şehirde "Eskişehir – Bursa Gezisi". Boş listede boş. */
@@ -114,8 +120,8 @@ export function geceninOteli(gece: Gece): string | null {
 }
 
 /** KK1 ilerleme: 5 nokta, aktif uzun. */
-export function adimIndeksi(a: Adim): number {
-  return ADIMLAR.indexOf(a);
+export function adimIndeksi(a: Adim, dizi: AdimDizisi = ADIMLAR): number {
+  return dizi.indexOf(a);
 }
 
 const OTUZ_GUN_MS = 30 * 24 * 60 * 60 * 1000;
