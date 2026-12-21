@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, BackHandler, Linking, StyleSheet, Text, View 
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani, type KendiRotaGirisi } from '@/components/geziKur/GeziKurEkrani';
+import { IlTanitimKapisi } from '@/components/geziKur/IlTanitimSayfasi';
 import { HaritaOnYukleme } from '@/components/harita/haritaOnYukleme';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { AdimKabugu } from '@/components/sihirbaz/AdimKabugu';
@@ -19,6 +20,7 @@ import { aramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { ilEslesmesi, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ILLER } from '@/features/icerik/ilTablosu';
 import { icerikPlaceId, olayYaz, sehirEslestir, useSehirler, useYerlerIle } from '@/features/icerik/sorgular';
 import { useYerleriEkle } from '@/features/icerik/yerEkle';
 import { useMekanEkle, useMekanGuncelle, useMekanlar, useMekanSil } from '@/features/mekanlar/sorgular';
@@ -74,15 +76,32 @@ export default function YeniEkrani() {
   const anahtar = [giris.tekrar, giris.sehir, giris.yerler, giris.metin, giris.il, giris.arkadas, giris.n].map((x) => x ?? '').join('|');
   const [uygulanan, setUygulanan] = useState(anahtar);
   const [kendi, setKendi] = useState<SihirbazGirisi | null>(null);
+  // #1572 KK1–KK3: il seçilince "Ne zaman"dan önce ilin tanıtımı; veri yoksa sayfa atlanır (bugünkü akış).
+  const [tanitim, setTanitim] = useState<{ il: string; g: KendiRotaGirisi; arkadas?: string } | null>(null);
+  const sehirler = useSehirler();
   // Yeni parametreyle gelindiyse (sekme açık kalır) "Kendi rotanı kur"dan açılan sihirbaz kapanır.
   if (uygulanan !== anahtar) {
     setUygulanan(anahtar);
     setKendi(null);
+    setTanitim(null);
   }
   // KK-ek2: Profil'den rehberli olmayan il (`metin` + `il`) Nereye'de aranmış gelir; ana sayfa metin araması (`il` yok) KK1 gereği
   // "Nasıl bir gezi?"yi kutu dolu açar.
   if (giris.tekrar || giris.yerler || (giris.metin && giris.il)) return <Sihirbaz giris={giris} />;
+  const tanitimIli = (g: KendiRotaGirisi): string | null => {
+    if (!g) return null;
+    if ('sehirId' in g) {
+      const slug = sehirler.data?.find((x) => x.id === g.sehirId)?.slug;
+      return slug && ILLER[slug] ? slug : null;
+    }
+    return 'secim' in g ? (g.il ?? null) : null;
+  };
   const kendiRota = (g: KendiRotaGirisi, arkadas?: string) => {
+    const il = tanitimIli(g);
+    if (il) return setTanitim({ il, g, arkadas });
+    sihirbaziAc(g, arkadas);
+  };
+  const sihirbaziAc = (g: KendiRotaGirisi, arkadas?: string) => {
     const ek = arkadas ? { arkadas } : {};
     if (g === null) return setKendi(ek);
     if ('sehirId' in g) return setKendi({ sehir: g.sehirId, adim: 'nezaman', n: yeniGirisNo(), ...ek });
@@ -91,11 +110,23 @@ export default function YeniEkrani() {
     setKendi({ metin: g.metin, n: yeniGirisNo(), ...ek });
   };
   // Sihirbaz açıkken "Nasıl bir gezi?" gizli ama kurulu kalır: 1. adımdan geri dönünce yazılan şehir ve süzgeçler yerinde.
+  // Tanıtımdan iki yol: "Kendim" → Ne zaman → öneriler (P1). "Tripmate hazırlasın"ın soruları (#1573 P3) gelene kadar aynı yol.
+  const tanitimdanDevam = () => {
+    if (!tanitim) return;
+    // Tanıtım kalır (sihirbazın altında, gizli): Ne zaman'dan geri tanıtıma döner. Atlanan tanıtım (veri yok) kalmaz: geri Nereye'ye.
+    sihirbaziAc(tanitim.g, tanitim.arkadas);
+  };
+  const tanitimAtlandi = () => {
+    if (!tanitim) return;
+    setTanitim(null);
+    sihirbaziAc(tanitim.g, tanitim.arkadas);
+  };
   return (
     <>
-      <View style={{ flex: 1, display: kendi ? 'none' : 'flex' }}>
+      <View style={{ flex: 1, display: kendi || tanitim ? 'none' : 'flex' }}>
         <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y, giris.x, giris.g)} onKendiRota={kendiRota} />
       </View>
+      {tanitim && !kendi ? <IlTanitimKapisi key={tanitim.il} il={tanitim.il} onGeri={() => setTanitim(null)} onTripmate={tanitimdanDevam} onKendim={tanitimdanDevam} onAtla={tanitimAtlandi} /> : null}
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
     </>
   );

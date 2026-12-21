@@ -1169,6 +1169,22 @@
       "secilenYok": "Beğendiklerini seç",
       "ilGun": "{il} · {gun} gün"
     },
+    "ilTanitim": {
+      "idealSure": "İDEAL SÜRE",
+      "gun": "{n} gün",
+      "mevsimBaslik": "ÖNERİLEN MEVSİM",
+      "mevsim": {
+        "ilkbahar": "🌸 İlkbahar",
+        "sonbahar": "🍂 Sonbahar",
+        "kis": "❄️ Kış"
+      },
+      "havalimani": "HAVALİMANI",
+      "oneCikanlar": "ÖNE ÇIKANLAR",
+      "tripmate": "Planımı Tripmate hazırlasın",
+      "tripmateAlt": "4 kısa soru · 1 dakika",
+      "kendim": "Planımı kendim yapacağım",
+      "yukleniyor": "İl tanıtımı yükleniyor"
+    },
     "kapat": "Kapat",
     "sayac": "{n}/{toplam}"
   },
