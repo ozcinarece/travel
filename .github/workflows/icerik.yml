@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       islem:
-        description: sehirler · il (il önerileri listesi, #401) · il-kimlik (#1442 KK3d, yayındaki il listesinde yalnız place_id: yeniden bulma ya da dar yazım) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı) · yer-foto-oneri (#1318, il önerilerine Commons fotoğraf adayı)
+        description: sehirler · il (il önerileri listesi, #401) · il-kimlik (#1442 KK3d, yayındaki il listesinde yalnız place_id: yeniden bulma ya da dar yazım) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı) · yer-foto-oneri (#1318, il önerilerine Commons + Openverse fotoğraf adayı)
         required: true
         type: choice
         options: [sehirler, il, il-kimlik, osm, osm-esle, arastir, yukle, kapak-oneri, kontrol, sil, temizle, kesfet-olc, yer-foto-oneri]
@@ -75,8 +75,9 @@ jobs:
           DOSYA: ${{ inputs.dosya }}
           KAPAK_DIZIN: ${{ runner.temp }}/kapak
         run: node scripts/icerik/kapak-indir.mjs
-      # #1318: yer fotoğrafı adayları aynı üç adımla. (a) Commons'ta arar (OSM konumuna ≤ 300 m ve adla), lisansı uygun
-      # olanları indirir; (b) ≤ 1200 px WebP; (c) Hat bilgiyi Commons'tan yeniden alır, yer başına en çok 3'ünü kovaya koyar.
+      # #1318: yer fotoğrafı adayları aynı üç adımla. (a) Commons'ta arar (OSM konumuna ≤ 300 m ve adla) ve #1574 B2c:
+      # Openverse'te yalnız adla (konum gönderilmez; yalnız Flickr, indirme yalnız live|farmN.staticflickr.com), lisansı
+      # uygun olanları indirir; (b) ≤ 1200 px WebP; (c) Hat bilgiyi iki kaynaktan yeniden alır, yer başına en çok 3'ünü koyar.
       - name: Yer fotoğrafı · ara ve indir (secret yok)
         if: inputs.islem == 'yer-foto-oneri' && !inputs.kuru
         env:

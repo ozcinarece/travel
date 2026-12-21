@@ -208,7 +208,7 @@ describe('manifest ve seçim (KK1–KK2)', () => {
 
   it('manifest yalnız inen başlıkları taşır; bozuk ya da başka ilin listesi reddedilir', () => {
     const m = manifest('bolu', yerler.slice(0, 1), new Set(['File:A1.jpg', 'File:A3.jpg']));
-    expect(m).toEqual({ il_slug: 'bolu', yerler: [{ sira: 1, ad: 'Abant Gölü', osm: 'node/1', basliklar: ['File:A1.jpg', 'File:A3.jpg'] }] });
+    expect(m).toEqual({ il_slug: 'bolu', yerler: [{ sira: 1, ad: 'Abant Gölü', osm: 'node/1', basliklar: ['File:A1.jpg', 'File:A3.jpg'], openverse: [] }] });
     expect(manifestDenetle(m, 'bolu')).toBeNull();
     expect(manifestDenetle(m, 'duzce')).toMatch(/bu ile ait değil/);
     expect(manifestDenetle({ ...m, yerler: [{ ...m.yerler[0], basliklar: ['https://ornek.com/x.jpg'] }] }, 'bolu')).toMatch(/bozuk başlık/);

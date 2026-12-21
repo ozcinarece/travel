@@ -1,5 +1,5 @@
 // İçerik hattı (docs/07): .github/workflows/icerik.yml'in çalıştırdığı işlemler — sehirler, il (#401 il önerileri), osm, osm-esle (#205 KK3), arastir,
-// yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı), yer-foto-oneri (#1318: il önerilerine Commons fotoğraf adayı). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
+// yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı), yer-foto-oneri (#1318: il önerilerine Commons fotoğraf adayı; #1574 B2c: ikinci kaynak Openverse). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
 // ülke kodu) eksik şehirleri bir kez doldurur (KURU=false); yeni şehirli yükleme kendi şehrini doldurur.
 // Ortam: ISLEM, DOSYA, ISTEK, KURU, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, YONETIM_URL, CIKTI (osm, arastir), GITHUB_RUN_ID;
 // yerel deneme için SUPABASE_API_URL ve SUPABASE_URL.
@@ -63,6 +63,7 @@ import {
   yerFotoYolu,
   yetimYollari,
 } from './yerFoto.mjs';
+import { havuzBirlestir, openverseAdaylariBul, openverseAyrinti } from './openverse.mjs';
 
 const ortam = process.env;
 const REF = ortam.SUPABASE_PROJECT_REF ?? '';
@@ -1059,9 +1060,19 @@ async function yerFotoOneri() {
     } catch {
       // OSM düşerse yalnız adla aranır.
     }
-    const bulunan = await adaylariBul(yerler, { il: veri.il, konumlar });
+    let bulunan = await adaylariBul(yerler, { il: veri.il, konumlar });
+    // #1574 B2c: Openverse ikinci kaynak (yalnız metinle; düşerse yalnız Commons sayılır).
+    let ovNot = '';
+    try {
+      const ov = await openverseAdaylariBul(yerler, { il: veri.il });
+      const toplam = [...ov.values()].reduce((n, l) => n + l.length, 0);
+      bulunan = bulunan.map((y) => ({ ...y, adaylar: havuzBirlestir(y.adaylar, ov.get(y.sira) ?? [], HAVUZ) }));
+      ovNot = ` · ${toplam} Openverse adayı`;
+    } catch (e) {
+      ovNot = ` · Openverse düştü (${e.message.slice(0, 60)})`;
+    }
     const satir = [
-      `KURU: ${yerler.length} yer (${kategoriler.join(', ')}) · ${bulunan.filter((y) => y.adaylar.length).length} yerde aday var · indirilmedi, yazılmadı`,
+      `KURU: ${yerler.length} yer (${kategoriler.join(', ')}) · ${bulunan.filter((y) => y.adaylar.length).length} yerde aday var${ovNot} · indirilmedi, yazılmadı`,
       ...bulunan.map((y) => `sıra ${y.sira}: ${Math.min(y.adaylar.length, 3)} aday${y.adaylar.length > 3 ? ` (havuz ${y.adaylar.length})` : ''}`),
     ];
     duyuru('notice', baslik, satir);
@@ -1087,16 +1098,29 @@ async function yerFotoOneri() {
   } catch (e) {
     throw new HatHatasi(`Commons bilgisi alınamadı (${e.message.slice(0, 120)})`);
   }
+  // #1574 B2c: Openverse adaylarının bilgisi kimlikle yeniden alınır; düşerse yalnız Commons adayları yazılır.
+  let ovBilgi = new Map();
+  const ovSorun = [];
+  try {
+    ovBilgi = await openverseAyrinti(istenen.flatMap((y) => y.openverse ?? []));
+  } catch (e) {
+    ovSorun.push(`Openverse bilgisi alınamadı (${e.message.slice(0, 120)}); yalnız Commons adayları`);
+  }
   // Yalnız WebP'si hazır adaylar (çevrilemeyenin yerine havuzdaki sıradaki gelsin; inceleme 8).
   const hazir = new Set((await readdir(path.join(dizin, 'webp')).catch(() => [])).filter((d) => d.endsWith('.webp')));
+  const hazirMi = (a) => a && hazir.has(`${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.webp`);
   const yerAdaylari = istenen.map((y) => ({
     ...y,
-    adaylar: adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter((a) => a && hazir.has(`${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.webp`))).slice(0, HAVUZ),
+    adaylar: havuzBirlestir(
+      adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter(hazirMi)),
+      (y.openverse ?? []).map((k) => ovBilgi.get(k)).filter(hazirMi),
+      HAVUZ,
+    ),
   }));
   const durum = jsonAl((await sql(`select public.icerik_yer_foto_durumu('${il}') as r`))[0].r);
   const secilen = secim(il, yerAdaylari, durum);
   const anahtar = await servisAnahtari();
-  const sorun = [];
+  const sorun = [...ovSorun];
   for (const y of secilen) {
     const konan = [];
     for (const o of y.oneriler) {

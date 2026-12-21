@@ -903,7 +903,9 @@
     },
     "kaynak": {
       "commons": "Commons",
-      "pexels": "Pexels"
+      "pexels": "Pexels",
+      "openverse": "Openverse",
+      "flickr": "Flickr"
     },
     "ara": "Ara",
     "araYerTutucu": "Yer ya da ilçe adı",
