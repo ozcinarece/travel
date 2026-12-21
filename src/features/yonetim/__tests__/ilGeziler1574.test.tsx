@@ -36,10 +36,10 @@ const ozet: IlGeziOzeti = {
   kurulan: 38,
   ortalama_gun: 2.6,
   en_cok_eklenen: [
-    { id: 'y1', ad: 'Nemrut Krater Gölü', seyahat: 12 },
-    { id: 'y2', ad: 'Ahlat Mezarlığı', seyahat: 9 },
+    { id: 'y1', ad: 'Nemrut Krater Gölü', kisi: 12 },
+    { id: 'y2', ad: 'Ahlat Mezarlığı', kisi: 9 },
   ],
-  bosluk: [{ id: 'y9', ad: 'Hizan köyleri', seyahat: 4 }],
+  bosluk: [{ id: 'y9', ad: 'Hizan köyleri', kisi: 4 }],
 };
 
 const ciz = (p: Partial<Parameters<typeof IlGeziler>[0]> = {}) =>
@@ -128,5 +128,12 @@ describe('#1574 B5 BO › İl çalışma alanı › Geziler', () => {
     expect(screen.queryByText('EN ÇOK EKLENEN YERLER')).toBeNull();
     ciz({ ozet: undefined, ozetHata: true });
     expect(screen.getByText('Özet yüklenemedi.')).toBeTruthy();
+  });
+
+  it('3\'ten az kişide sayı yerine "3\'ten az", ortalama tire', () => {
+    ciz({ ozet: { ...ozet, kurulan: null, ortalama_gun: null, bosluk: [], en_cok_eklenen: [] } });
+    const o = within(screen.getByTestId('il-gezi-ozeti'));
+    expect(o.getByText("3'ten az")).toBeTruthy();
+    expect(o.getByText('—')).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Foto } from '@/components/ui/Foto';
 import { GEZI_LISTESI, geziOlustur } from '@/features/yonetim/geziSorgulari';
@@ -67,7 +67,13 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
         <View style={s.solBaslik}>
           <Text style={s.solEtiket}>{ty('ilCalisma.geziler.baslik', { il: ilAdi }).toLocaleUpperCase('tr-TR')}</Text>
           <View style={s.sag}>
-            <IlDugme vurgu baslik={ty('ilCalisma.geziler.yeni')} devreDisi={!sehirId} onPress={() => setYollarAcik(!yollarAcik)} />
+            <IlDugme
+              vurgu
+              baslik={ty('ilCalisma.geziler.yeni')}
+              erisimEtiketi={ty(yollarAcik ? 'ilCalisma.geziler.yeniKapat' : 'ilCalisma.geziler.yeni')}
+              devreDisi={!sehirId}
+              onPress={() => setYollarAcik(!yollarAcik)}
+            />
           </View>
         </View>
         {yollarAcik ? (
@@ -81,7 +87,10 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
                 disabled={!y.acik || mesgul}
                 onPress={y.onPress}
                 style={[s.yol, y.acik ? s.yolSecili : s.yolKapali]}>
-                <Text style={s.yolBaslik}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.baslik`)}</Text>
+                <View style={s.yolUst}>
+                  <Text style={s.yolBaslik}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.baslik`)}</Text>
+                  {y.anahtar === 'bos' && mesgul ? <ActivityIndicator size="small" color={yCalisma.metin} /> : null}
+                </View>
                 <Text style={s.yolAciklama}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.aciklama`)}</Text>
               </Pressable>
             ))}
@@ -127,7 +136,7 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
             <>
               <View style={s.sayilar}>
                 <Text style={s.sayiEtiket}>{ty('ilCalisma.geziler.ozet.kurulan')}</Text>
-                <Text style={s.sayi}>{ozet.kurulan}</Text>
+                <Text style={s.sayi}>{ozet.kurulan ?? ty('ilCalisma.geziler.ozet.azKisi')}</Text>
               </View>
               <View style={s.sayilar}>
                 <Text style={s.sayiEtiket}>{ty('ilCalisma.geziler.ozet.ortalamaGun')}</Text>
@@ -168,6 +177,7 @@ const s = StyleSheet.create({
   yol: { flex: 1, borderRadius: 14, padding: 14 },
   yolSecili: { borderWidth: 2, borderColor: yCalisma.vurgu, backgroundColor: yCalisma.seciliSatir },
   yolKapali: { borderWidth: 1, borderColor: yCalisma.cizgi, backgroundColor: '#FFFFFF', opacity: 0.55 },
+  yolUst: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   yolBaslik: { fontFamily: yazi.ekstra, fontSize: 15, color: yCalisma.metin },
   yolAciklama: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: yCalisma.ikincil, marginTop: 4 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: yCalisma.cizgi },

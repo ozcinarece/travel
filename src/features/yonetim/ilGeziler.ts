@@ -13,13 +13,16 @@ export type IlGezisi = {
   updated_at: string;
 };
 
-/** `il_gezi_ozeti` yer satırı: bizim içerik adımız ve yeri ekleyen seyahat sayısı (en az 3). */
-export type OzetYeri = { id: string; ad: string; seyahat: number };
+/** `il_gezi_ozeti` yer satırı: bizim içerik adımız ve yeri seyahatine ekleyen kişi sayısı (en az 3). */
+export type OzetYeri = { id: string; ad: string; kisi: number };
 
-/** `il_gezi_ozeti(p_il_slug)`: kullanıcı seyahatlerinin yalnız toplu özeti (kimin seyahati olduğu dönmez). */
+/**
+ * `il_gezi_ozeti(p_il_slug)`: kullanıcı seyahatlerinin yalnız toplu özeti (kimin seyahati olduğu dönmez). İlde 3'ten az kişi
+ * seyahat kurduysa `kurulan` ve `ortalama_gun` boş, listeler boş gelir.
+ */
 export type IlGeziOzeti = {
   gun: number;
-  kurulan: number;
+  kurulan: number | null;
   ortalama_gun: number | null;
   en_cok_eklenen: OzetYeri[];
   bosluk: OzetYeri[];

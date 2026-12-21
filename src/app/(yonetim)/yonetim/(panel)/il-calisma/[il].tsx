@@ -190,7 +190,7 @@ export default function IlCalismaSayfasi() {
   const sekmeler = [
     { anahtar: 'onaylar' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.onaylar'), rozet: onayHazir ? onay.sayilar.hepsi : undefined },
     { anahtar: 'yerler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.yerler', { n: yerler.length }) },
-    { anahtar: 'geziler' as SekmeAnahtari, etiket: ty('ilCalisma.sekme.geziler', { n: geziSorgu.data?.length ?? 0 }) },
+    { anahtar: 'geziler' as SekmeAnahtari, etiket: geziSorgu.data ? ty('ilCalisma.sekme.geziler', { n: geziSorgu.data.length }) : ty('ilCalisma.sekme.gezilerSayisiz') },
   ];
 
   return (

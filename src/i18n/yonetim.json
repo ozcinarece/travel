@@ -875,7 +875,8 @@
     "sekme": {
       "yerler": "Yerler · {n}",
       "onaylar": "Onaylar",
-      "geziler": "Geziler · {n}"
+      "geziler": "Geziler · {n}",
+      "gezilerSayisiz": "Geziler"
     },
     "hepsi": "Hepsi · {n}",
     "durumSayi": "{durum} · {n}",
@@ -1067,14 +1068,16 @@
         "kurulan": "Kurulan gezi",
         "ortalamaGun": "Ortalama gün",
         "enCokEklenen": "En çok eklenen yerler",
-        "gizlilik": "Yalnız toplu sayılar; kimin gezisi olduğu görünmez. Bir yer en az 3 gezide eklenince listelenir.",
-        "yuklenemedi": "Özet yüklenemedi."
+        "gizlilik": "Yalnız toplu sayılar; kimin gezisi olduğu görünmez.",
+        "yuklenemedi": "Özet yüklenemedi.",
+        "azKisi": "3'ten az"
       },
       "bosluk": {
         "baslik": "Boşluk",
         "on": "Kullanıcılar ",
         "son": " ekliyor ama hazır gezide yok."
-      }
+      },
+      "yeniKapat": "Yeni gezi yollarını kapat"
     }
   }
 }

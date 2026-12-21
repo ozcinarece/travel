@@ -9,7 +9,8 @@ import type { IlGeziOzeti, IlGezisi } from './ilGeziler';
 
 /** `GEZI_LISTESI` önekiyle: gezi editöründeki yazmalar (yeni gezi, yayın, başlık) bu listeyi de tazeler. */
 export const ilGezileriAnahtari = (sehirId: string | undefined) => [...GEZI_LISTESI, 'il', sehirId] as const;
-export const ilGeziOzetiAnahtari = (slug: string | undefined) => ['yonetim', 'il-gezi-ozeti', slug] as const;
+/** Bu da `GEZI_LISTESI` önekiyle: gezi editöründe durak eklenince boşluk kutusu tazelenir. */
+export const ilGeziOzetiAnahtari = (slug: string | undefined) => [...GEZI_LISTESI, 'il-ozet', slug] as const;
 
 /** İlin hazır gezileri, taslaklar dahil. */
 export function useIlGezileri(sehirId: string | undefined) {
