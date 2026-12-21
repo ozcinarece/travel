@@ -9,16 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       islem:
-        description: sehirler · il (il önerileri listesi, #401) · il-kimlik (#1442 KK3d, yayındaki il listesinde yalnız place_id: yeniden bulma ya da dar yazım) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı) · yer-foto-oneri (#1318, il önerilerine Commons + Openverse fotoğraf adayı)
+        description: sehirler · il (il önerileri listesi, #401) · il-kimlik (#1442 KK3d, yayındaki il listesinde yalnız place_id: yeniden bulma ya da dar yazım) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı) · yer-foto-oneri (#1318, il önerilerine Commons + Openverse fotoğraf adayı) · il-arastirma (#1574 B3b, BO araştırma kuyruğu: al, adim, bitir, yaz)
         required: true
         type: choice
-        options: [sehirler, il, il-kimlik, osm, osm-esle, arastir, yukle, kapak-oneri, kontrol, sil, temizle, kesfet-olc, yer-foto-oneri]
+        options: [sehirler, il, il-kimlik, osm, osm-esle, arastir, yukle, kapak-oneri, kontrol, sil, temizle, kesfet-olc, yer-foto-oneri, il-arastirma]
       dosya:
-        description: 'yukle: plan dosyası (icerik/geziler/<slug>.json) · il, il-kimlik ve yer-foto-oneri: icerik/iller/<il>.json · kapak-oneri: icerik/geziler/<slug>.json ya da icerik/kapaklar/<slug>.json; ref olarak içerik dalını seç'
+        description: 'yukle: plan dosyası (icerik/geziler/<slug>.json) · il, il-kimlik ve yer-foto-oneri: icerik/iller/<il>.json · kapak-oneri: icerik/geziler/<slug>.json ya da icerik/kapaklar/<slug>.json · il-arastirma yaz: icerik/arastirma/<il>.json; ref olarak içerik dalını seç'
         required: false
         type: string
       istek:
-        description: 'osm: JSON (sehir, yaricap_m, acik_anahtar; isteğe bağlı ad: adı bu metni içeren bütün yollar da aday olur, büyük-küçük ve Türkçe harf duyarsız, kategori carsi, konum yolun ortası; ör. "ad": "Demirciler") · arastir: JSON (sehir, kimlik, puan, acik_anahtar) · il-kimlik: boş (dar yazım) ya da {"bul": [1, 2], "koru": [2]} (yeniden bulma, yazmaz) · kontrol/sil: slug · yukle: {"yeniden": true} · temizle: run id ya da hepsi · kesfet-olc: {"yaricaplar": [1000, 3000]}'
+        description: 'osm: JSON (sehir, yaricap_m, acik_anahtar; isteğe bağlı ad: adı bu metni içeren bütün yollar da aday olur, büyük-küçük ve Türkçe harf duyarsız, kategori carsi, konum yolun ortası; ör. "ad": "Demirciler") · arastir: JSON (sehir, kimlik, puan, acik_anahtar) · il-kimlik: boş (dar yazım) ya da {"bul": [1, 2], "koru": [2]} (yeniden bulma, yazmaz) · kontrol/sil: slug · yukle: {"yeniden": true} · temizle: run id ya da hepsi · kesfet-olc: {"yaricaplar": [1000, 3000]} · il-arastirma: {"is": "al", "acik_anahtar"} · {"is": "adim", "istek_id", "adim", "sayac", "toplam", "aday"} · {"is": "bitir", "istek_id", "durum", "hata"} · {"is": "yaz", "istek_id"}'
         required: false
         type: string
       kategori:
@@ -26,7 +26,7 @@ on:
         required: false
         type: string
       kuru:
-        description: 'yer-foto-oneri: yalnız aday sayısını yazar · il-kimlik dar yazım: fark listesini yazar, yazmaz · yukle/il/sil/osm-esle/kapak-oneri: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
+        description: 'yer-foto-oneri: yalnız aday sayısını yazar · il-kimlik dar yazım: fark listesini yazar, yazmaz · yukle/il/sil/osm-esle/kapak-oneri/il-arastirma yaz: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
         default: true
         type: boolean
 
@@ -50,8 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Git kimliği yalnız dal işlemlerinde (osm, arastir, temizle) kalır.
-          persist-credentials: ${{ inputs.islem == 'osm' || inputs.islem == 'arastir' || inputs.islem == 'temizle' }}
+          # Git kimliği yalnız dal işlemlerinde (osm, arastir, il-arastirma, temizle) kalır.
+          persist-credentials: ${{ inputs.islem == 'osm' || inputs.islem == 'arastir' || inputs.islem == 'il-arastirma' || inputs.islem == 'temizle' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -109,12 +109,14 @@ jobs:
           CIKTI: ${{ runner.temp }}/sonuc.enc
           KAPAK_DIZIN: ${{ runner.temp }}/kapak
         run: node scripts/icerik/hat.mjs
+      # #1574 B3b: il-arastirma yalnız `al`'da şifreli sonuç yazar (odak notu loga düşmez); diğerlerinde dosya yok, adım atlanır.
       - name: Şifreli sonucu geçici dala koy
-        if: inputs.islem == 'osm' || inputs.islem == 'arastir'
+        if: inputs.islem == 'osm' || inputs.islem == 'arastir' || inputs.islem == 'il-arastirma'
         env:
           ISLEM: ${{ inputs.islem }}
           CIKTI: ${{ runner.temp }}/sonuc.enc
         run: |
+          if [ ! -f "$CIKTI" ]; then echo "şifreli sonuç yok"; exit 0; fi
           dal="icerik-sonuc/${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

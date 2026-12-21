@@ -1,7 +1,8 @@
 // İçerik hattı (docs/07): .github/workflows/icerik.yml'in çalıştırdığı işlemler — sehirler, il (#401 il önerileri), osm, osm-esle (#205 KK3), arastir,
 // yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı), yer-foto-oneri (#1318: il önerilerine Commons fotoğraf adayı; #1574 B2c: ikinci kaynak Openverse). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
 // ülke kodu) eksik şehirleri bir kez doldurur (KURU=false); yeni şehirli yükleme kendi şehrini doldurur.
-// Ortam: ISLEM, DOSYA, ISTEK, KURU, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, YONETIM_URL, CIKTI (osm, arastir), GITHUB_RUN_ID;
+// #1574 B3b: il-arastirma (BO araştırma kuyruğu: al, adım, bitir, taslak yazım icerik_il_arastirma_yaz).
+// Ortam: ISLEM, DOSYA, ISTEK, KURU, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, YONETIM_URL, CIKTI (osm, arastir, il-arastirma al), GITHUB_RUN_ID;
 // yerel deneme için SUPABASE_API_URL ve SUPABASE_URL.
 // Loglar ve duyurular HERKESE AÇIK: yalnız sayı, slug, id ve sonuç yazılır. Google verisi (ad, puan, adres, saat, koordinat)
 // ve kullanıcı verisi yazılmaz. service_role anahtarı çalışma anında Yönetim API'sinden alınır, maskelenir, hiçbir yere
@@ -68,6 +69,7 @@ import {
   yetimYollari,
 } from './yerFoto.mjs';
 import { havuzBirlestir, openverseAdaylariBul, openverseAyrinti } from './openverse.mjs';
+import { arastirmaCagrisi, arastirmaDosyasiDenetle, arastirmaIstegi, arastirmaOsmIdleri, arastirmaYazimSatiri, arastirmaYazimVerisi } from './ilArastirma.mjs';
 
 const ortam = process.env;
 const REF = ortam.SUPABASE_PROJECT_REF ?? '';
@@ -1250,8 +1252,66 @@ async function yerFotoKuyrukHata() {
   duyuru('warning', 'Yer fotoğrafı kuyruğu', [`iş düştü · ${n} istek hata olarak kapandı`]);
 }
 
+/**
+ * #1574 B3b (#1592 A): `il-arastirma` — BO araştırma kuyruğunu editör oturumu adım adım işler (docs/07 › "BO araştırma
+ * kuyruğu"). `istek.is`:
+ * - `al` (+ `acik_anahtar`): sıradaki isteği alır (1. adım). İstek (odak notu dahil) yalnız şifreli sonuçta; logda il slug'ı
+ *   ve istek id'si.
+ * - `adim`: ilerleme (2–6, sayaç/toplam/aday sayısı). · `bitir`: bitti ya da hata (kod).
+ * - `yaz` (+ `dosya` = icerik/arastirma/<il>.json): sonuç TASLAK olarak eklenir (`icerik_il_arastirma_yaz`); il listesi
+ *   yeniden yüklenmez, var olan yer ve kararlar korunur. Konum yalnız OSM'den (Google'a gidilmez). `kuru` (varsayılan) yazmaz.
+ */
+async function ilArastirma() {
+  const ham = istekAl();
+  let istek;
+  try {
+    istek = arastirmaIstegi(ham);
+  } catch (e) {
+    throw new HatHatasi(e.message);
+  }
+  if (istek.is === 'al') {
+    const acik = acikAnahtarAl(ham);
+    const r = jsonAl((await sql(`select ${arastirmaCagrisi(istek)} as r`))[0].r);
+    await sifreliYaz({ zaman: new Date().toISOString(), istek: r ?? null }, acik);
+    const satir = r ? [`istek alındı · il ${r.il_slug} · istek ${r.istek_id} · 1. adım`, `şifreli istek: icerik-sonuc/${ortam.GITHUB_RUN_ID}`] : ['kuyruk boş (ya da bir il çalışıyor)'];
+    duyuru('notice', 'Araştırma kuyruğu', satir);
+    return;
+  }
+  if (istek.is === 'adim' || istek.is === 'bitir') {
+    const r = (await sql(`select ${arastirmaCagrisi(istek)} as r`))[0].r;
+    if (r !== true) throw new HatHatasi(`istek ${istek.istek_id} çalışmıyor ya da adım geri gidiyor; yazılmadı`);
+    duyuru('notice', 'Araştırma kuyruğu', [istek.is === 'adim' ? `istek ${istek.istek_id} · ${istek.adim}. adım` : `istek ${istek.istek_id} · ${istek.durum}${istek.hata ? ` (${istek.hata})` : ''}`]);
+    return;
+  }
+  const dosya = (ortam.DOSYA ?? '').trim();
+  if (!/^icerik\/arastirma\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/arastirma/<il>.json olmalı');
+  const veri = JSON.parse(await readFile(dosya, 'utf8'));
+  const { hatalar } = arastirmaDosyasiDenetle(veri, { dosyaSlug: path.basename(dosya, '.json') });
+  if (hatalar.length) {
+    duyuru('error', `HATA (${hatalar.length}) · araştırma ${veri?.il_slug ?? ''}`, hatalar);
+    throw new HatHatasi(`araştırma dosyasında ${hatalar.length} hata; yazılmadı`);
+  }
+  // Dosya alınan isteğin ili için olmalı (yanlış ile yazılmasın): yazmadan önce denetlenir.
+  const calisan = (await sql(`select il_slug from public.il_arastirma_istekleri where id = '${istek.istek_id}'::uuid and durum = 'calisiyor'`))[0];
+  if (!calisan) throw new HatHatasi(`istek ${istek.istek_id} çalışmıyor; yazılmadı`);
+  if (calisan.il_slug !== veri.il_slug) throw new HatHatasi(`istek ${calisan.il_slug} için, dosya ${veri.il_slug}; yazılmadı`);
+  let osmKonumlari;
+  try {
+    osmKonumlari = await osmKonumlariOku(arastirmaOsmIdleri(veri));
+  } catch (e) {
+    if (e instanceof OsmOkumaHatasi) throw new HatHatasi(e.message);
+    throw e;
+  }
+  const yukleme = JSON.stringify(arastirmaYazimVerisi(veri, osmKonumlari));
+  const etiket = dolarEtiketi(yukleme);
+  const r = await yazanCagri(`public.icerik_il_arastirma_yaz('${istek.istek_id}'::uuid, ${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+  const satir = [...arastirmaYazimSatiri(r, { kuru: KURU }), ...(KURU ? [] : [`BO: ${YONETIM_URL}/yonetim/il-calisma/${r.il_slug}`])];
+  duyuru('notice', `${KURU ? 'Kuru araştırma yazımı' : 'Araştırma yazımı'} · ${r.il_slug}`, satir);
+  await ozet([`### ${KURU ? 'Kuru araştırma yazımı' : 'Araştırma yazımı'}`, ...satir.map((x) => `- ${x}`)]);
+}
+
 const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, 'il-kimlik': ilKimlik, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc, 'yer-foto-oneri': yerFotoOneri,
-  'yer-foto-kuyruk-al': yerFotoKuyrukAl, 'yer-foto-kuyruk': yerFotoKuyruk, 'yer-foto-kuyruk-hata': yerFotoKuyrukHata };
+  'yer-foto-kuyruk-al': yerFotoKuyrukAl, 'yer-foto-kuyruk': yerFotoKuyruk, 'yer-foto-kuyruk-hata': yerFotoKuyrukHata, 'il-arastirma': ilArastirma };
 
 if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href) {
   const is = ISLEMLER[ortam.ISLEM];

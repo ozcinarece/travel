@@ -74,7 +74,7 @@ describe('#1574 B3a Araştırma sekmesi', () => {
     const { onOdak } = ciz();
     expect(screen.getByText('ARAŞTIRMA · 6 ADIM · ~25 DK')).toBeTruthy();
     for (const b of ['İl kimliği', 'Aday yerler', 'Yer ayrıntıları', 'Konum eşleme', 'İlgi alanları', 'Örnek planlar']) expect(screen.getByText(b)).toBeTruthy();
-    expect(screen.getByText('~1–2 $')).toBeTruthy();
+    expect(screen.getByText('ek ücret yok (Claude planı içinde)')).toBeTruthy();
     expect(screen.getByText('ücretsiz')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Müzeler' }));
     expect(onOdak).toHaveBeenCalledWith('muze');
@@ -103,7 +103,12 @@ describe('#1574 B3a Araştırma sekmesi', () => {
   });
   it('sıra bekliyor ve başlatılamadı metinleri', () => {
     ciz({ istek: istek({ durum: 'istendi', adim: 0, baslandi_at: null }), hata: true });
-    expect(screen.getByText('Sıra bekliyor. Araştırma başlayınca adımlar burada ilerler.')).toBeTruthy();
+    expect(screen.getByText('Sıra bekliyor. Editör kuyruğa saatte bir bakar; araştırma başlayınca adımlar burada ilerler.')).toBeTruthy();
     expect(screen.getByText('Araştırma başlatılamadı, tekrar dene.')).toBeTruthy();
+  });
+  it('#1574 B3b: aylık tavan metni', () => {
+    ciz({ hata: true, tavan: true });
+    expect(screen.getByText('Bu ay 10 il araştırıldı. Yeni il araştırması gelecek ay açılır.')).toBeTruthy();
+    expect(screen.queryByText('Araştırma başlatılamadı, tekrar dene.')).toBeNull();
   });
 });

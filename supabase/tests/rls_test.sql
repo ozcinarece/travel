@@ -11028,7 +11028,6 @@ delete from public.il_listeleri where il_slug = 'kuyruk-1574';
 do $$ begin
   assert not exists (select 1 from public.yer_foto_istekleri where oneri_id::text like '15740000-0000-4000-8000-0000000000d%'), '#1574 B2d: yer silinince istek gider';
 end $$;
-delete from auth.users where id = :U1574Q;
 
 -- ---------------------------------------------------------------- #1574 B3a: "Araştırmayı başlat" kuyruğu (il_arastirma_istekleri)
 \set U1574R '''15740000-0000-4000-8000-0000000000e0'''
@@ -11140,5 +11139,126 @@ do $$ begin
   assert not exists (select 1 from public.il_arastirma_istekleri where il_slug like 'arastirma-1574%'), '#1574 B3a: il silinince istek gider';
 end $$;
 delete from auth.users where id = :U1574R;
+
+-- ---------------------------------------------------------------- #1574 B3b: kuyruğu editör işler (#1592 A)
+insert into public.il_listeleri (il_slug, il, yayinda) values ('kuyruk-1574', 'Kuyruk İli', true);
+insert into public.il_listeleri (il_slug, il) select 'tavan-1574-' || n, 'Tavan ' || n from generate_series(1, 10) n;
+insert into public.il_oneriler (il_slug, sira, ad, kategori, osm, lat, lng, konum_kaynagi, yer_durumu)
+  values ('kuyruk-1574', 1, 'Eski Kale', 'tarih', 'way/1574001', 38.4, 42.1, 'osm', 'oneri'),
+         ('kuyruk-1574', 2, 'Küçük Cami', 'tarih', 'node/1574002', 38.41, 42.11, 'osm', 'aday'),
+         ('kuyruk-1574', 3, 'Elenen Yer', 'doga', null, null, null, null, 'elendi');
+update public.il_oneriler set place_id = 'ChIJ1574elenen0' where il_slug = 'kuyruk-1574' and ad = 'Elenen Yer';
+insert into public.il_tanitim (il_slug, alan, taslak, onayli) values ('kuyruk-1574', 'bolge', '"Eski taslak"', '"Onaylı bölge"');
+insert into public.il_ilgi_alanlari (il_slug, sira, ad, durum) values ('kuyruk-1574', 1, 'Tarih', 'onayli');
+-- Yazan fonksiyon yalnız postgres'ten.
+set role anon;
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz(gen_random_uuid(), '{}')$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz(gen_random_uuid(), '{}')$$, '42501');
+reset role;
+set role service_role;
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz(gen_random_uuid(), '{}')$$, '42501');
+reset role;
+-- Çalışan istek yokken yazılmaz.
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz(gen_random_uuid(), '{}')$$, 'P0002');
+-- Aylık tavan: bu ay 10 il araştırıldıysa 11. il açılmaz; bu ay araştırılmış il ve hata ile biten il tavana takılmaz.
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  for n in 1..10 loop
+    perform public.il_arastirma_iste('tavan-1574-' || n);
+  end loop;
+end $$;
+select pg_temp.hata_bekle($$select public.il_arastirma_iste('kuyruk-1574')$$, '54000');
+do $$ begin
+  assert public.il_arastirma_iste('tavan-1574-3') ->> 'durum' = 'istendi', '#1574 B3b: bu ayki il yeniden istenir (açık istek döner)';
+end $$;
+reset role;
+update public.il_arastirma_istekleri set durum = 'hata', hata = 'kaynak', bitti_at = now() where il_slug = 'tavan-1574-1';
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  assert public.il_arastirma_iste('kuyruk-1574') ->> 'durum' = 'istendi', '#1574 B3b: hatalı il tavandan düşer';
+end $$;
+select pg_temp.hata_bekle($$select public.il_arastirma_iste('tavan-1574-1')$$, '54000');
+reset role;
+-- Geçen aydaki istekler bu ayın tavanına girmez.
+update public.il_arastirma_istekleri set istendi_at = now() - interval '40 days' where il_slug like 'tavan-1574-%';
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+do $$ begin
+  assert public.il_arastirma_iste('tavan-1574-1') ->> 'durum' = 'istendi', '#1574 B3b: geçen ay sayılmaz';
+end $$;
+reset role;
+delete from public.il_arastirma_istekleri where il_slug like 'tavan-1574-%';
+-- Yazım: var olan yerler ve kararlar korunur, yeni yer `yeni` (uygulamada görünmez), tanıtım yalnız taslak, ilgi alanı bekliyor.
+do $$
+declare
+  k jsonb := public.icerik_il_arastirma_al();
+  id1 uuid := (k ->> 'istek_id')::uuid;
+  r jsonb;
+begin
+  assert k ->> 'il_slug' = 'kuyruk-1574', '#1574 B3b: kuyruktaki il alınır ' || k::text;
+  r := public.icerik_il_arastirma_yaz(id1, jsonb_build_object(
+    'yerler', jsonb_build_array(
+      jsonb_build_object('ad', 'Kale (yeniden)', 'kategori', 'tarih', 'osm', 'way/1574001', 'lat', 38.4, 'lng', 42.1),
+      jsonb_build_object('ad', 'Elenen', 'kategori', 'doga', 'place_id', 'ChIJ1574elenen0'),
+      jsonb_build_object('ad', 'Göl Kıyısı', 'kategori', 'doga', 'amaclar', jsonb_build_array('doga'), 'neden', 'Gün batımı',
+                         'osm', 'node/1574010', 'place_id', 'ChIJ1574golkiyi', 'lat', 38.5, 'lng', 42.2),
+      jsonb_build_object('ad', 'Konumsuz Han', 'kategori', 'tarih', 'place_id', 'ChIJ1574konumsuz')),
+    'tanitim', jsonb_build_object('bolge', jsonb_build_object('deger', 'Yeni bölge', 'kaynaklar', jsonb_build_array('https://example.org/il')),
+                                  'ideal_sure', jsonb_build_object('deger', jsonb_build_object('gun', 3))),
+    'ilgi_alanlari', jsonb_build_array(
+      jsonb_build_object('ad', 'tarih', 'aciklama', 'Ezilmez'),
+      jsonb_build_object('ad', 'Göller', 'aciklama', 'Kıyı ve manzara', 'yerler', jsonb_build_array(
+        jsonb_build_object('osm', 'node/1574010', 'oncelik', 'mutlaka'),
+        jsonb_build_object('osm', 'node/1574002', 'oncelik', 'yer_kalirsa'),
+        jsonb_build_object('osm', 'node/9999999', 'oncelik', 'tercihen'))))));
+  assert r = '{"il_slug": "kuyruk-1574", "yer_yeni": 2, "yer_korunan": 2, "yer_konumsuz": 1, "tanitim": 2, "ilgi_yeni": 1,
+               "ilgi_korunan": 1, "ilgi_yer": 2, "ilgi_eslesmeyen": 1}'::jsonb, '#1574 B3b: sayılar ' || r::text;
+  assert (select string_agg(ad || ':' || durum, ',' order by sira) from public.il_oneriler where il_slug = 'kuyruk-1574')
+         = 'Eski Kale:oneri,Küçük Cami:aday,Elenen Yer:elendi,Göl Kıyısı:yeni,Konumsuz Han:yeni', '#1574 B3b: kararlar korunur, yeni sona';
+  assert (select not gorunur and konum_kaynagi = 'osm' and not konum_dogrulanamadi and google_fetched_at is null and neden = 'Gün batımı'
+            from public.il_oneriler where osm = 'node/1574010'), '#1574 B3b: yeni yer OSM konumlu, görünmez';
+  assert (select konum_dogrulanamadi and lat is null and konum_kaynagi is null from public.il_oneriler where place_id = 'ChIJ1574konumsuz'),
+    '#1574 B3b: konumsuz yer işaretli';
+  assert (select taslak = '"Yeni bölge"' and onayli = '"Onaylı bölge"' and kaynaklar = array['https://example.org/il']
+            from public.il_tanitim where il_slug = 'kuyruk-1574' and alan = 'bolge'), '#1574 B3b: onaylı değer ezilmez';
+  assert (select count(*) = 1 from public.il_ilgi_alanlari where il_slug = 'kuyruk-1574' and ad = 'Tarih' and durum = 'onayli' and aciklama is null),
+    '#1574 B3b: aynı adlı ilgi alanına dokunulmaz';
+  assert (select string_agg(o.ad || ':' || y.oncelik, ',' order by y.sira)
+            from public.il_ilgi_alani_yerleri y join public.il_ilgi_alanlari a on a.id = y.ilgi_alani_id join public.il_oneriler o on o.id = y.oneri_id
+           where a.il_slug = 'kuyruk-1574' and a.ad = 'Göller' and a.durum = 'bekliyor') = 'Göl Kıyısı:mutlaka,Küçük Cami:yer_kalirsa',
+    '#1574 B3b: yeni ilgi alanı bekliyor, yerleri eşlendi';
+  -- İkinci yazım (ör. adım adım): aynı yerler yeniden eklenmez.
+  r := public.icerik_il_arastirma_yaz(id1, jsonb_build_object('yerler', jsonb_build_array(
+    jsonb_build_object('ad', 'Göl Kıyısı', 'kategori', 'doga', 'osm', 'node/1574010'))));
+  assert (r ->> 'yer_yeni')::int = 0 and (r ->> 'yer_korunan')::int = 1, '#1574 B3b: tekrar yazım ekleme yapmaz';
+  assert public.icerik_il_arastirma_bitir(id1, 'bitti'), '#1574 B3b: biter';
+end $$;
+-- Uygulama (anon) yeni yerleri, taslağı ve bekleyen ilgi alanını görmez.
+set role anon;
+do $$ begin
+  assert (select count(*) from public.il_oneriler where il_slug = 'kuyruk-1574') = 1, '#1574 B3b: anon yalnız öneriyi görür';
+  assert public.il_tanitimi_oku('kuyruk-1574') = '{"bolge": "Onaylı bölge"}'::jsonb, '#1574 B3b: uygulama onaylıyı okur';
+  assert (select string_agg(e ->> 'ad', ',') from jsonb_array_elements(public.il_ilgi_alanlari_oku('kuyruk-1574')) e) = 'Tarih',
+    '#1574 B3b: bekleyen ilgi alanı uygulamada yok';
+end $$;
+reset role;
+-- Biten istekte yazılmaz; geçersiz veri reddedilir.
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id from public.il_arastirma_istekleri where il_slug = 'kuyruk-1574'), '{}')$$, 'P0002');
+update public.il_arastirma_istekleri set durum = 'calisiyor', bitti_at = null, adim = 3 where il_slug = 'kuyruk-1574';
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id from public.il_arastirma_istekleri where il_slug = 'kuyruk-1574'), '{"puan": 4.5}')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id from public.il_arastirma_istekleri where il_slug = 'kuyruk-1574'),
+  '{"yerler": [{"ad": "X", "kategori": "doga", "place_id": "ChIJ1574xxxxxx", "lat": 1, "lng": 1}]}')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id from public.il_arastirma_istekleri where il_slug = 'kuyruk-1574'),
+  '{"yerler": [{"ad": "X", "kategori": "doga", "osm": "node/1", "rating": 4}]}')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id from public.il_arastirma_istekleri where il_slug = 'kuyruk-1574'),
+  '{"tanitim": {"one_cikan": {"deger": []}}}')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id from public.il_arastirma_istekleri where il_slug = 'kuyruk-1574'),
+  '{"tanitim": {"bolge": {"deger": "x", "kaynaklar": ["http://kopya.example"]}}}')$$, '23514');
+delete from public.il_listeleri where il_slug = 'kuyruk-1574' or il_slug like 'tavan-1574-%';
 
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

@@ -306,7 +306,7 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
     await act(async () => {
       fireEvent.press(baslat);
     });
-    expect(onay).toHaveBeenCalledWith(expect.stringContaining('~1–2 $'));
+    expect(onay).toHaveBeenCalledWith(expect.stringContaining('ek ücret yok (Claude planı içinde)'));
     expect(mockArastirmaIste).toHaveBeenCalledWith('bitlis', ['muze'], 'Tatvan');
   });
 
@@ -321,6 +321,21 @@ describe('#1574 B2a BO › İl çalışma alanı › Yerler', () => {
       fireEvent.press(baslat);
     });
     expect(screen.getByText('Bu ilde açık ya da bugün biten bir araştırma var; yeni araştırma açılmadı, odağın eklenmedi.')).toBeTruthy();
+  });
+
+  it('#1574 B3b: ayda 10 il dolduysa (54000) tavan söylenir', async () => {
+    mockArastirma = null;
+    mockArastirmaIste.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('bu ay 10 il araştırıldı'), { code: '54000' });
+    });
+    (globalThis as { window?: unknown }).window = { ...(globalThis.window ?? {}), confirm: jest.fn(() => true) };
+    ciz();
+    fireEvent.press(screen.getByRole('tab', { name: 'Araştırma' }));
+    const baslat = await screen.findByRole('button', { name: 'Araştırmayı başlat' });
+    await act(async () => {
+      fireEvent.press(baslat);
+    });
+    expect(screen.getByText('Bu ay 10 il araştırıldı. Yeni il araştırması gelecek ay açılır.')).toBeTruthy();
   });
 
   it('#1574 B3a: maliyet onayı verilmezse istek yazılmaz', async () => {
