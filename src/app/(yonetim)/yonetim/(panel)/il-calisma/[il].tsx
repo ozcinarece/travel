@@ -17,6 +17,7 @@ import { yRenk } from '@/components/yonetim/tema';
 import { arastirmaGorunumu, arastirmaZamani, istekGirdisi, type ArastirmaOdagi } from '@/features/yonetim/ilArastirma';
 import { ilArastirmaAnahtari, ilArastirmaIste, useIlArastirma } from '@/features/yonetim/ilArastirmaSorgulari';
 import { useIlGeziOzeti, useIlGezileri } from '@/features/yonetim/ilGeziSorgulari';
+import { ornekPlan } from '@/features/yonetim/ornekPlan';
 import { FOTO_DURUMLARI, YER_DURUMLARI, suzgecSayilari, yerleriSuz, type FotoDurumu, type IlYeri, type YerDurumu } from '@/features/yonetim/ilCalisma';
 import {
   ilgiAlaniAcikYaz,
@@ -63,6 +64,7 @@ type SekmeAnahtari = 'onaylar' | 'yerler' | 'ilgi' | 'geziler' | 'arastirma';
  * ilerleme. İsteği çalıştıran iş #1592 kararıyla gelir.
  * #1574 B4 (`BO_v53_IlgiAlanlari`): İlgi alanları sekmesi; Soru 1 seçenekleri (aç/kapa), plana soktukları yerler, plan
  * kuralları ve açık alanlardan anında 3 günlük örnek plan.
+ * #1574 B4b: Geziler'de "Örnek plandan" aynı planı taslak geziye çevirir.
  */
 export default function IlCalismaSayfasi() {
   const { il: slug } = useLocalSearchParams<{ il: string }>();
@@ -105,9 +107,14 @@ export default function IlCalismaSayfasi() {
   const ozetSorgu = useIlGeziOzeti(sekme === 'geziler' ? slug : undefined);
   const arastirmaSorgu = useIlArastirma(slug);
   // Eşleme ve kurallar yalnız sekme açılınca istenir.
-  const eslemeSorgu = useIlIlgiEslemeleri(sekme === 'ilgi' ? slug : undefined);
+  // Geziler'deki "Örnek plandan" (B4b) da aynı eşlemeden planı kurar.
+  const eslemeSorgu = useIlIlgiEslemeleri(sekme === 'ilgi' || sekme === 'geziler' ? slug : undefined);
   const kuralSorgu = useIlPlanKurallari(sekme === 'ilgi' ? slug : undefined);
   const [planYenileniyor, setPlanYenileniyor] = useState(false);
+  const geziOrnekPlani = useMemo(
+    () => (sekme === 'geziler' && eslemeSorgu.data && yerSorgu.data ? ornekPlan(eslemeSorgu.data, yerSorgu.data) : null),
+    [sekme, eslemeSorgu.data, yerSorgu.data],
+  );
   const arastirma = arastirmaSorgu.data ?? null;
   const arastirmaHali = arastirmaGorunumu(arastirma);
   const [odak, setOdak] = useState<ArastirmaOdagi[]>([]);
@@ -362,7 +369,14 @@ export default function IlCalismaSayfasi() {
             ) : !sehirler.data || (sehir && !geziSorgu.data) ? (
               <Aciklama>{ty('ilCalisma.yukleniyor')}</Aciklama>
             ) : (
-              <IlGeziler ilAdi={liste.il} sehirId={sehir?.id ?? null} geziler={geziSorgu.data ?? []} ozet={ozetSorgu.data} ozetHata={ozetSorgu.isError} />
+              <IlGeziler
+                ilAdi={liste.il}
+                sehirId={sehir?.id ?? null}
+                geziler={geziSorgu.data ?? []}
+                ozet={ozetSorgu.data}
+                ozetHata={ozetSorgu.isError}
+                ornekPlan={geziOrnekPlani}
+              />
             )
           ) : sekme === 'onaylar' ? (
             yerSorgu.isError || tanitimSorgu.isError || ilgiSorgu.isError || fotoSorgu.isError ? (

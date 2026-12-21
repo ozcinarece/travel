@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Foto } from '@/components/ui/Foto';
 import { GEZI_LISTESI, geziOlustur } from '@/features/yonetim/geziSorgulari';
-import { geziSirasi, ortalamaGunMetni, yerAdlari, type IlGeziOzeti, type IlGezisi } from '@/features/yonetim/ilGeziler';
+import { geziSirasi, ortalamaGunMetni, planDurakSayisi, yerAdlari, type IlGeziOzeti, type IlGezisi } from '@/features/yonetim/ilGeziler';
+import { OrnekGeziHatasi, ornekPlandanGezi } from '@/features/yonetim/ilGeziSorgulari';
+import type { OrnekPlan } from '@/features/yonetim/ornekPlan';
 import { kullaniciEtiketi } from '@/features/yonetim/menu';
 import { ty } from '@/features/yonetim/metin';
 import { useOturum } from '@/lib/oturum';
@@ -21,7 +23,11 @@ type Props = {
   geziler: IlGezisi[];
   ozet: IlGeziOzeti | undefined;
   ozetHata: boolean;
+  /** İlgi alanları sekmesindeki örnek plan (B4); yüklenmediyse ya da plan boşsa "Örnek plandan" kartı çizilmez. */
+  ornekPlan?: OrnekPlan | null;
 };
+
+type YolAnahtari = 'bos' | 'ornek';
 
 const editorYolu = (id: string) => `/yonetim/geziler?id=${encodeURIComponent(id)}&sekme=yazi` as Href;
 
@@ -29,34 +35,56 @@ const editorYolu = (id: string) => `/yonetim/geziler?id=${encodeURIComponent(id)
  * #1574 B5 (kanvas UX önerileri r56 `BO_v53_Geziler`, not `nBO53`): ilin hazır gezileri ve kullanıcı gezilerinin toplu özeti.
  * Sol: "İL GEZİLERİ" + "+ Yeni gezi" (yol kartı: 14 köşe, 14 boşluk, seçili 2 px #FF7A1A + #FFFAF5), satırlar 84 × 56 kapak
  * (10 köşe), 15 px 800 başlık, 13 px gri alt satır, durum rozeti, Düzenle. Sağ 340 px: toplu özet ve boşluk kutuları (14 köşe,
- * 14/16 boşluk). "Boş başla" bugünkü gezi editörünü açar. "Sorularla oluştur" (gezi yaratıcı #1570) ve "Örnek plandan" (B4) kartları
- * o işler gelene kadar hiç çizilmez (Ürün #1586: soluk kart yok, sadelik).
+ * 14/16 boşluk). "Boş başla" bugünkü gezi editörünü açar. #1574 B4b: "Örnek plandan" İlgi alanları sekmesindeki örnek planı
+ * taslak geziye çevirir (`ornekPlandanGezi`); planda durak yoksa kart çizilmez. "Sorularla oluştur" (gezi yaratıcı #1570) o iş
+ * gelene kadar hiç çizilmez (Ürün #1586: soluk kart yok, sadelik). Kart dururken kanvastaki seçilmemiş görünüm (1 px #E4E7EE,
+ * beyaz), basılı ya da çalışırken seçili görünüm.
  */
-export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
+export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata, ornekPlan }: Props) {
   const qc = useQueryClient();
   const { session } = useOturum();
   const [yollarAcik, setYollarAcik] = useState(false);
-  const [mesgul, setMesgul] = useState(false);
-  const [hata, setHata] = useState(false);
+  const [mesgul, setMesgul] = useState<YolAnahtari | null>(null);
+  // State yeniden çizilmeden gelen ikinci basış ikinci taslağı açmasın.
+  const kilit = useRef(false);
+  const [hata, setHata] = useState<'genel' | 'taslakKalmis' | 'durakYok' | null>(null);
+  // Örnek plandan açılan gezide konumu olmayan yer eklenemediyse editöre geçilmez; sonuç burada yazılır.
+  const [eksik, setEksik] = useState<{ id: string; durak: number; konumsuz: number } | null>(null);
   const sirali = geziSirasi(geziler);
+  const ornekDurak = ornekPlan ? planDurakSayisi(ornekPlan.gunler) : 0;
 
-  const bosBasla = async () => {
-    if (!sehirId || mesgul) return;
-    setMesgul(true);
-    setHata(false);
+  const yap = async (anahtar: YolAnahtari) => {
+    if (!sehirId || kilit.current) return;
+    kilit.current = true;
+    setMesgul(anahtar);
+    setHata(null);
+    setEksik(null);
     try {
       const yazar = kullaniciEtiketi(session?.user.user_metadata?.full_name as string | undefined, session?.user.email).ad.split(' ')[0] || null;
-      const id = await geziOlustur(sehirId, yazar);
-      await qc.invalidateQueries({ queryKey: GEZI_LISTESI });
-      router.push(editorYolu(id));
-    } catch {
-      setHata(true);
+      if (anahtar === 'bos') {
+        const id = await geziOlustur(sehirId, yazar);
+        await qc.invalidateQueries({ queryKey: GEZI_LISTESI });
+        router.push(editorYolu(id));
+      } else if (ornekPlan) {
+        const sonuc = await ornekPlandanGezi({ sehirId, yazar, baslik: ty('ilCalisma.geziler.ornekBaslik', { il: ilAdi }), plan: ornekPlan });
+        const { id } = sonuc;
+        if (!id) setHata('durakYok');
+        else {
+          await qc.invalidateQueries({ queryKey: GEZI_LISTESI });
+          if (sonuc.konumsuz) setEksik({ ...sonuc, id });
+          else router.push(editorYolu(id));
+        }
+      }
+    } catch (e) {
+      setHata(e instanceof OrnekGeziHatasi && e.taslakKalmisOlabilir ? 'taslakKalmis' : 'genel');
+      void qc.invalidateQueries({ queryKey: GEZI_LISTESI });
     } finally {
-      setMesgul(false);
+      kilit.current = false;
+      setMesgul(null);
     }
   };
 
-  const yollar = [{ anahtar: 'bos', onPress: () => void bosBasla() }] as const;
+  const yollar: YolAnahtari[] = ornekDurak ? ['bos', 'ornek'] : ['bos'];
 
   return (
     <View style={s.izgara}>
@@ -77,25 +105,36 @@ export function IlGeziler({ ilAdi, sehirId, geziler, ozet, ozetHata }: Props) {
           <View style={s.yollar}>
             {yollar.map((y) => (
               <Pressable
-                key={y.anahtar}
+                key={y}
+                testID={`il-gezi-yol-${y}`}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: mesgul, busy: mesgul }}
-                disabled={mesgul}
-                onPress={y.onPress}
-                style={[s.yol, s.yolSecili]}>
+                accessibilityState={{ disabled: !!mesgul, busy: mesgul === y }}
+                disabled={!!mesgul}
+                onPress={() => void yap(y)}
+                style={({ pressed }) => [s.yol, pressed || mesgul === y ? s.yolSecili : s.yolDuz]}>
                 <View style={s.yolUst}>
-                  <Text style={s.yolBaslik}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.baslik`)}</Text>
-                  {mesgul ? <ActivityIndicator size="small" color={yCalisma.metin} /> : null}
+                  <Text style={s.yolBaslik}>{ty(`ilCalisma.geziler.yol.${y}.baslik`)}</Text>
+                  {mesgul === y ? <ActivityIndicator size="small" color={yCalisma.metin} /> : null}
                 </View>
-                <Text style={s.yolAciklama}>{ty(`ilCalisma.geziler.yol.${y.anahtar}.aciklama`)}</Text>
+                <Text style={s.yolAciklama}>{ty(`ilCalisma.geziler.yol.${y}.aciklama`)}</Text>
               </Pressable>
             ))}
           </View>
         ) : null}
         {hata ? (
           <Text style={s.hata} accessibilityRole="alert">
-            {ty('ilCalisma.geziler.olusturulamadi')}
+            {ty(hata === 'taslakKalmis' ? 'ilCalisma.geziler.ornekTaslakKalmis' : hata === 'durakYok' ? 'ilCalisma.geziler.ornekDurakYok' : 'ilCalisma.geziler.olusturulamadi')}
           </Text>
+        ) : null}
+        {eksik ? (
+          <View style={s.eksik} accessibilityRole="alert" testID="il-gezi-eksik">
+            <Text style={s.eksikMetin}>{ty('ilCalisma.geziler.ornekEksik', { durak: eksik.durak, konumsuz: eksik.konumsuz })}</Text>
+            <IlDugme
+              baslik={ty('ilCalisma.geziler.duzenle')}
+              erisimEtiketi={ty('ilCalisma.geziler.duzenleErisim', { baslik: ty('ilCalisma.geziler.ornekBaslik', { il: ilAdi }) })}
+              onPress={() => router.push(editorYolu(eksik.id))}
+            />
+          </View>
         ) : null}
         {!sehirId ? <Text style={s.bos}>{ty('ilCalisma.geziler.sehirYok')}</Text> : !sirali.length ? <Text style={s.bos}>{ty('ilCalisma.geziler.bos')}</Text> : null}
         {sirali.map((g) => (
@@ -171,6 +210,7 @@ const s = StyleSheet.create({
   sag: { marginLeft: 'auto' },
   yollar: { flexDirection: 'row', gap: 10, marginTop: 12, marginBottom: 6 },
   yol: { flex: 1, borderRadius: 14, padding: 14 },
+  yolDuz: { borderWidth: 1, borderColor: yCalisma.cizgi, backgroundColor: '#FFFFFF' },
   yolSecili: { borderWidth: 2, borderColor: yCalisma.vurgu, backgroundColor: yCalisma.seciliSatir },
   yolUst: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   yolBaslik: { fontFamily: yazi.ekstra, fontSize: 15, color: yCalisma.metin },
@@ -182,6 +222,8 @@ const s = StyleSheet.create({
   altSatir: { fontFamily: yazi.normal, fontSize: 13, color: yCalisma.ikincil, marginTop: 2 },
   duzenle: { marginLeft: 10 },
   bos: { fontFamily: yazi.normal, fontSize: 14, color: yCalisma.ikincil, paddingVertical: 12 },
+  eksik: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  eksikMetin: { flex: 1, fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: yCalisma.ikincil },
   hata: { fontFamily: yazi.kalin, fontSize: 13, color: yRenk.hata, marginTop: 6 },
   sagSutun: { width: 340, flexShrink: 0, gap: 14 },
   kutu: { borderWidth: 1, borderColor: yCalisma.cizgi, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16 },
