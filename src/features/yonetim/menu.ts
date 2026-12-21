@@ -1,7 +1,7 @@
 // #106 KK4 / #155: sol menü sırası kanvastaki gibi (BO-0: Genel bakış, Ana sayfa, Geziler, Şehirler, Yerler, …). Saf: kabuk ve testler buradan okur.
-export type MenuAnahtari = 'genel' | 'geziler' | 'yerler' | 'ilOnerileri' | 'kapaklar' | 'sehirler' | 'anaSayfa' | 'kullanicilar' | 'ayarlar';
+export type MenuAnahtari = 'genel' | 'geziler' | 'yerler' | 'ilCalisma' | 'ilOnerileri' | 'kapaklar' | 'sehirler' | 'anaSayfa' | 'kullanicilar' | 'ayarlar';
 
-export type MenuOgesi = { anahtar: MenuAnahtari; yol: string };
+export type MenuOgesi = { anahtar: MenuAnahtari; yol: string; /** Kanvas "Yeni" rozeti (#1574). */ yeni?: boolean };
 
 export const KOK = '/yonetim';
 export const GIRIS = '/yonetim/giris';
@@ -13,6 +13,8 @@ export const MENU: readonly MenuOgesi[] = [
   { anahtar: 'geziler', yol: '/yonetim/geziler' },
   { anahtar: 'sehirler', yol: '/yonetim/sehirler' },
   { anahtar: 'yerler', yol: '/yonetim/yerler' },
+  // #1574 B2a (kanvas BO_v53_IlListesi): Yerler'in altında, "Yeni" rozetiyle. İl önerileri ve Kapaklar sekmeler birleşince kalkar.
+  { anahtar: 'ilCalisma', yol: '/yonetim/il-calisma', yeni: true },
   // #401 KK4 (kanvas BO_IlOnerileri): Yerler'in altında.
   { anahtar: 'ilOnerileri', yol: '/yonetim/il-onerileri' },
   // #882 KK4: "Kapak bekleyenler"; kanvas BO_IlOnerileri menüsünde İl önerileri'nin altında "Kapaklar".

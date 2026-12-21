@@ -4,6 +4,7 @@
     "genel": "Genel bakış",
     "geziler": "Geziler",
     "yerler": "Yerler",
+    "ilCalisma": "İl çalışma alanı",
     "ilOnerileri": "İl önerileri",
     "kapaklar": "Kapaklar",
     "sehirler": "Şehirler",
@@ -11,7 +12,8 @@
     "kullanicilar": "Kullanıcılar",
     "ayarlar": "Ayarlar",
     "ac": "Menüyü aç",
-    "kapat": "Menüyü kapat"
+    "kapat": "Menüyü kapat",
+    "yeni": "Yeni"
   },
   "rol": "{ad} · admin",
   "rolEtiket": "Admin",
@@ -860,5 +862,102 @@
     "kopyaYenidenErisim": "{ad}: dosyayı silmeyi yeniden dene",
     "adaylarYuklenemedi": "Fotoğraf adayları yüklenemedi. Sayfayı yenile.",
     "onaylilarYuklenemedi": "Onaylı fotoğraflar yüklenemedi. Sayfayı yenile."
+  },
+  "ilCalisma": {
+    "yayinda": "Yayında",
+    "taslak": "Taslak",
+    "ozet": "{n} yer",
+    "yayinla": "Uygulamada yayınla",
+    "yayinlaOnay": "{il} uygulamada yayınlansın mı? Öneri durumundaki yerler hemen görünür.",
+    "yuklenemedi": "İl çalışma alanı yüklenemedi. Sayfayı yenile.",
+    "ilYok": "Bu ilin listesi yok. İl çalışma alanından bir il seç.",
+    "kaydedilemedi": "Değişiklik kaydedilemedi, tekrar dene.",
+    "sekme": {
+      "yerler": "Yerler · {n}"
+    },
+    "hepsi": "Hepsi · {n}",
+    "durumSayi": "{durum} · {n}",
+    "durum": {
+      "oneri": "Öneri",
+      "aday": "Aday",
+      "yeni": "Yeni",
+      "elendi": "Elendi"
+    },
+    "durumRozet": {
+      "oneri": "Öneri",
+      "aday": "Aday",
+      "yeni": "Yeni · onayla",
+      "elendi": "Elendi"
+    },
+    "fotoEtiket": "FOTOĞRAF",
+    "fotoSuzgec": {
+      "onayli": "Onaylı",
+      "aday": "Aday var",
+      "yok": "Yok"
+    },
+    "foto": {
+      "onayli": "Onaylı",
+      "aday": "{n} aday",
+      "yok": "Yok"
+    },
+    "kaynak": {
+      "commons": "Commons",
+      "pexels": "Pexels"
+    },
+    "ara": "Ara",
+    "araYerTutucu": "Yer ya da ilçe adı",
+    "suzgecBos": "Bu süzgeçte yer yok.",
+    "yerYok": "Bu ilde henüz yer yok. + Yer ekle ile ekleyebilirsin.",
+    "yerler": {
+      "sutun": {
+        "yer": "YER",
+        "kategori": "KATEGORİ",
+        "ilce": "İLÇE",
+        "foto": "FOTOĞRAF",
+        "durum": "DURUM"
+      },
+      "satirEtiket": "{ad}: {durum}, fotoğraf {foto}",
+      "yardim": "Burada ilin bütün yerleri var: önerilerimiz, aday ve elenenler, araştırmanın yeni bulduğu yerler. Satıra tıklayınca fotoğraf adayları ve ayrıntı sağda açılır. Google fotoğrafı ve adı saklanmaz."
+    },
+    "panel": {
+      "adaylar": "Fotoğraf adayları · {n}",
+      "lisansNotu": "ücretsiz lisans, atıf otomatik",
+      "adayYok": "Bu yer için bekleyen aday yok.",
+      "anonim": "anonim",
+      "adayErisim": "{ad} için aday: {lisans}, Foto: {yazar}",
+      "seciliOnayla": "Seçileni onayla",
+      "onayli": "Onaylı fotoğraf",
+      "yeniAday": "↻ Yeni aday ara",
+      "yeniAdayErisim": "Yeni aday ara: GitHub'da fotoğraf hattını aç",
+      "yeniAdayNot": "GitHub'da: adım yer-foto-oneri, dosya icerik/iller/{il}.json, kategori {kategori}. Dosyada olmayan yer için aday gelmez.",
+      "neden": "Neden gidilir",
+      "bos": "—",
+      "ayrintiAc": "Tüm ayrıntılar ›",
+      "ayrintiKapat": "Ayrıntıları kapat",
+      "ayrintiErisim": "{ad}: ad, neden, amaçlar, sil",
+      "konumDogrulanamadi": "Konum doğrulanamadı",
+      "durumDugme": {
+        "oneri": "Öneri",
+        "aday": "Aday bırak",
+        "elendi": "Ele"
+      },
+      "durumErisim": "{ad}: {durum}",
+      "tik": "✓"
+    },
+    "liste": {
+      "ozet": "{n} il · {yayinda} yayında",
+      "yayindaSayi": "Yayında · {n}",
+      "taslakSayi": "Taslak · {n}",
+      "sutun": {
+        "il": "İL",
+        "yer": "YER",
+        "uygulamada": "UYGULAMADA"
+      },
+      "yerAdayli": "{n} + {aday} aday",
+      "ac": "Aç",
+      "acErisim": "{il} çalışma alanını aç"
+    },
+    "kirinti": "İl çalışma alanı ›",
+    "yukleniyor": "Yükleniyor…"
   }
 }
