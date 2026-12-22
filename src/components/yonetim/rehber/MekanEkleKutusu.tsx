@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { ty } from '@/features/yonetim/metin';
 import { hafifOnbellek, hafifYerler, linkCoz, linkGibiMi, useOneriler, yeniOturumJetonu, type HafifYer, type Merkez } from '@/features/yerler/api';
+import { detayIstegi } from '@/features/yerler/oturumKapanisi';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { kategoriPini } from '@/lib/pinIkonu';
 import { yazi } from '@/theme';
@@ -50,9 +51,15 @@ export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVa
     setMesgul(true);
     setHata(false);
     const o = sonuclar[indeks];
+    // #1557 KK1: `kapandi` yalnız Google satırının Details isteğinde yazılır (`linkCoz` jeton kullanmaz).
+    const kapanis = { kapandi: false };
     try {
       // #172 KK3: kartın adı, kategorisi ve konumu taslağa yazılır; puan gösterilmez — Pro maske.
-      const yer = link ? (await linkCoz(girdi.trim(), merkez)).yer : o ? (await hafifYerler([o.place_id], { oturum, puansiz: true }))[0] : undefined;
+      const yer = link
+        ? (await linkCoz(girdi.trim(), merkez)).yer
+        : o
+          ? (await detayIstegi(kapanis, () => hafifYerler([o.place_id], { oturum, puansiz: true })))[0]
+          : undefined;
       // Kart, adını bu cevaptan çizer (taslağa yazılana kadar) — ortak önbelleğe.
       if (yer) hafifOnbellek.yaz([yer], 'pro');
       if (!yer) throw new Error('bos');
@@ -60,9 +67,10 @@ export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVa
     } catch {
       setHata(true);
     } finally {
-      // Details isteği gittiyse (başarılı ya da değil) oturum kapandı. `linkCoz` jeton kullanmaz. Başarılı seçimde kutu
-      // kapanır (BlokEditoru); açık kalırsa (hata) liste aynı metin için yeni jetonla bir kez yeniden istenir.
-      if (!link && o) setOturum(yeniOturumJetonu());
+      // Details Google'a gittiyse (başarılı, hatalı ya da boş) oturum kapandı; 429'da (`GunlukSinir`) gitmedi, jeton korunur
+      // (#1557 KK1, `detayIstegi`). Başarılı seçimde kutu kapanır (BlokEditoru); açık kalırsa (hata) liste aynı metin için
+      // yeni jetonla bir kez yeniden istenir.
+      if (kapanis.kapandi) setOturum(yeniOturumJetonu());
       setMesgul(false);
     }
   };
@@ -102,7 +110,7 @@ export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVa
           }}
           style={c.girdi}
         />
-        <span style={c.ipucu}>{mesgul || oneriler.isFetching ? '…' : ty('rehberEditor.mekan.linkIpucu')}</span>
+        <span style={c.ipucu}>{mesgul || (oneriler.isFetching && !oneriler.isPlaceholderData) ? '…' : ty('rehberEditor.mekan.linkIpucu')}</span>
       </div>
       {sonuclar.length ? (
         <div role="listbox" aria-label={ty('rehberEditor.mekan.sonuclar')} style={c.liste}>

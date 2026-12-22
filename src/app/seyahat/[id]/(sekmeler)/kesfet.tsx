@@ -1056,7 +1056,7 @@ function Kesfet({
             onSubmitEditing={linkMi ? linkiCoz : undefined}
             style={s.girdi}
           />
-          {mesgul || (aramaAcik && oneriler.isFetching) ? <ActivityIndicator color={renk.ikincil} /> : null}
+          {mesgul || (aramaAcik && (oneriler.isFetching && !oneriler.isPlaceholderData)) ? <ActivityIndicator color={renk.ikincil} /> : null}
           {linkMi && !mesgul ? (
             <Pressable accessibilityRole="button" onPress={linkiCoz} hitSlop={10}>
               <Text style={s.linkDugme}>{t('kesfet.linkCoz')}</Text>

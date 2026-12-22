@@ -233,6 +233,13 @@ export function useOneriler(anahtar: string, girdi: string, oturum: string, tur:
     enabled: etkin && gecikmis.length >= 2,
     staleTime: 5 * 60 * 1000,
     retry: birKezDene,
+    // #1557 KK2: seçimin Details isteği oturumu kapatınca jeton yenilenir ve anahtar değişir. Yalnız jeton farkında (aynı metin,
+    // aynı merkez) önceki öneriler yenisi gelene kadar ekranda kalır (liste bir an boşalmaz); metin ya da merkez değişince eski
+    // liste taşınmaz, gösterge çıkar. Google istek sayısı değişmez.
+    placeholderData: (onceki, oncekiSorgu) => {
+      const k = oncekiSorgu?.queryKey;
+      return k && k[1] === gecikmis && k[3] === merkez?.lat && k[4] === merkez?.lng ? onceki : undefined;
+    },
     queryFn: () => otomatikTamamla({ girdi: gecikmis, oturum, tur, limit: 3, merkez }),
   });
 }

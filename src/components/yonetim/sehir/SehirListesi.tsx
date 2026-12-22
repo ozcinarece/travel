@@ -103,7 +103,7 @@ function SehirArama({ onSec }: { onSec: (yer: HafifYer) => Promise<void> }) {
     <View style={s.arama}>
       <View style={s.kutu}>
         <TextInput autoFocus value={girdi} onChangeText={setGirdi} placeholder={ty('sehir.yeniAra')} placeholderTextColor={yRenk.ikincil} accessibilityLabel={ty('sehir.yeniAra')} style={s.girdi} />
-        {mesgul || oneriler.isFetching ? <ActivityIndicator size="small" color={yRenk.ikincil} /> : null}
+        {mesgul || (oneriler.isFetching && !oneriler.isPlaceholderData) ? <ActivityIndicator size="small" color={yRenk.ikincil} /> : null}
       </View>
       {hata ? <Text style={s.hata}>{ty('sehir.eklenemedi')}</Text> : null}
       {(oneriler.data ?? []).map((o) => (

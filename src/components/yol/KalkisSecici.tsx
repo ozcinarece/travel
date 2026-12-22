@@ -42,7 +42,7 @@ export function KalkisSecici({ acik, onKapat, onSec, uyari }: { acik: boolean; o
             returnKeyType="search"
             style={s.girdi}
           />
-          {listeAcik && oneriler.isFetching ? <ActivityIndicator color={renk.ikincil} /> : null}
+          {listeAcik && (oneriler.isFetching && !oneriler.isPlaceholderData) ? <ActivityIndicator color={renk.ikincil} /> : null}
         </View>
         {uyari ? (
           <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.uyari}>

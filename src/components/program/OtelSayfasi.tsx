@@ -152,7 +152,7 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
       <View style={s.arama}>
         <Ikon ad="ara" boyut={20} renk={renk.ana} kalinlik={2.4} />
         <TextInput accessibilityLabel={t('program.otelSayfa.ara')} placeholder={t('program.otelSayfa.ara')} placeholderTextColor={renk.soluk} value={sorgu} onChangeText={setSorgu} autoCorrect={false} style={s.girdi} />
-        {(listeAcik && oneriler.isFetching) || mesgul ? <ActivityIndicator color={renk.ikincil} /> : null}
+        {(listeAcik && (oneriler.isFetching && !oneriler.isPlaceholderData)) || mesgul ? <ActivityIndicator color={renk.ikincil} /> : null}
       </View>
       {listeAcik ? (
         <View>
