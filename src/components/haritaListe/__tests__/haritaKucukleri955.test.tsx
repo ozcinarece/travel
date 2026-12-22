@@ -102,6 +102,28 @@ describe('#955 KK2: Google yeri yüklenirken Android geri', () => {
   });
 });
 
+describe('#1029 KK1: yüklenirken geriyle iptal duyurulur', () => {
+  it('veri beklenirken geri: "iptal edildi" duyurusu; veri geldikten sonra kart kapanınca duyuru yok', () => {
+    const duyuru = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    mockTamYer.mockImplementation(() => ({ data: undefined }));
+    const r = kur();
+    yerBas(GOOGLE.place_id);
+    expect(duyuru).toHaveBeenLastCalledWith('Yer bilgisi yükleniyor.');
+    expect(geri()).toBe(true);
+    expect(duyuru).toHaveBeenLastCalledWith('Yer açılışı iptal edildi.');
+    // Veri gelmiş kartı kapatmak iptal değildir.
+    duyuru.mockClear();
+    mockTamYer.mockImplementation((id) => ({ data: id === GOOGLE.place_id ? GOOGLE : undefined }));
+    r.rerender(r.ui);
+    yerBas(GOOGLE.place_id);
+    duyuru.mockClear();
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
+    expect(geri()).toBe(true);
+    expect(duyuru).not.toHaveBeenCalledWith('Yer açılışı iptal edildi.');
+    duyuru.mockRestore();
+  });
+});
+
 describe('#955 KK3: boş placeId', () => {
   it.each([[''], ['  '], [undefined as unknown as string]])('placeId %p: açık kart kalır, sorgu ve duyuru yok', (bos) => {
     const duyuru = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);

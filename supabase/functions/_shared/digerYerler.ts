@@ -73,10 +73,23 @@ export function digerSekmesindeMi(sekme: string, primaryType: string | null | un
   return !!e && !!primaryType && e.birincil(primaryType);
 }
 
-/** KK9: istemciye giden en dar biçim — Google'ın adı yalnız ekranda (PRD §7). */
+/**
+ * KK9: istemciye giden en dar biçim — Google'ın adı yalnız ekranda (PRD §7). #1029 KK4: tip yalnız burada tanımlı; uygulama
+ * (`src/features/yerler/api.ts`) buradan yeniden dışa verir.
+ */
 export type DigerYer = { place_id: string; ad: string; lat: number; lng: number; primary_type: string | null };
 
 /** KK6: Nearby cevabından sekmeye girmeyen birincil tipler düşer; sıra (popülerlik) korunur, en çok 20. */
 export function digerSuz(sekme: string, yerler: readonly DigerYer[]): DigerYer[] {
   return yerler.filter((y) => digerSekmesindeMi(sekme, y.primary_type)).slice(0, 20);
+}
+
+/**
+ * #1029 KK3: Google'ın kesin (4xx) hatası istemciye 422 olarak döner; istemci 4xx'i yeniden denemez (aynı istek aynı hatayı alır,
+ * günlük `nearby` sınırından boşuna ikinci hak düşerdi). Google 429 (kota) ve 5xx geçicidir: 502, istemci bir kez yeniden dener.
+ * Bizim günlük sınırımız (429) bu yolda değil, `sinirKontrol`'de.
+ */
+export const DIGER_KESIN_HATA = 422;
+export function digerGoogleHataDurumu(googleDurumu: number): number {
+  return googleDurumu >= 400 && googleDurumu < 500 && googleDurumu !== 429 ? DIGER_KESIN_HATA : 502;
 }

@@ -766,7 +766,8 @@
     },
     "haritadan": {
       "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun.",
-      "yukleniyor": "Yer bilgisi yükleniyor."
+      "yukleniyor": "Yer bilgisi yükleniyor.",
+      "iptal": "Yer açılışı iptal edildi."
     }
   },
   "mekan": {

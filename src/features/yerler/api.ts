@@ -7,6 +7,8 @@ import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { useGecikmeli } from '@/lib/useGecikmeli';
 
+import type { DigerYer } from '../../../supabase/functions/_shared/digerYerler';
+
 import { HafifOnbellek, type AlanGrubu, type Seviye } from './hafifOnbellek';
 
 export type Oneri = { place_id: string; ana: string; ikincil: string; tipler: string[] };
@@ -500,7 +502,7 @@ export function useYerFotolari(placeIds: string[]) {
  * sorgunun belleğinde durur: ortak hafif önbelleğe ve cihaza yazılmaz (`kaliciOnbellek` izin listesinde değil), DB'ye yalnız
  * kullanıcı "Ekle"ye basınca mevcut ekleme yoluyla `place_id`, konum ve `primary_type` girer (PRD §7).
  */
-export type DigerYer = { place_id: string; ad: string; lat: number; lng: number; primary_type: string | null };
+export type { DigerYer };
 
 /** Bölüm isteğinin alanı: bölge merkezi ve yarıçapı; `anahtar` aynı bölgeyi tanır (KK9: bölge + sekme başına tek çağrı). */
 export type DigerAlani = { anahtar: string; merkez: { lat: number; lng: number }; yaricapM: number };
@@ -515,6 +517,12 @@ export async function digerYerleri(alan: DigerAlani, sekme: string): Promise<Dig
   const cevap = await cagir<{ yerler: DigerYer[] }>('places-nearby', { merkez: { lat: alan.merkez.lat, lng: alan.merkez.lng }, yaricapM: alan.yaricapM, diger: sekme });
   return Array.isArray(cevap.yerler) ? cevap.yerler : [];
 }
+
+/** #1029 KK3: 4xx (Google'ın kesin hatası 422, geçersiz istek 400) yeniden denenmez; 429 kuralı `birKezDene`'de aynı. */
+export const digerYenidenDene = (deneme: number, e: unknown) => {
+  const durum = hataDurumu(e);
+  return birKezDene(deneme, e) && !(durum !== undefined && durum >= 400 && durum < 500);
+};
 
 /**
  * KK6 · KK7 · KK9: bölüm bir bölge + sekmede görününce (`etkin`) bir kez istenir; ekran açıkken aynı bölge + sekme yeniden
@@ -531,7 +539,7 @@ export function useDigerYerler(alan: DigerAlani | null, sekme: string | null, et
     refetchOnReconnect: false,
     refetchOnMount: false,
     retryOnMount: false,
-    retry: birKezDene,
+    retry: digerYenidenDene,
     queryFn: () => digerYerleri(alan!, sekme!),
   });
 }
