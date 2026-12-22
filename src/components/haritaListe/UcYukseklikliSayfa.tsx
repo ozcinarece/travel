@@ -57,7 +57,7 @@ type Props = {
    * KK5: yer kartı — verilince sayfa karta döner; kapanınca önceki yüksekliğe. Aşağı çekip bırakmak kartı kapatır; #964 KK5:
    * yukarı çekip bırakmak (`onYukari`) büyük yer sayfasını açar, kart yerine oturur.
    */
-  kart: { icerik: ReactNode; onKapat: () => void; onYukari?: () => void; /** #1077 KK1: açılışta yükseklik tahmini (pt; `kartTahmini`). */ tahmin?: number } | null;
+  kart: { icerik: ReactNode; onKapat: () => void; onYukari?: () => void; /** #1077 KK1: açılışta yükseklik tahmini (pt; `kartTahmini`). */ tahmin?: number; /** #1129 KK6: kartın yeri; değişince yükseklik yeni kartın tahmininden başlar. */ kimlik?: string } | null;
   /** KK7: sayfanın hemen üstünde, sağda (Konumum). Tam yükseklikte gizli. */
   ustunde?: ReactNode;
   /** #1300 KK3: üstte modal bir katman (bölge seçici) açıkken sayfa Android ekran okuyucusundan gizlenir. */
@@ -71,7 +71,7 @@ type Props = {
 export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde, erisimGizli = false }: Props) {
   const azalt = useHareketiAzalt();
   const kartAcik = !!kart;
-  const [kartH, setKartH] = useKartYuksekligi(kartAcik, kart?.tahmin ?? KART_TAHMINI.fotolu);
+  const [kartH, setKartH] = useKartYuksekligi(kart?.kimlik ?? (kartAcik ? '' : null), kart?.tahmin ?? KART_TAHMINI.fotolu);
   const hedef = kartAcik ? kartH : yukseklik[hal];
 
   const gorunur = useSharedValue(hedef);
@@ -246,7 +246,8 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
           </GestureDetector>
         </View>
         {kart ? (
-          <GestureDetector gesture={jestler.kartPan}>
+          // #1129 KK6: yeni yerin kartı yeni görünüm — boyu öncekiyle aynı olsa da `onLayout` gelir, sayfa tahminde takılmaz.
+          <GestureDetector key={kart.kimlik ?? 'kart'} gesture={jestler.kartPan}>
             <View
               testID="v33-kart"
               collapsable={false}
@@ -269,14 +270,15 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
 
 /**
  * Kartın ölçülen yüksekliği (ölçü gelene kadar tahmin); yarım pt'lik ölçü oynaması yeniden çizdirmez. #1077 KK1: kart her açılışta
- * önceki kartın ölçüsünden değil, bu kartın tahmininden başlar (aynı çizimde; sayfa bir kez oturur).
+ * önceki kartın ölçüsünden değil, bu kartın tahmininden başlar (aynı çizimde; sayfa bir kez oturur). #1129 KK6: açık kart başka bir
+ * yere geçince de (`kimlik`; null: kart kapalı). Ölçünün yeniden gelmesi için kart görünümü kimlikle yeniden kurulur (aşağıda `key`).
  */
-function useKartYuksekligi(acik: boolean, tahmin: number): [number, (n: number) => void] {
+function useKartYuksekligi(kimlik: string | null, tahmin: number): [number, (n: number) => void] {
   const [deger, setDeger] = useState(tahmin);
-  const [oncekiAcik, setOncekiAcik] = useState(acik);
-  if (acik !== oncekiAcik) {
-    setOncekiAcik(acik);
-    if (acik) setDeger(tahmin);
+  const [oncekiKimlik, setOncekiKimlik] = useState(kimlik);
+  if (kimlik !== oncekiKimlik) {
+    setOncekiKimlik(kimlik);
+    if (kimlik !== null) setDeger(tahmin);
   }
   return [deger, (n: number) => setDeger((d) => (Math.abs(d - n) < 0.5 ? d : n))];
 }
