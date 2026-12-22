@@ -24,7 +24,7 @@ import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import tr from '../../src/i18n/tr.json';
-import { hataSiniriHatasi, ZEMIN_ISARETI, ZEMIN_SINIRI_MS, zeminSonucu } from './yardimcilar.mjs';
+import { agBosalinca, hataSiniriHatasi, istekSayaci, ZEMIN_ISARETI, ZEMIN_SINIRI_MS, zeminSonucu } from './yardimcilar.mjs';
 
 export type Durum = 'tamam' | 'hata' | 'atlandi';
 
@@ -118,6 +118,8 @@ export class Kayit {
   /** `rotaSay` çağrıldıysa adımın başındaki sayılar; adım bitince farkı adıma yazılır. */
   private rotaOnce: { 'route-legs': number; 'route-matrix': number } | null = null;
   private readonly baslangic = Date.now();
+  /** #1078 KK2: yanıtı henüz gelmemiş istekler (bütün dinlenen sayfalar). */
+  private readonly istekler = istekSayaci();
 
   constructor(
     private readonly page: Page,
@@ -130,6 +132,8 @@ export class Kayit {
 
   /** Konsol hataları ve Google'a giden istek sayıları (aynı bağlamdaki ikinci sayfa da eklenebilir). */
   dinle(page: Page) {
+    // #1078 KK2: adım sonu beklemesi için yanıtı gelmemiş istekler (sayfa kapanınca onunkiler düşer).
+    this.istekler.dinle(page);
     page.on('console', (m) => {
       if (m.type() === 'error') this.konsol.push(gizle(m.text(), true));
     });
@@ -183,21 +187,8 @@ export class Kayit {
         a.hata = mesaj;
       }
     }
-    await bekle(150);
-    // #1070 KK2: hata sınırına düşen adım "tamam" sayılmaz (koşu 7: Plan › 1. gün çöktü, adım tamam yazıldı).
-    if (a.durum === 'tamam') {
-      const baslik = await this.page
-        .getByText(tr.genel.hataBaslik, { exact: true })
-        .filter({ visible: true })
-        .count()
-        .catch(() => 0);
-      const siniri = hataSiniriHatasi(this.konsol, baslik > 0);
-      if (siniri) {
-        a.durum = 'hata';
-        a.hata = gizle(siniri, true);
-      }
-    }
-    a.konsol_hatalari = [...new Set(this.konsol)].slice(0, 20);
+    // #1078 KK2: sabit 150 ms yerine ağ boşalana dek (en çok 1 sn); geç yanıtın hatası bu adıma yazılır, sonrakine değil.
+    await agBosalinca({ bekleyen: () => this.istekler.bekleyen(), bekle });
     const dosya = `${String(a.no).padStart(2, '0')}-${senaryo}-${slug(ad)}.png`;
     try {
       await this.page.screenshot({ path: path.join(this.klasor, 'ekran', dosya), animations: 'allow', timeout: 10_000 });
@@ -209,6 +200,28 @@ export class Kayit {
     const gecZemin = this.gecZemin as (() => Promise<void>) | null;
     if (gecZemin) await gecZemin().catch(() => undefined);
     this.gecZemin = null;
+    // #1078 KK1 · KK2: ekran görüntüsü ve geç zemin beklemesinden sonra bakılır; o arada gelen hata da bu adıma yazılır
+    // (sonraki adımın başında `konsol` sıfırlanınca kaybolmaz).
+    // #1070 KK2: hata sınırına düşen adım "tamam" sayılmaz (koşu 7: Plan › 1. gün çöktü, adım tamam yazıldı).
+    if (a.durum === 'tamam') {
+      const baslik = await this.page
+        .getByText(tr.genel.hataBaslik, { exact: true })
+        .filter({ visible: true })
+        .count()
+        .catch(() => 0);
+      // #1078 KK1: bölüm kartı (sayfanın geri kalanı çalışıyor) da hata.
+      const bolum = await this.page
+        .getByText(tr.genel.bolumHata, { exact: true })
+        .filter({ visible: true })
+        .count()
+        .catch(() => 0);
+      const siniri = hataSiniriHatasi(this.konsol, baslik > 0, bolum > 0);
+      if (siniri) {
+        a.durum = 'hata';
+        a.hata = gizle(siniri, true);
+      }
+    }
+    a.konsol_hatalari = [...new Set(this.konsol)].slice(0, 20);
     // #1542 KK5: ekran görüntüsünden sonra sayılır (adımın son anında giden geç istek de girer).
     if (this.rotaOnce) {
       a.route_legs = this.rotaIstekleri['route-legs'] - this.rotaOnce['route-legs'];
