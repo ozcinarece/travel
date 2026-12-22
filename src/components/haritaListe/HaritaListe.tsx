@@ -1393,6 +1393,81 @@ function GoogleYerSorgusu({ placeId, tz, onSonuc }: { placeId: string; tz?: stri
   return null;
 }
 
+/**
+ * #1565 KK2: Plan ve Gezi günü haritasında dokunulan Google yerinin küçük kartı — Yer ekle'deki #909 kartıyla aynı bileşen
+ * (`YerKarti33`). Veri aynı `tam-yer` sorgusundan (24 sa bellek; kartın açık / kapalı satırıyla aynı anahtar). Cevap gelmeden
+ * dokunuşun adıyla (#964 KK6–KK7) gri çizgili kart; ad yoksa (web) cevap beklenir. Hata: dokunuşun adı varsa kartta mevcut hata
+ * metni, yoksa kart açılmaz. Konum ve ad yalnız ekranda; DB'ye yalnız ekleme yolunun `place_id`, konum ve `primary_type`'ı.
+ */
+export function GoogleYerKarti({
+  placeId,
+  dokunus,
+  tz,
+  otel,
+  listede,
+  mesgul,
+  ekleEtiketi,
+  onEkle,
+  onAyrinti,
+  onKapat,
+  onHata,
+  onYukseklik,
+}: {
+  placeId: string;
+  dokunus: { ad: string; konum: Konum } | null;
+  tz?: string;
+  otel: Konum | null;
+  listede: boolean;
+  mesgul: boolean;
+  /** null: Yer ekle'nin etiketi (`v18EkleEtiketi`). */
+  ekleEtiketi: (ad: string) => string | null;
+  onEkle: (veri: TamYer) => void;
+  onAyrinti: () => void;
+  onKapat: () => void;
+  /** Dokunuşta ad yoksa (web) kart açılamaz: hata ekranın hata yoluyla söylenir (Yer ekle'deki `haritadan.onHata` gibi). */
+  onHata: (metin: string) => void;
+  /** Kartın ölçülen yüksekliği (harita alt dolgusu; dokunulan yer kartın altında kalmasın). */
+  onYukseklik?: (h: number) => void;
+}) {
+  const q = useTamYer(placeId, tz);
+  const hata = q.isError && !q.isFetching ? q.error : null;
+  const hataMetni = hata ? placesHatasi(hata, t('kesfet.haritadan.acilamadi')) : null;
+  const adsiz = !dokunus;
+  useEffect(() => {
+    if (hataMetni && adsiz) onHata(hataMetni);
+  }, [hataMetni, adsiz, onHata]);
+  const veri = q.data ?? null;
+  const yer = useMemo((): HaritaListeYeri | null => {
+    if (veri) return haritadanKartYeri(veri);
+    if (!dokunus) return null;
+    return { place_id: placeId, ad: dokunus.ad, no: 0, lat: dokunus.konum.lat, lng: dokunus.konum.lng, ilce: null, kategori: null, kategoriAdi: '' };
+  }, [veri, dokunus, placeId]);
+  if (!yer) return null;
+  return (
+    <View onLayout={onYukseklik ? (e) => onYukseklik(Math.round(e.nativeEvent.layout.height)) : undefined}>
+    <YerKarti33
+      yer={yer}
+      kategori={veri ? yer.kategoriAdi : ''}
+      uzaklik={veri ? satirAltMetni(null, yer, otel, null) : ''}
+      yolReferansi={otel}
+      tz={tz}
+      listede={listede}
+      // Ekle konum ve tür ister: cevap gelene kadar çip meşgul; hatada (Yer ekle'deki gibi) basılır ve sorgu yeniden denenir.
+      mesgul={mesgul || (!veri && !hata)}
+      ekleEtiketi={ekleEtiketi(yer.ad)}
+      bekliyor={!veri}
+      hataMetni={hataMetni}
+      onEkle={() => {
+        if (veri) onEkle(veri);
+        else if (hata) void q.refetch();
+      }}
+      onAyrinti={onAyrinti}
+      onKapat={onKapat}
+    />
+    </View>
+  );
+}
+
 type DigerSonucu = { anahtar: string; veri?: DigerYer[]; hata?: boolean };
 
 /**

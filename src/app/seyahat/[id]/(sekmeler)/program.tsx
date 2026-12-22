@@ -11,7 +11,8 @@ import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { kartKamerasi, odakIstegi } from '@/components/harita/cekirdek/kamera';
 import { gunDuragiPini } from '@/components/harita/cekirdek/pinler';
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
-import type { HaritaOdagi, HaritaSigdirma, Konum } from '@/components/harita/tipler';
+import type { HaritaOdagi, HaritaSigdirma, Konum, YerDokunusu } from '@/components/harita/tipler';
+import { GoogleYerKarti } from '@/components/haritaListe/HaritaListe';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
 import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
@@ -65,7 +66,7 @@ import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDuraklar, gundekiDurakSayisi, gunKartSureleri, gunSaatCipi, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
-import { useGuneEkle } from '@/features/gezi/bugunEkle';
+import { GuneEklenemedi, useGuneEkle } from '@/features/gezi/bugunEkle';
 import { eklenenleriSabitle, yakindaAdaylari, type YakinAday } from '@/features/gezi/yakinda';
 import { ilEslesmesi, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { bacakSecimi, bilinenYurumeSn, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } from '@/features/program/bacakSecimi';
@@ -84,10 +85,11 @@ import { gorunenAd } from '@/features/gezi/gorunenAd';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePuanKaydet, usePuanlar } from '@/features/puanlar/sorgular';
-import { hafifOnbellek, useHafifYerler, useOnizleme, useSaatOnbellegi } from '@/features/yerler/api';
+import { hafifOnbellek, useHafifYerler, useOnizleme, useSaatOnbellegi, useTamYer, type TamYer } from '@/features/yerler/api';
+import { gunEkleEtiketi } from '@/features/yerler/gunBaglami';
 import { t } from '@/i18n';
 import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
-import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
+import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
 import { mesafeMetni } from '@/lib/mesafe';
 import { izBirak } from '@/lib/hataRaporu';
 import { onayIste } from '@/lib/onay';
@@ -105,7 +107,7 @@ import { bacakModu, dakikaSaat, kestirimAracSn, kestirimYuruyusSn, saatDakika, t
 import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
-import { dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
+import { bosluk, dikeyDokunmaPayi, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
@@ -1035,6 +1037,62 @@ function ProgramSekmesi({
     }
   };
 
+  // #1565 KK2: Plan ve Gezi günü haritasında Google yerine dokunuş — Yer ekle'deki küçük yer kartı (#909). Yer listemizdeyse
+  // (#909 KK4 gibi) o mekanın paneli açılır; değilse kart. "+ Ekle" yeri seçili günün (gezi gününde bugünün) sonuna ekler; Ayrıntı
+  // mekan panelini Google yeriyle açar. Ad ve konum yalnız ekranda.
+  const [googleSecim, setGoogleSecim] = useState<{ id: string; dokunus: { ad: string; konum: Konum } | null; panel: boolean; dakika: number | null } | null>(null);
+  // #1565 KK2: eklemenin hatası haritanın üstünde (kart açıkken alt sayfanın bandı görünmez); çift dokunuşa karşı ref.
+  const [googleHata, setGoogleHata] = useState<string | null>(null);
+  const guneEkleKanca = useGuneEkle(seyahat.id);
+  const googleEkleniyor = useRef(false);
+  const [googleKartH, setGoogleKartH] = useState(0);
+  const googleYerBas = (placeId: string, dokunus?: YerDokunusu) => {
+    // #955 KK3 ile aynı: boş ya da eksik kimlik — hiçbir şey yapılmaz.
+    if (typeof placeId !== 'string' || placeId.trim() === '') return;
+    setGoogleHata(null);
+    setKartDurakId(null);
+    setAcikBacak(null);
+    setGunHapiMekanId(null);
+    const listedeki = mekanlar.find((m) => m.place_id === placeId);
+    if (listedeki) {
+      setGoogleSecim(null);
+      return setSeciliMekanId(listedeki.id);
+    }
+    setSeciliMekanId(null);
+    setGoogleSecim({ id: placeId, dokunus: dokunus?.ad && dokunus.konum ? { ad: dokunus.ad, konum: dokunus.konum } : null, panel: false, dakika: null });
+  };
+  const googleKapat = () => {
+    setGoogleSecim(null);
+    setGoogleHata(null);
+  };
+  const googleHataYaz = useCallback((m: string) => setGoogleHata(m), []);
+  // Başka bir yoldan mekan paneli açıldı: Google seçimi düşer (panel kapanınca eski kart geri gelmesin).
+  if (seciliMekanId && googleSecim) setGoogleSecim(null);
+  // Ayrıntı (panel) ve kalış süresi kartın `tam-yer` sorgusundan (aynı anahtar; yeni istek yok, cevap gelince yeniden çizilir).
+  const googleTam = useTamYer(googleSecim?.id, seyahat.tz);
+  const googleVerisi = (placeId: string) => (googleTam.data?.place_id === placeId ? googleTam.data : null);
+  const googleDakika = (placeId: string) => googleSecim?.dakika ?? varsayilanDakika(googleVerisi(placeId)?.primary_type ?? null);
+  const googleGunEtiketi = gun ? gunEkleEtiketi(gun, bugunIndex) : null;
+  const googleEkle = (veri: Pick<TamYer, 'place_id' | 'ad' | 'primary_type' | 'lat' | 'lng'>) => {
+    if (!gun || googleEkleniyor.current) return;
+    googleEkleniyor.current = true;
+    setGoogleHata(null);
+    guneEkleKanca.mutate(
+      { yer: { place_id: veri.place_id, yerId: null, primary_type: veri.primary_type, lat: veri.lat, lng: veri.lng, dakika: googleSecim?.dakika ?? undefined }, gunId: gun.id, gunDuraklari: gunDurak },
+      {
+        // #909 KK5 ile aynı: eklenince kart (ya da panel) kapanır, yer günün pini olur.
+        onSuccess: () => setGoogleSecim((g) => (g?.id === veri.place_id ? null : g)),
+        // gezi.tsx #702 ile aynı metinler: listeye girdiyse "{ad} listeye eklendi, güne eklenemedi.", değilse "Güne eklenemedi.".
+        onError: (e) =>
+          setGoogleHata(e instanceof GuneEklenemedi && e.listeyeGirdi ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad: veri.ad }) : e instanceof GuneEklenemedi ? t('kesfet.guneEklenemedi') : t('kesfet.ekleHata')),
+        onSettled: () => {
+          googleEkleniyor.current = false;
+        },
+      },
+    );
+  };
+
+
 
   // ---------------------------------------------------------------- harita
   const satirlar = useMemo(() => prog?.canli.satirlar ?? [], [prog]);
@@ -1388,6 +1446,28 @@ function ProgramSekmesi({
       onHal={setMekanPanelHali}
       gunSecici={{ gunler, mevcutGunId: seciliDurak?.day_id ?? null, onGunSec: (g) => guneAta(seciliMekan, g) }}
     />
+  ) : googleSecim?.panel ? (
+    // #1565 KK2: Google yerinin kartındaki Ayrıntı — mekan paneli Google yeriyle (Yer ekle'deki gibi); düğme günün "… ekle"si.
+    <MekanPaneli
+      placeId={googleSecim.id}
+      tz={seyahat.tz}
+      dakika={googleDakika(googleSecim.id)}
+      onSure={(fark) => setGoogleSecim((g) => (g ? { ...g, dakika: Math.min(480, Math.max(15, googleDakika(g.id) + fark)) } : g))}
+      baglam="program"
+      icinde={false}
+      mesgul={guneEkleKanca.isPending}
+      onCta={() => {
+        const v = googleVerisi(googleSecim.id);
+        if (v) googleEkle(v);
+      }}
+      ctaMetni={googleGunEtiketi}
+      onYolTarifi={() => {
+        const v = googleVerisi(googleSecim.id);
+        if (v) Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${yolTarifiHedefi(v, v.ad)}&destination_place_id=${encodeURIComponent(v.place_id)}&travelmode=walking`);
+      }}
+      onKapat={googleKapat}
+      onHal={setMekanPanelHali}
+    />
   ) : null;
 
   // #56 §1 → #140 (kanvas 11): listenin başlangıç / bitiş satırları (saat sütunu; otel yoksa kesikli "Otel ekle"). Başlangıç
@@ -1626,7 +1706,6 @@ function ProgramSekmesi({
   const sehirYerleri = useSehirYerleri(sehir?.id);
   // #895 KK2: Plan hazır kapağı kartlarla aynı kuraldan (taslak şehrin BO kapağı dahil).
   const sehirKapaklari = useSehirKapaklari();
-  const guneEkleKanca = useGuneEkle(seyahat.id);
   const [aksamEklenenler, setAksamEklenenler] = useState<Set<string>>(() => new Set());
   // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif (`cevrimdisi` yukarıda, #1261 sıra yeniden denemesiyle ortak).
   const planSatir = useMemo(() => planSatirlari(gunDetayDurak, mekanIle, satirlar), [gunDetayDurak, mekanIle, satirlar]);
@@ -1746,6 +1825,8 @@ function ProgramSekmesi({
   };
   const haritaKapat = useCallback(() => {
     gundenAcikYap(false);
+    setGoogleSecim(null);
+    setGoogleHata(null);
     setKartDurakId(null);
     setAcikBacak(null);
     setPanel('katli');
@@ -2077,7 +2158,7 @@ function ProgramSekmesi({
         altMenuVar
         onUstYukseklik={setUstYukseklik}
         altSerbest={
-          panel !== 'tam' && !seciliMekan ? (
+          panel !== 'tam' && !seciliMekan && !googleSecim ? (
             <>
               {panel === 'katli' && bittiMi && puanlanmamis.length > 0 ? (
                 <View style={s.puanlaSatir} pointerEvents="box-none">
@@ -2108,6 +2189,8 @@ function ProgramSekmesi({
                 bugunIndex={bugunIndex}
                 onSec={(id) => {
                   setGunHapiMekanId(null);
+                  setGoogleSecim(null);
+                  setGoogleHata(null);
                   setKartDurakId(null);
                   setAcikBacak(null);
                   setSeciliGunId(id);
@@ -2121,10 +2204,36 @@ function ProgramSekmesi({
             {geriBandi}
           </View>
         }
-        altSayfaGizli={!!seciliMekan || (geziModu ? geziKartiAcik : !!acikKart)}
+        hata={
+          googleHata ? (
+            <View style={s.googleHataKutu} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={s.googleHataMetin}>{googleHata}</Text>
+            </View>
+          ) : undefined
+        }
+        altSayfaGizli={!!seciliMekan || !!googleSecim || (geziModu ? geziKartiAcik : !!acikKart)}
         ustKatman={
           <>
-            {geziKartiGorunur && siradakiKart ? (
+            {googleSecim && !googleSecim.panel && !seciliMekan ? (
+              // #1565 KK2: Google yerinin küçük kartı (Yer ekle'deki #909 kartı); alt sayfanın yerinde, gezi / durak kartının önünde.
+              <View style={[s.googleKart, s.golge]} testID="plan-google-kart">
+                <GoogleYerKarti
+                  key={googleSecim.id}
+                  placeId={googleSecim.id}
+                  dokunus={googleSecim.dokunus}
+                  tz={seyahat.tz}
+                  otel={otel ?? null}
+                  listede={mekanlar.some((m) => m.place_id === googleSecim.id)}
+                  mesgul={guneEkleKanca.isPending}
+                  ekleEtiketi={(ad) => (googleGunEtiketi ? t('program.googleYerEkleEtiketi', { ad, eylem: googleGunEtiketi }) : null)}
+                  onEkle={googleEkle}
+                  onAyrinti={() => setGoogleSecim((g) => (g ? { ...g, panel: true } : g))}
+                  onKapat={googleKapat}
+                  onHata={googleHataYaz}
+                  onYukseklik={setGoogleKartH}
+                />
+              </View>
+            ) : geziKartiGorunur && siradakiKart ? (
               <GeziKarti
                 kart={siradakiKart}
                 kartlar={geziKartlari}
@@ -2186,10 +2295,13 @@ function ProgramSekmesi({
           // #310 KK5: gezi gününde ara sokak adları açık.
           // #1565 KK1: plan gününde de Google yerleri açık (`plan`).
           stil: geziModu ? 'gezi' : 'plan',
+          // #1565 KK2: Google yerine dokununca küçük yer kartı (yer listemizdeyse o mekanın paneli).
+          onYerBas: googleYerBas,
           // #55 §A6: başlık alanına düşen rota hapları gizlenir.
           ustBosluk: ustYukseklik,
           // #871: gezi kartı açıkken harita dolgusu kart kadar (Google logosu kartın altında kalmaz); değilse kabuk hesaplar.
-          altBosluk: geziKartiGorunur ? geziKartiAltBoslugu(geziKartH) : undefined,
+          // #1565 KK2: Google yerinin kartı açıkken dolgu kart kadar (dokunulan yer kartın altında kalmaz).
+          altBosluk: googleSecim && !googleSecim.panel && googleKartH > 0 ? googleKartH : geziKartiGorunur ? geziKartiAltBoslugu(geziKartH) : undefined,
           // #55 §C10: pine uzun bas → menü.
           onPinUzunBas: (pinId) => {
             if (pinId.startsWith('m:')) uzunBas(pinId.slice(2));
@@ -2197,6 +2309,8 @@ function ProgramSekmesi({
           daireler: otel ? [{ id: 'yurume', merkez: otel, yaricapM: YURUME_YARICAPI_M, renk: renk.metin }] : [],
           // KK6: pine dokununca harita kaymaz (Harita bileşeni), panel pin paneline döner.
           onPinBas: (pinId) => {
+            setGoogleSecim(null);
+            setGoogleHata(null);
             // #101 KK2: bacak hapına dokunma → seçici hapın üstünde (geçilen bacakta hap yok → açılmaz).
             if (pinId.startsWith('bacak:')) {
               const cift = gun ? hapCifti(pinId, gun.id) : null;
@@ -2237,6 +2351,8 @@ function ProgramSekmesi({
           // Haritaya dokununca pin paneli ve "güne eklendi" kartı kapanır.
           onHaritaBas: () => {
             setSeciliMekanId(null);
+            setGoogleSecim(null);
+            setGoogleHata(null);
             setKartDurakId(null);
             setAcikBacak(null);
             setGunHapiMekanId(null);
@@ -2442,6 +2558,11 @@ const s = StyleSheet.create({
   ustSatir: { paddingHorizontal: LISTE_YATAY },
   bosGunIcerik: { flex: 1, minHeight: 0, overflow: 'hidden', paddingBottom: 2 },
   golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 4 },
+  // #1565 KK2: Google yerinin kartı alt sayfanın yerinde (Yer ekle kartıyla aynı üst köşeler).
+  // #1565 KK2: Yer ekle'nin harita hata kutusuyla aynı (kesfet `hataKutu`, #464: uyarı zemini ve yazısı).
+  googleHataKutu: { marginHorizontal: bosluk.kenar, padding: 10, borderRadius: 12, backgroundColor: renk.uyariZemin },
+  googleHataMetin: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyariMetin, textAlign: 'center' },
+  googleKart: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: renk.zemin },
   avatarlar: { flexDirection: 'row', minHeight: minDokunma, alignItems: 'center', paddingHorizontal: 6, borderRadius: 999, backgroundColor: renk.zemin },
   avatarCerceve: { borderWidth: 2, borderColor: renk.zemin, borderRadius: 15 },
   // #140 KK5 (kanvas 10 · 12): sağ üst çipler.
