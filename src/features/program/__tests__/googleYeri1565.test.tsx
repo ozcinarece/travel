@@ -4,13 +4,13 @@
 // geziHaritasi873.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek, type TamYer } from '@/features/yerler/api';
-import { gunEkleEtiketi } from '@/features/yerler/gunBaglami';
+import { gunEklendiMetni, gunEkleEtiketi } from '@/features/yerler/gunBaglami';
 import { tarihEkle } from '@/lib/takvim';
 import { yerelTarih } from '@/lib/zaman';
 import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
@@ -58,20 +58,29 @@ jest.mock('@/components/mekan/MekanPaneli', () => {
   };
 });
 // Güne ekleme: sahte Supabase yazmaz; ekranın verdiği istek kaydedilir.
-const mockEkle: { istekler: Record<string, unknown>[]; hata: unknown } = { istekler: [], hata: null };
+const mockEkle: { istekler: Record<string, unknown>[]; hata: unknown; geriAlinan: unknown[]; geriAlHata: boolean } = { istekler: [], hata: null, geriAlinan: [], geriAlHata: false };
+const EKLEME = { mekanId: 'mx', gunId: 'g1', orderKey: 'a9', yeniMekan: true };
 jest.mock('@/features/gezi/bugunEkle', () => {
   const gercek = jest.requireActual<Record<string, unknown>>('@/features/gezi/bugunEkle');
   return {
     ...gercek,
     useGuneEkle: () => ({
       isPending: false,
-      mutate: (istek: Record<string, unknown>, s?: { onSuccess?: () => void; onError?: (e: unknown) => void; onSettled?: () => void }) => {
+      mutate: (istek: Record<string, unknown>, s?: { onSuccess?: (e: typeof EKLEME) => void; onError?: (e: unknown) => void; onSettled?: () => void }) => {
         mockEkle.istekler.push(istek);
         if (mockEkle.hata) s?.onError?.(mockEkle.hata);
-        else s?.onSuccess?.();
+        else s?.onSuccess?.(EKLEME);
         s?.onSettled?.();
       },
       mutateAsync: async () => ({ mekanId: 'x', gunId: 'g1', orderKey: 'a9', yeniMekan: true }),
+    }),
+    // #1597 Ürün (b): Geri al'ın çıkardığı ekleme kaydedilir.
+    useGunEklemesiniGeriAl: () => ({
+      isPending: false,
+      mutateAsync: async (e: unknown) => {
+        if (mockEkle.geriAlHata) throw new Error('x');
+        mockEkle.geriAlinan.push(e);
+      },
     }),
   };
 });
@@ -170,6 +179,8 @@ beforeEach(() => {
   mockHarita.son = null;
   mockEkle.istekler = [];
   mockEkle.hata = null;
+  mockEkle.geriAlinan = [];
+  mockEkle.geriAlHata = false;
 });
 afterEach(async () => {
   while (acik.length) {
@@ -287,5 +298,111 @@ describe('#1565 KK2: Plan haritasında Google yerinin küçük kartı', () => {
     expect(mockEkle.istekler).toHaveLength(2);
     await waitFor(() => expect(r.queryByTestId('plan-google-kart')).toBeNull());
     expect(r.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: 'Yeni Kafe' }))).toBeNull();
+  });
+});
+
+// #1597 Ürün: (a) kart açıkken Konumum kartın üstünde (#873 KK2 gibi); (b) haritadan eklenince Gezi sayfasındaki
+// "… eklendi · Geri al" bildirimi (#579 / #539, aynı metin ve görünüm).
+function geziGunu() {
+  const f = fikstur(yerelTarih(new Date(), IST));
+  const [sa, dk] = new Intl.DateTimeFormat('en-GB', { timeZone: IST, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  const basDk = Math.max(0, sa * 60 + dk - 10);
+  const iki = (n: number) => String(n).padStart(2, '0');
+  f.days = (f.days as { id: string }[]).map((g) => (g.id === 'g1' ? { ...g, start_time: `${iki(Math.floor(basDk / 60))}:${iki(basDk % 60)}:00` } : g));
+  f.stops = [{ ...durak('d1', 'g1', 'm1', 'a0'), minutes: 120 }, durak('d2', 'g2', 'm22', 'a0')];
+  sahteSifirla(f, {});
+  mockParametreler = { gun: '1', harita: '1' };
+  return ciz();
+}
+const yeniyeDokun = () => act(() => harita().onYerBas!(YENI.place_id, { ad: 'Yeni Kafe', konum: { lat: YENI.lat, lng: YENI.lng } }));
+
+describe('#1597 Ürün: Konumum ve eklendi bildirimi', () => {
+  it('(a) gezi gününde kart ölçülünce Konumum kartın 12 üstünde; kart kapanınca düşer', async () => {
+    const r = geziGunu();
+    await r.findByTestId('gezi-karti');
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    const kart = await r.findByTestId('plan-google-kart');
+    expect(r.queryByTestId('google-kart-ustu-konumum')).toBeNull();
+    const olculen = kart.findAll((n) => typeof n.props.onLayout === 'function')[0];
+    fireEvent(olculen, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 210 } } });
+    const dugme = await r.findByTestId('google-kart-ustu-konumum');
+    expect(dugme.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ bottom: 222 })]));
+    expect(r.getAllByLabelText(t('geziKarti.konumum'))).toHaveLength(1);
+    act(() => harita().onHaritaBas());
+    expect(r.queryByTestId('google-kart-ustu-konumum')).toBeNull();
+  });
+
+  it('(a) gezi gününde Ayrıntı paneli açıkken Konumum panelin üstünde (mekan paneli gibi)', async () => {
+    const r = geziGunu();
+    await r.findByTestId('gezi-karti');
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    fireEvent.press(await r.findByTestId('v33-kart-ayrinti'));
+    await r.findByTestId('mekan-paneli-ChIJ-yeni');
+    expect(r.getByTestId('panel-ustu-alan', { includeHiddenElements: true })).toBeTruthy();
+    expect(r.queryByTestId('google-kart-ustu-konumum')).toBeNull();
+  });
+
+  it('(b) plan gününde + Ekle: "{ad} {gün} eklendi · Geri al"; Geri al bu eklemeyi çıkarır', async () => {
+    const r = plan();
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    fireEvent.press(await r.findByTestId('v33-kart-ekle'));
+    const baslangic = tarihEkle(yerelTarih(new Date(), IST), 10);
+    const metin = gunEklendiMetni('Yeni Kafe', { index: 1, date: baslangic }, null);
+    // Gezi sayfasındaki biçim: "{ad} Cuma'ya eklendi" (gün adı tarihten).
+    expect(metin).toMatch(/^Yeni Kafe \S+ eklendi$/);
+    expect(metin).not.toBe(t('kesfet.bugunEklendi', { ad: 'Yeni Kafe' }));
+    const bant = await r.findByTestId('geri-al-bandi');
+    expect(r.getByLabelText(metin)).toBeTruthy();
+    fireEvent.press(within(bant).getByText(t('listem.geriAl')));
+    await waitFor(() => expect(mockEkle.geriAlinan).toEqual([EKLEME]));
+    expect(r.queryByTestId('geri-al-bandi')).toBeNull();
+  });
+
+  it('(b) gezi gününde + Ekle: "{ad} bugüne eklendi"; eklenemezse bildirim yok', async () => {
+    const r = geziGunu();
+    await r.findByTestId('gezi-karti');
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    fireEvent.press(await r.findByTestId('v33-kart-ekle'));
+    await r.findByTestId('geri-al-bandi');
+    expect(r.getByLabelText(t('kesfet.bugunEklendi', { ad: 'Yeni Kafe' }))).toBeTruthy();
+    // Başka yere dokunmak bandı silmez (Gezi ve Yer ekle gibi); bant açık kartın üstünde (Konumum'un da üstünde).
+    yeniyeDokun();
+    const kart = await r.findByTestId('plan-google-kart');
+    expect(r.getByTestId('geri-al-bandi')).toBeTruthy();
+    fireEvent(kart.findAll((n) => typeof n.props.onLayout === 'function')[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 210 } } });
+    await waitFor(() => expect(r.getByTestId('geri-al-bandi').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ bottom: 210 + 12 + 52 + 12 })])));
+    // Eklenemezse eski bildirim kapanır, yenisi çıkmaz; hata haritanın üstünde.
+    mockEkle.hata = new Error('x');
+    fireEvent.press(r.getByTestId('v33-kart-ekle'));
+    expect(r.queryByTestId('geri-al-bandi')).toBeNull();
+    expect(r.getByText(t('kesfet.ekleHata'))).toBeTruthy();
+  });
+
+  it('(b) Geri al olmazsa "Geri alınamadı" haritanın üstünde', async () => {
+    mockEkle.geriAlHata = true;
+    const r = plan();
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    fireEvent.press(await r.findByTestId('v33-kart-ekle'));
+    const bant = await r.findByTestId('geri-al-bandi');
+    fireEvent.press(within(bant).getByText(t('listem.geriAl')));
+    expect(await r.findByText(t('kesfet.geriAlinamadi'))).toBeTruthy();
+    expect(r.queryByTestId('geri-al-bandi')).toBeNull();
+  });
+
+  it('(a) ikinci yerin kartı ölçülmeden önceki kartın yüksekliği kullanılmaz', async () => {
+    const r = geziGunu();
+    await r.findByTestId('gezi-karti');
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    const kart = await r.findByTestId('plan-google-kart');
+    fireEvent(kart.findAll((n) => typeof n.props.onLayout === 'function')[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 210 } } });
+    await r.findByTestId('google-kart-ustu-konumum');
+    act(() => harita().onYerBas!('ChIJ-baska', { ad: 'Başka Yer', konum: { lat: 39.78, lng: 30.53 } }));
+    expect(r.queryByTestId('google-kart-ustu-konumum')).toBeNull();
   });
 });
