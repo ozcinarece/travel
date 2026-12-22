@@ -1079,7 +1079,18 @@ export function HaritaListe(p: Props) {
   const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
   const ustunde = useMemo(() => (klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izinYok} yukleniyor={konumYukleniyor} />), [klavye, konumumaGit, izinYok, konumYukleniyor]);
   const { yukleniyor, listeAltPay } = p;
-  const bosOgesi = useMemo(() => (yukleniyor ? <ActivityIndicator color={renk.ana} style={s.cark} /> : <Text style={s.bos}>{bos}</Text>), [yukleniyor, bos]);
+  // #883 KK3: yükleme göstergesi ekran okuyucuda adıyla; boş metin (sebebiyle) gelince duyurulur.
+  const bosOgesi = useMemo(
+    () =>
+      yukleniyor ? (
+        <ActivityIndicator testID="v24-liste-yukleniyor" color={renk.ana} style={s.cark} accessible accessibilityLabel={t('genel.yukleniyor')} />
+      ) : (
+        <Text testID="v24-liste-bos" style={s.bos} accessibilityLiveRegion="polite">
+          {bos}
+        </Text>
+      ),
+    [yukleniyor, bos],
+  );
 
   // Ekleme sürerken çarklı satırlar (kimlik dizisi metniyle: aynı küme aynı nesne, bölüm yeniden çizilmez).
   const digerMesgulAnahtar = digerSatirlari_.filter((y) => p.haritadan?.mesgul?.(y.place_id)).map((y) => y.place_id).join('|');
@@ -1105,6 +1116,11 @@ export function HaritaListe(p: Props) {
   // tamda kaydırma eşiği (ayraç − görünen yükseklik) listenin kaydırma olayında denetlenir.
   const gorunenH = Math.max(0, yukseklik[hal] - kisaH);
   const digerEsik = digerAnahtar ? digerEsigi({ istendi: digerIstendi, hal, kartAcik: kartAcik || googleKartAcik, ayracY, gorunenH }) : null;
+  // #883 KK3: iOS canlı bölgeyi okumaz; sebepli boş metin (`bosMetni`) liste boşken çıkınca bir kez duyurulur.
+  const sebepliBos = !yukleniyor && satirlar.length === 0 ? (p.bosMetni ?? null) : null;
+  useEffect(() => {
+    if (sebepliBos && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sebepliBos);
+  }, [sebepliBos]);
   const govde = useCallback(
     ({ kaydirilabilir, kaydirma, jest }: { kaydirilabilir: boolean; kaydirma: SharedValue<number>; jest: NativeGesture }) => (
       <V33Listesi

@@ -546,6 +546,23 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(mockFotoCagri.mock.calls.every((c) => c[0].length === 0)).toBe(true);
   });
 
+  it('#883 KK4: önbellekli açılış (ikinci açılış, sorgular önbellekte) — açılış sığdırması haritaya ulaşır', async () => {
+    const ilk = ciz();
+    await googleListesiHazir();
+    expect(screen.getByTestId('sigdir')).toHaveTextContent('2');
+    ilk.unmount();
+    kesfetDurumunuSifirla();
+    const sarmal = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={ilk.qc}>
+        <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
+      </QueryClientProvider>
+    );
+    const ikinci = render(<KesfetEkrani />, { wrapper: sarmal });
+    acik.push({ unmount: ikinci.unmount, qc: ilk.qc });
+    await googleListesiHazir();
+    expect(screen.getByTestId('sigdir')).toHaveTextContent('2');
+  });
+
   it('satır ↔ pin: satıra dokununca pin vurgulu; pine dokununca satır vurgulu; ada dokununca panel; + listeye ekler (kaynak öneri)', async () => {
     ciz();
     await googleListesiHazir();

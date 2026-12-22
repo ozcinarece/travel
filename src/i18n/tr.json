@@ -1143,6 +1143,7 @@
       "gizliNot": "Listende {n} mekan var · zaten eklediklerin burada gösterilmez",
       "haritayaGec": "Haritaya geç",
       "bos": "Bu kategoride öneri bulunamadı",
+      "konumYok": "Bu seyahatin konumu olmadığı için öneri gösteremiyoruz. Haritadan yer ekleyerek devam edebilirsin.",
       "hata": "Öneriler alınamadı. Haritadan devam edebilirsin.",
       "ekleHata": "Eklenemedi. Tekrar dene.",
       "acHata": "Açılamadı. Tekrar dene.",

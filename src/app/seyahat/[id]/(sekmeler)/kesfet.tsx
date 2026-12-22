@@ -1305,7 +1305,10 @@ function Kesfet({
           ? t('yerler.gunlukSinir')
           : yakin.hata || merkezHatasi
             ? t('kesfet.oneriHata')
-            : null;
+            : // #897 KK2: merkez boş ve şehir kimliği yok (beklenen ya da düşen istek yok): "Bu alanda yer yok" değil, #883'ün metni.
+              merkezSuruyor && !merkezDurumu.yukleniyor
+              ? t('sihirbaz.onerilenler.konumYok')
+              : null;
   return (
     <View style={s.v24Ekran}>
       <HaritaListe
