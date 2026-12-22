@@ -1,12 +1,13 @@
 // node --test scripts/test-kullanicisi.test.mjs (CI `uygulama` işinde çalışır) — #995 giriş betiğinin ve #1021 senaryonun
 // (e2e/test-kullanicisi/yardimcilar.mjs) saf yardımcıları.
+import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, TEST_ESYALARI, testEpostasiMi, testEsyalariniSil } from './test-kullanicisi.mjs';
-import { birakmaUst, cozumSuresi, eklemeSonucu, googleFarki, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi, zeminSonucu } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { agBosalinca, birakmaUst, cozumSuresi, eklemeSonucu, googleFarki, gunKartiDeseni, hataSiniriHatasi, hedefUst, istekSayaci, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi, zeminSonucu } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -209,6 +210,76 @@ test('#1070 KK2: hata sınırı konsolda ya da sayfada görünürse adım hata s
   assert.equal(hataSiniriHatasi(['pageerror: findNodeHandle is not supported on web.'], false), null);
   assert.equal(hataSiniriHatasi([], false), null);
   assert.equal(tr.genel.hataBaslik, 'Bir şeyler ters gitti');
+});
+
+test('#1078 KK1: bölüm sınırı konsolda ya da sayfada görünürse adım hata sayılır', () => {
+  // `BolumSiniri.tsx` `componentDidCatch` → `hataBildir(hata, "bolum: <ad> · <bileşen>")` → konsolda bu satır.
+  const satir = 'bolum: gezi-harita · HaritaListe TypeError: Cannot read properties of undefined\n    at b (entry.js:1:2)';
+  assert.match(hataSiniriHatasi(['Failed to load resource', satir], false), /^bölüm sınırı: bolum: gezi-harita · HaritaListe TypeError/);
+  assert.equal(hataSiniriHatasi([satir], false).includes('\n'), false);
+  // Konsol satırı kaçsa da sayfadaki bölüm kartı metni yeter.
+  assert.match(hataSiniriHatasi([], false, true), /^bölüm sınırı: /);
+  // Kök hata sınırı önce gelir (sayfa tümden düştü).
+  assert.match(hataSiniriHatasi([satir, 'hata-siniri: C'], false, true), /^hata sınırı: hata-siniri/);
+  // Satır ortasında geçen "bolum:" bölüm sınırı değildir.
+  assert.equal(hataSiniriHatasi(['Uncaught x bolum: y'], false), null);
+  assert.equal(hataSiniriHatasi([], false, false), null);
+  assert.equal(tr.genel.bolumHata, 'Bu bölüm şu an açılamadı; sayfanın geri kalanı çalışıyor.');
+});
+
+/** Sahte saat: `bekle` zamanı ilerletir; `olaylar` [an, bekleyen] çiftleri (o andan sonra bekleyen istek sayısı). */
+function sahteAg(olaylar) {
+  let an = 0;
+  return {
+    simdi: () => an,
+    bekle: async (ms) => {
+      an += ms;
+    },
+    bekleyen: () => olaylar.filter(([t]) => t <= an).at(-1)?.[1] ?? 0,
+  };
+}
+
+test('#1078 KK2: istek sayacı biten, düşen, yönlenen istekleri ve kapanan sayfayı doğru sayar', () => {
+  const sayac = istekSayaci();
+  const p1 = new EventEmitter();
+  const p2 = new EventEmitter();
+  sayac.dinle(p1);
+  sayac.dinle(p2);
+  const [a, b, c, d] = [{}, {}, {}, {}];
+  p1.emit('request', a);
+  p1.emit('request', b);
+  assert.equal(sayac.bekleyen(), 2);
+  p1.emit('requestfinished', a);
+  p1.emit('requestfailed', b);
+  assert.equal(sayac.bekleyen(), 0);
+  // Yönlendirme: eski istek biter, yenisi başlar.
+  p1.emit('request', c);
+  p1.emit('requestfinished', c);
+  p1.emit('request', d);
+  assert.equal(sayac.bekleyen(), 1);
+  // Eşsiz bitiş olayı gerçek bekleyeni silmez.
+  p1.emit('requestfinished', {});
+  assert.equal(sayac.bekleyen(), 1);
+  // İkinci sayfa açık istekle kapanır: bitiş olayı gelmese de sayılmaz.
+  p2.emit('request', {});
+  assert.equal(sayac.bekleyen(), 2);
+  p2.emit('close');
+  assert.equal(sayac.bekleyen(), 1);
+  p1.emit('requestfinished', d);
+  assert.equal(sayac.bekleyen(), 0);
+});
+
+test('#1078 KK2: adım sonu ağ boşalana dek bekler, en çok 1 sn; boş ağda eski 150 ms', async () => {
+  // Boş ağ: eski sabit bekleme kadar (150 ms).
+  assert.deepEqual(await agBosalinca(sahteAg([])), { bosaldi: true, ms: 150 });
+  // Geç yanıt 600 ms'de geliyor: hatası bu adımda kalsın diye o gelene dek, sonra 150 ms sessizlik.
+  assert.deepEqual(await agBosalinca(sahteAg([[0, 1], [600, 0]])), { bosaldi: true, ms: 750 });
+  // Arada yeni istek: sessizlik sayacı baştan.
+  assert.deepEqual(await agBosalinca(sahteAg([[0, 0], [100, 1], [300, 0]])), { bosaldi: true, ms: 450 });
+  // Hiç boşalmayan ağ (karo akışı, açık istek): 1 sn'de biter, adım düşmez.
+  assert.deepEqual(await agBosalinca(sahteAg([[0, 2]])), { bosaldi: false, ms: 1000 });
+  // Son sessizlik sınırı aşsa da 1 sn'de kesilir.
+  assert.deepEqual(await agBosalinca(sahteAg([[0, 1], [950, 0]])), { bosaldi: false, ms: 1000 });
 });
 
 // #1021 (koşu 8): web'de `accessibilityState.selected` DOM'a aria-selected olarak yazılmaz; seçim görünümden okunur.
