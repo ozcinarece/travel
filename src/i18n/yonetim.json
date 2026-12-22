@@ -1239,11 +1239,24 @@
       "acik": "Açık",
       "kapali": "Kapalı",
       "ekle": "Ekle",
-      "elle": "Ada sayfası şimdilik elle eklenir: public/ada/{slug}.html. BO'dan yükleme yakında.",
       "ekleNot": "Tabelalar İlgi alanları ve ilçe kümelerinden gelir; ada yalnız kendi içeriğimizi gösterir (Google verisi yok).",
       "yakinda": "Yakında",
       "yakindaMetin": "Adayı içerik hattıyla üretmek (gerçek yükseklik verisi + boyanmış zemin). Şimdilik elle yüklenir.",
-      "sayfaBasligi": "{il} 3B ada sayfası"
+      "sayfaBasligi": "{il} 3B ada sayfası",
+      "taslak": "Taslak",
+      "yayinda": "Yayında",
+      "yukle": "Ada sayfası yükle (.html)",
+      "yayinla": "Taslağı yayınla",
+      "yayinlaOnay": "{il} adasının taslağı yayınlansın mı? Uygulamadaki ada sayfası bununla değişir.",
+      "taslakNot": "Solda taslak görünüyor. Yayınlayınca eski sayfanın yerine geçer.",
+      "dosyaHatasi": {
+        "uzanti": "Yalnız .html dosyası yüklenebilir.",
+        "bos": "Dosya boş.",
+        "boyut": "Dosya 10 MB'tan büyük."
+      },
+      "yuklenemedi": "Ada sayfası yüklenemedi, tekrar dene.",
+      "yayinlanamadi": "Taslak yayınlanamadı, tekrar dene.",
+      "onizlemeYok": "Önizleme yüklenemedi. Sayfayı yenile."
     }
   }
 }

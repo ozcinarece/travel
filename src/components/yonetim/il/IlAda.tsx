@@ -1,12 +1,17 @@
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 
+import { yRenk } from '@/components/yonetim/tema';
 import { adaAdresi, adaIli } from '@/features/ada/adres';
+import { adaDosyasiHatasi, adaTaslakYukle, adaYayinla, ilAdasiAnahtari, useAdaMetni, useIlAdasi } from '@/features/yonetim/adaSorgulari';
 import { ty } from '@/features/yonetim/metin';
 import { yazi } from '@/theme';
 
+import { AdaDosyaSec } from './AdaDosyaSec';
 import { IlAdaSayfasi } from './IlAdaSayfasi';
-import { Rozet, yCalisma, type RozetRengi } from './IlCalismaOrtak';
+import { IlDugme, Rozet, yCalisma, type RozetRengi } from './IlCalismaOrtak';
 
 type Props = { ilAdi: string; slug: string };
 
@@ -17,25 +22,81 @@ const sahneZemini = Platform.OS === 'web' ? ({ backgroundImage: `linear-gradient
 /**
  * #1574 B6 (kanvas UX önerileri r56 `BO_v53_3B`, not `nBO53`: "3B ada: il başına ada sayfası, tabelalar, mevsim; şimdilik
  * elle yükleme, yavaş yavaş"). Sol: 520 px sahne (16 köşe). Adası olmayan ilde kanvastaki yer tutucu ada çizimi ve "{il} adası
- * henüz yok"; adası olan ilde (#1562, `public/ada/{il}.html`) sayfanın kendisi yalıtılmış iframe'de (`IlAdaSayfasi`) açılır. Sağ 360 px: Durum, Ekle ve
+ * henüz yok"; adası olan ilde (#1562, `public/ada/{il}.html`; #1574 B6b: BO'dan yüklenen `ada` kovası) sayfanın kendisi yalıtılmış iframe'de (`IlAdaSayfasi`) açılır. Sağ 360 px: Durum, Ekle ve
  * Yakında kutuları (14 köşe, 14/16 boşluk). Ada yalnız kendi içeriğimizi gösterir; Google verisi yok, ağ isteği yok.
  */
 export function IlAda({ ilAdi, slug }: Props) {
-  const il = adaIli(slug);
-  // BO web'de: göreli yol (aynı yayın).
-  const adres = il ? adaAdresi(il, true) : null;
+  const qc = useQueryClient();
+  // #1574 B6b: BO'dan yüklenen sayfa (`ada` kovası). Taslak varsa önizleme taslağı, yoksa yayındakini gösterir.
+  const kayit = useIlAdasi(slug).data ?? null;
+  const onizlemeYol = kayit?.taslak_yol ?? kayit?.yayin_yol ?? null;
+  const metin = useAdaMetni(onizlemeYol);
+  // #1562: repodaki sayfa (`public/ada/{il}.html`); BO web'de göreli yol (aynı yayın). Kovadaki yayın onun yerine geçer.
+  const statik = adaIli(slug);
+  const adres = statik ? adaAdresi(statik, true) : null;
+  const [isleniyor, setIsleniyor] = useState<'yukle' | 'yayinla' | null>(null);
+  const [hata, setHata] = useState<string | null>(null);
+
+  const sayfaVar = !!onizlemeYol || !!statik;
+  const uygulamada = !!kayit?.yayin_yol || !!statik;
+  const sayfaRozeti: { metin: string; renk: RozetRengi } = kayit?.taslak_yol
+    ? { metin: ty('ilCalisma.ada.taslak'), renk: 'turuncu' }
+    : kayit?.yayin_yol
+      ? { metin: ty('ilCalisma.ada.yayinda'), renk: 'yesil' }
+      : { metin: ty(statik ? 'ilCalisma.ada.var' : 'ilCalisma.ada.yok'), renk: statik ? 'yesil' : 'gri' };
   const satirlar: { anahtar: 'sayfa' | 'tabela' | 'mevsim' | 'uygulama'; metin: string; renk: RozetRengi }[] = [
-    { anahtar: 'sayfa', metin: ty(il ? 'ilCalisma.ada.var' : 'ilCalisma.ada.yok'), renk: il ? 'yesil' : 'gri' },
-    { anahtar: 'tabela', metin: ty(il ? 'ilCalisma.ada.sayfada' : 'ilCalisma.ada.yok'), renk: il ? 'mavi' : 'gri' },
-    { anahtar: 'mevsim', metin: ty(il ? 'ilCalisma.ada.sayfada' : 'ilCalisma.ada.yok'), renk: il ? 'mavi' : 'gri' },
-    { anahtar: 'uygulama', metin: ty(il ? 'ilCalisma.ada.acik' : 'ilCalisma.ada.kapali'), renk: il ? 'yesil' : 'gri' },
+    { anahtar: 'sayfa', ...sayfaRozeti },
+    { anahtar: 'tabela', metin: ty(sayfaVar ? 'ilCalisma.ada.sayfada' : 'ilCalisma.ada.yok'), renk: sayfaVar ? 'mavi' : 'gri' },
+    { anahtar: 'mevsim', metin: ty(sayfaVar ? 'ilCalisma.ada.sayfada' : 'ilCalisma.ada.yok'), renk: sayfaVar ? 'mavi' : 'gri' },
+    { anahtar: 'uygulama', metin: ty(uygulamada ? 'ilCalisma.ada.acik' : 'ilCalisma.ada.kapali'), renk: uygulamada ? 'yesil' : 'gri' },
   ];
+  const baslik = ty('ilCalisma.ada.sayfaBasligi', { il: ilAdi });
+
+  async function yukle(d: { ad: string; boyut: number; veri: Blob }) {
+    const kural = adaDosyasiHatasi(d.ad, d.boyut);
+    if (kural) {
+      setHata(ty(`ilCalisma.ada.dosyaHatasi.${kural}`));
+      return;
+    }
+    setHata(null);
+    setIsleniyor('yukle');
+    try {
+      await adaTaslakYukle(slug, d.veri, d.boyut);
+    } catch {
+      setHata(ty('ilCalisma.ada.yuklenemedi'));
+    } finally {
+      setIsleniyor(null);
+      await qc.invalidateQueries({ queryKey: ilAdasiAnahtari(slug) });
+    }
+  }
+
+  async function yayinla() {
+    if (Platform.OS === 'web' && !window.confirm(ty('ilCalisma.ada.yayinlaOnay', { il: ilAdi }))) return;
+    setHata(null);
+    setIsleniyor('yayinla');
+    try {
+      await adaYayinla(slug);
+    } catch {
+      setHata(ty('ilCalisma.ada.yayinlanamadi'));
+    } finally {
+      setIsleniyor(null);
+      await qc.invalidateQueries({ queryKey: ilAdasiAnahtari(slug) });
+    }
+  }
 
   return (
     <View style={s.izgara}>
       <View style={[s.sahne, sahneZemini]} testID="il-ada-sahne">
-        {il && adres ? (
-          <IlAdaSayfasi adres={adres} baslik={ty('ilCalisma.ada.sayfaBasligi', { il: ilAdi })} zemin={SAHNE.alt} />
+        {onizlemeYol ? (
+          metin.data !== undefined ? (
+            <IlAdaSayfasi html={metin.data} baslik={baslik} zemin={SAHNE.alt} />
+          ) : metin.isError ? (
+            <Text style={s.sahneAlt}>{ty('ilCalisma.ada.onizlemeYok')}</Text>
+          ) : (
+            <ActivityIndicator color="#FFFFFF" />
+          )
+        ) : statik && adres ? (
+          <IlAdaSayfasi adres={adres} baslik={baslik} zemin={SAHNE.alt} />
         ) : (
           <>
             <Svg width={520} height={300} viewBox="0 0 520 300" accessible={false}>
@@ -67,7 +128,18 @@ export function IlAda({ ilAdi, slug }: Props) {
         </View>
         <View style={s.kutu} testID="il-ada-ekle">
           <Text style={s.kutuBaslik}>{ty('ilCalisma.ada.ekle').toLocaleUpperCase('tr-TR')}</Text>
-          <Text style={s.metin}>{ty('ilCalisma.ada.elle', { slug })}</Text>
+          <View style={s.dugmeler}>
+            <AdaDosyaSec baslik={ty('ilCalisma.ada.yukle')} yukleniyor={isleniyor === 'yukle'} onSec={yukle} />
+            {kayit?.taslak_yol ? (
+              <IlDugme baslik={ty('ilCalisma.ada.yayinla')} buyuk yukleniyor={isleniyor === 'yayinla'} onPress={yayinla} />
+            ) : null}
+          </View>
+          {kayit?.taslak_yol ? <Text style={s.not}>{ty('ilCalisma.ada.taslakNot')}</Text> : null}
+          {hata ? (
+            <Text style={s.hata} accessibilityRole="alert">
+              {hata}
+            </Text>
+          ) : null}
           <Text style={s.not}>{ty('ilCalisma.ada.ekleNot')}</Text>
         </View>
         <View style={s.kutu}>
@@ -101,5 +173,7 @@ const s = StyleSheet.create({
   satir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   satirMetin: { fontFamily: yazi.normal, fontSize: 14, color: yCalisma.metin },
   metin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 21, color: yCalisma.metin },
+  dugmeler: { gap: 8 },
+  hata: { fontFamily: yazi.kalin, fontSize: 13, color: yRenk.hata, marginTop: 8 },
   not: { fontFamily: yazi.normal, fontSize: 12, color: yCalisma.ikincil, marginTop: 8 },
 });
