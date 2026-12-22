@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { enYavasSatiri, klasorDenetle, ozetCiktisi, ozetDenetle, ozetMetni, sifreliMi, tirnakliDegerVar } from './test-kullanicisi-sonuc.mjs';
+import { enYavasSatiri, klasorDenetle, klasorMaskele, ozetCiktisi, ozetDenetle, ozetMaskele, ozetMetni, sifreliMi, tirnakliDegerVar, tirnakMaskele } from './test-kullanicisi-sonuc.mjs';
 
 const adim = (ek = {}) => ({
   no: 1,
@@ -236,7 +236,8 @@ test('ozet: temiz özet basılır (çıkış 0)', () => {
 
 test('ozet: denetimden geçmeyen özet basılmaz, iş hata verir; değer loga da girmez', () => {
   const kirli = ozet({ adimlar: [adim({ hata: `giriş: ${SIZINTI[0]}`, not: `"${SIZINTI[1]}" bulunamadı` })] });
-  assert.deepEqual(ozetCiktisi(JSON.stringify(kirli)), { sorunlar: ozetDenetle(kirli) });
+  // #1029 KK5: tırnaklı değer maskelenir; e-posta yine reddedilir.
+  assert.deepEqual(ozetCiktisi(JSON.stringify(kirli)), { sorunlar: ['ozet.json adimlar[0].hata: eposta'] });
   const r = ozetKomutu(JSON.stringify(kirli));
   assert.equal(r.status, 1);
   assert.equal(r.stdout, '');
@@ -288,4 +289,52 @@ test('#1066: ek görüntü adı (kesfet-yukleniyor) ve Keşfet uyarı notu denet
   assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ ek_goruntu: null })] })), []);
   assert.ok(ozetDenetle(ozet({ adimlar: [adim({ ek_goruntu: '../ekran/x.png' })] })).some((s) => s.endsWith('.ek_goruntu: ad')));
   assert.ok(ozetDenetle(ozet({ adimlar: [adim({ ek_goruntu: 3 })] })).some((s) => s.endsWith('.ek_goruntu: tür')));
+});
+
+// #1029 KK5 (#1027): tırnaklı yer ya da şehir adı dalı reddettirmez; "…" ile maskelenir, dal yine push edilir.
+const tirnakliOzet = () =>
+  ozet({
+    adimlar: [
+      adim({ hata: `locator.tap: Timeout · waiting for getByText('${SIZINTI[1]}', { exact: true })`, not: `“${SIZINTI[1]}” bulunamadı`, konsol_hatalari: [`yer yok: "${SIZINTI[1]}"`, 'getByTestId(\'harita-kap\')'] }),
+    ],
+  });
+
+test('#1029 KK5: tırnakMaskele yer adını "…" yapar, testID ve yer tutucuyu bırakır', () => {
+  assert.equal(tirnakMaskele("getByText('Örnek Kale', { exact: true })"), 'getByText("…", { exact: true })');
+  assert.equal(tirnakMaskele('a "Örnek Yer" b "…" c'), 'a "…" b "…" c');
+  assert.equal(tirnakMaskele("getByTestId('harita-kap')"), "getByTestId('harita-kap')");
+  const { ozet: m, sayi } = ozetMaskele(tirnakliOzet());
+  assert.equal(sayi, 3);
+  assert.deepEqual(ozetDenetle(m), []);
+  assert.ok(!JSON.stringify(m).includes(SIZINTI[1]));
+  // Temiz özette hiçbir şey değişmez (aynı nesne).
+  const temiz = ozet();
+  assert.equal(ozetMaskele(temiz).ozet, temiz);
+});
+
+test('#1029 KK5: ozet komutu tırnaklı değeri maskeler, özeti basar, dosyayı maskelenmiş yazar; değer loga girmez', () => {
+  const r = ozetKomutu(JSON.stringify(tirnakliOzet()));
+  assert.equal(r.status, 0);
+  assert.ok(r.ozetKaldi);
+  assert.ok(!r.stdout.includes(SIZINTI[1]) && !r.stderr.includes(SIZINTI[1]));
+  assert.match(r.stderr, /3 alanda tırnaklı değer/);
+});
+
+test('#1029 KK5: denetle komutu tırnaklı değerde dalı reddetmez; ozet.json maskelenir', () => {
+  const k = mkdtempSync(path.join(tmpdir(), 'tk-denetle-'));
+  writeFileSync(path.join(k, 'ozet.json'), JSON.stringify(tirnakliOzet()));
+  const r = spawnSync(process.execPath, [BETIK, 'denetle', k], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /3 alanda tırnaklı değer "…" ile maskelendi/);
+  assert.match(r.stdout, /sonuç dalı denetimi temiz/);
+  const yazilan = readFileSync(path.join(k, 'ozet.json'), 'utf8');
+  assert.ok(!yazilan.includes(SIZINTI[1]) && !r.stdout.includes(SIZINTI[1]));
+  assert.deepEqual(ozetDenetle(JSON.parse(yazilan)), []);
+  // İkinci kez: maskelenecek bir şey kalmadı.
+  assert.equal(klasorMaskele(k), 0);
+  // Gizli değer (e-posta) maskelenmez, yine reddedilir.
+  writeFileSync(path.join(k, 'ozet.json'), JSON.stringify(ozet({ adimlar: [adim({ not: `'${SIZINTI[1]}' ${SIZINTI[0]}` })] })));
+  const r2 = spawnSync(process.execPath, [BETIK, 'denetle', k], { encoding: 'utf8' });
+  assert.equal(r2.status, 1);
+  assert.ok(!r2.stdout.includes(SIZINTI[0]) && !r2.stdout.includes(SIZINTI[1]));
 });

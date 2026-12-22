@@ -8,14 +8,15 @@
 // `test-kullanicisi-sonuc` dalı herkese açık depodadır. Dala yalnız şunlar girer (KK3):
 // - `ozet.json`: Google içeriği olmayan adım özeti. Alanları sabit listededir; bilinmeyen alan, gizli değer biçimi (JWT, anahtar,
 //   GitHub token'ı, Bearer, e-posta, token parametresi, davet / paylaşım kodu, fonksiyon yolundaki kimlik, sorgulu adres) ya da
-//   hata, not ve konsol iletisinde testID dışında tırnaklı değer (yer adı, sunucu yanıtı) bulunursa reddedilir.
+//   hata, not ve konsol iletisinde testID dışında tırnaklı değer (yer adı, sunucu yanıtı) bulunursa reddedilir. #1029 KK5:
+//   tırnaklı değer önce `"…"` ile maskelenir (`ozet` ve `denetle` dosyayı maskelenmiş haliyle yeniden yazar); dal yine push edilir.
 // - `goruntuler.tar.gz.enc` (isteğe bağlı): şifreli görüntü arşivi. openssl `-salt` başlığıyla (`Salted__`) başlamalıdır;
 //   düz tar, gzip, PNG ya da video reddedilir.
 // Başka hiçbir dosya ya da klasör (düz ekran görüntüsü, video, log) kabul edilmez.
 //
 // Sorun iletileri yalnız dosya adı, alan yolu ve kural adı içerir; değerin kendisi loga yazılmaz.
 import { Buffer } from 'node:buffer';
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -90,6 +91,42 @@ export function tirnakliDegerVar(metin) {
     if (!TEST_ID.test(m[1] ?? m[2] ?? m[3])) return true;
   }
   return false;
+}
+
+/**
+ * #1029 KK5 (#1027): hata, not ve konsol iletisindeki tırnaklı değer (yer ya da şehir adı) reddedilmez, `"…"` ile maskelenir
+ * (kayit.ts `gizle` ile aynı kural); dal yine push edilir. Maskeleme sonrası yeni bir tırnaklı değer oluşursa yeniden maskelenir;
+ * kalırsa `ozetDenetle` reddeder. Saf; test edilir.
+ */
+export function tirnakMaskele(metin) {
+  let m = metin;
+  for (let i = 0; i < 5 && tirnakliDegerVar(m); i++) {
+    m = m
+      .split('"…"')
+      .map((parca) => parca.replace(TIRNAKLI, (t, a, b, c) => (TEST_ID.test(a ?? b ?? c) ? t : '"…"')))
+      .join('"…"');
+  }
+  return m;
+}
+
+/** #1029 KK5: ozet.json'daki adım metinleri maskelenmiş kopya ve maskelenen alan sayısı. Başka alana dokunmaz. Saf. */
+export function ozetMaskele(ozet) {
+  if (!tur(ozet, 'nesne') || !Array.isArray(ozet.adimlar)) return { ozet, sayi: 0 };
+  let sayi = 0;
+  const maskele = (d) => {
+    if (typeof d !== 'string') return d;
+    const m = tirnakMaskele(d);
+    if (m !== d) sayi++;
+    return m;
+  };
+  const adimlar = ozet.adimlar.map((a) => {
+    if (!tur(a, 'nesne')) return a;
+    const y = { ...a };
+    for (const alan of ['hata', 'not']) if (alan in y) y[alan] = maskele(y[alan]);
+    if (Array.isArray(y.konsol_hatalari)) y.konsol_hatalari = y.konsol_hatalari.map(maskele);
+    return y;
+  });
+  return { ozet: sayi > 0 ? { ...ozet, adimlar } : ozet, sayi };
 }
 
 function tur(deger, beklenen) {
@@ -244,8 +281,25 @@ export function ozetCiktisi(ham) {
     // JSON.parse iletisi içerikten parça taşır; loga yalnız kural adı.
     return { sorunlar: ['ozet.json okunamadı'] };
   }
-  const sorunlar = ozetDenetle(ozet);
-  return sorunlar.length > 0 ? { sorunlar } : { metin: ozetMetni(ozet) };
+  // #1029 KK5: tırnaklı değer önce maskelenir; `maskeli` verilirse çağıran dosyayı onunla yeniden yazar.
+  const { ozet: temiz, sayi } = ozetMaskele(ozet);
+  const sorunlar = ozetDenetle(temiz);
+  if (sorunlar.length > 0) return { sorunlar };
+  return sayi > 0 ? { metin: ozetMetni(temiz), maskeli: temiz, sayi } : { metin: ozetMetni(temiz) };
+}
+
+/** #1029 KK5: klasördeki ozet.json'un tırnaklı değerleri maskelenir ve dosya yeniden yazılır. Maskelenen alan sayısı döner. */
+export function klasorMaskele(klasor) {
+  const f = path.join(klasor, 'ozet.json');
+  let ozet;
+  try {
+    ozet = JSON.parse(readFileSync(f, 'utf8'));
+  } catch {
+    return 0; // yok ya da bozuk: `klasorDenetle` söyler.
+  }
+  const { ozet: temiz, sayi } = ozetMaskele(ozet);
+  if (sayi > 0) writeFileSync(f, JSON.stringify(temiz, null, 2));
+  return sayi;
 }
 
 // Yalnız doğrudan çalıştırılınca (testler saf yardımcıları içe aktarır).
@@ -262,6 +316,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.error(`${c.sorunlar.length} sorun; özet basılmadı, ozet.json silindi (artifact'a girmez)`);
       process.exit(1);
     }
+    // #1029 KK5: maskelenmiş hali artifact'a (ve sonuç dalına) girer; değer loga yazılmaz, yalnız sayı.
+    if (c.maskeli) {
+      writeFileSync(klasor, JSON.stringify(c.maskeli, null, 2));
+      console.error(`özet: ${c.sayi} alanda tırnaklı değer "…" ile maskelendi`);
+    }
     console.log(c.metin);
     process.exit(0);
   }
@@ -269,6 +328,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('kullanım: node scripts/test-kullanicisi-sonuc.mjs denetle <klasör> | ozet <ozet.json>');
     process.exit(1);
   }
+  // #1029 KK5: tırnaklı değer dalı reddettirmez; önce maskelenir, sonra denetlenir.
+  const maskelenen = klasorMaskele(klasor);
+  if (maskelenen > 0) console.log(`sonuç dalı: ${maskelenen} alanda tırnaklı değer "…" ile maskelendi`);
   const sorunlar = klasorDenetle(klasor);
   if (sorunlar.length > 0) {
     for (const s of sorunlar.slice(0, 50)) console.log(`::error::sonuç dalı denetimi: ${s}`);

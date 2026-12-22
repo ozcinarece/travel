@@ -1136,8 +1136,10 @@ const EN_YAKIN_ZOOM = 21;
 /** Tek noktaya sığdırmada zoom (web ve native aynı). */
 export const TEK_NOKTA_ZOOM = 15;
 const dunyaX = (lng: number) => (lng + 180) / 360;
+/** #1029 KK2: Web Mercator'un gerçek enlem sınırı (atan(sinh(π)) derece). */
+export const MERCATOR_ENLEM_SINIRI = 85.0511;
 const dunyaY = (lat: number) => {
-  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+  const s = Math.sin((Math.max(-MERCATOR_ENLEM_SINIRI, Math.min(MERCATOR_ENLEM_SINIRI, lat)) * Math.PI) / 180);
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 };
 const enlem = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
@@ -1166,8 +1168,9 @@ export function zoomTavaniNoktalari(noktalar: readonly Konum[], olcu: { genislik
 }
 
 /**
- * #955 KK4: `fitBounds`'un hesapladığı kamera (Web Mercator, 256 px karo), animasyonsuz `moveCamera` için. Kenar boşlukları (px)
- * noktaların sığacağı alanı daraltır; üst/alt farklıysa merkez o kadar kayar.
+ * #955 KK4: noktaları sığdıran kamera (Web Mercator, 256 px karo), animasyonsuz `moveCamera` için. Kenar boşlukları (px)
+ * noktaların sığacağı alanı daraltır; üst/alt farklıysa merkez o kadar kayar. #1029 KK2: zoom tam sayıya yuvarlandığı için
+ * vektör `mapId`'li haritada sonuç `fitBounds`'un kendi kamerasından en çok 1 zoom seviyesi uzak kalabilir.
  * Zoom: varsayılan tam sayı (kesirli zoomu kapalı Maps JS'in `fitBounds`'u gibi, aşağı yuvarlanır). `kesirli`: yuvarlanmaz —
  * #1057 ek Karar 3 (Ürün, 4 Aralık 11:10): web haritası kesirli zoomla (`isFractionalZoomEnabled`) native ile aynı ölçeğe gelir.
  */

@@ -9,8 +9,8 @@
 // varsayılan 8 km). Cevap kullanılan yarıçapı da taşır. #66: yarıçap en az 100 m.
 // #1020 KK7 · KK9 (Harita v38): `diger: <sekme>` Yer ekle / sihirbaz listesindeki "Yakındaki diğer yerler" isteğidir — alan maskesi
 // en dar (id, ad, konum, birincil tip; Nearby Search Pro), sekme eşlemesi `_shared/digerYerler.ts`'te. Aynı günlük `nearby`
-// sınırına sayılır (429 → istemcide "Şu an gösterilemiyor"); yeniden deneme yok, süzgeç yalnız birincil tip.
-import { digerEslemesi, digerSuz } from '../_shared/digerYerler.ts';
+// sınırına sayılır (429 → istemcide "Şu an gösterilemiyor"); sunucuda yeniden deneme yok, süzgeç yalnız birincil tip.
+import { digerEslemesi, digerGoogleHataDurumu, digerSuz } from '../_shared/digerYerler.ts';
 import { cipTipleri, digerYerAra, GoogleHatasi, hafifYer, hataLogu, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { kesfetAyari } from '../_shared/kesfetAyari.ts';
@@ -41,7 +41,8 @@ Deno.serve(sayacli('places-nearby', async (istek) => {
       // Log'a yalnız durum kodu (Google cevabı ya da yer adı yazılmaz).
       if (e instanceof GoogleHatasi) {
         hataLogu('places-nearby diger google', e);
-        return hata('yerler şu an alınamıyor', 502);
+        // #1029 KK3: Google 4xx kesin hata (422, istemci yeniden denemez); 429 ve 5xx 502.
+        return hata('yerler şu an alınamıyor', digerGoogleHataDurumu(e.durum));
       }
       hataLogu('places-nearby diger', e);
       return hata('sunucu hatası', 500);
