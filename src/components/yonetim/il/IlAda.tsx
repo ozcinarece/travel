@@ -38,7 +38,9 @@ export function IlAda({ ilAdi, slug }: Props) {
   const [hata, setHata] = useState<string | null>(null);
 
   const sayfaVar = !!onizlemeYol || !!statik;
-  const uygulamada = !!kayit?.yayin_yol || !!statik;
+  // Uygulama bugün yalnız repodaki listeyi (`ADALAR`) açıyor; kovadan okuma Geliştirici 1'in işi (#1599). O gelince bu satır
+  // `kayit.yayin_yol`u da sayacak. O zamana kadar kovada yayında olan ada "Uygulamada: Kapalı" görünür.
+  const uygulamada = !!statik;
   const sayfaRozeti: { metin: string; renk: RozetRengi } = kayit?.taslak_yol
     ? { metin: ty('ilCalisma.ada.taslak'), renk: 'turuncu' }
     : kayit?.yayin_yol
@@ -53,6 +55,7 @@ export function IlAda({ ilAdi, slug }: Props) {
   const baslik = ty('ilCalisma.ada.sayfaBasligi', { il: ilAdi });
 
   async function yukle(d: { ad: string; boyut: number; veri: Blob }) {
+    if (isleniyor) return;
     const kural = adaDosyasiHatasi(d.ad, d.boyut);
     if (kural) {
       setHata(ty(`ilCalisma.ada.dosyaHatasi.${kural}`));
@@ -65,12 +68,13 @@ export function IlAda({ ilAdi, slug }: Props) {
     } catch {
       setHata(ty('ilCalisma.ada.yuklenemedi'));
     } finally {
-      setIsleniyor(null);
       await qc.invalidateQueries({ queryKey: ilAdasiAnahtari(slug) });
+      setIsleniyor(null);
     }
   }
 
   async function yayinla() {
+    if (isleniyor) return;
     if (Platform.OS === 'web' && !window.confirm(ty('ilCalisma.ada.yayinlaOnay', { il: ilAdi }))) return;
     setHata(null);
     setIsleniyor('yayinla');
@@ -79,8 +83,8 @@ export function IlAda({ ilAdi, slug }: Props) {
     } catch {
       setHata(ty('ilCalisma.ada.yayinlanamadi'));
     } finally {
-      setIsleniyor(null);
       await qc.invalidateQueries({ queryKey: ilAdasiAnahtari(slug) });
+      setIsleniyor(null);
     }
   }
 
@@ -93,7 +97,7 @@ export function IlAda({ ilAdi, slug }: Props) {
           ) : metin.isError ? (
             <Text style={s.sahneAlt}>{ty('ilCalisma.ada.onizlemeYok')}</Text>
           ) : (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color="#FFFFFF" accessibilityLabel={ty('ilCalisma.ada.onizlemeYukleniyor')} />
           )
         ) : statik && adres ? (
           <IlAdaSayfasi adres={adres} baslik={baslik} zemin={SAHNE.alt} />
@@ -129,9 +133,20 @@ export function IlAda({ ilAdi, slug }: Props) {
         <View style={s.kutu} testID="il-ada-ekle">
           <Text style={s.kutuBaslik}>{ty('ilCalisma.ada.ekle').toLocaleUpperCase('tr-TR')}</Text>
           <View style={s.dugmeler}>
-            <AdaDosyaSec baslik={ty('ilCalisma.ada.yukle')} yukleniyor={isleniyor === 'yukle'} onSec={yukle} />
+            <AdaDosyaSec
+              baslik={ty('ilCalisma.ada.yukle')}
+              yukleniyor={isleniyor === 'yukle'}
+              devreDisi={isleniyor === 'yayinla'}
+              onSec={yukle}
+            />
             {kayit?.taslak_yol ? (
-              <IlDugme baslik={ty('ilCalisma.ada.yayinla')} buyuk yukleniyor={isleniyor === 'yayinla'} onPress={yayinla} />
+              <IlDugme
+                baslik={ty('ilCalisma.ada.yayinla')}
+                buyuk
+                yukleniyor={isleniyor === 'yayinla'}
+                devreDisi={isleniyor === 'yukle'}
+                onPress={yayinla}
+              />
             ) : null}
           </View>
           {kayit?.taslak_yol ? <Text style={s.not}>{ty('ilCalisma.ada.taslakNot')}</Text> : null}

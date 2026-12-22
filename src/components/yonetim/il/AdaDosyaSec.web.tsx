@@ -6,16 +6,18 @@ import { IlDugme } from './IlCalismaOrtak';
 export function AdaDosyaSec({
   baslik,
   yukleniyor,
+  devreDisi,
   onSec,
 }: {
   baslik: string;
   yukleniyor?: boolean;
+  devreDisi?: boolean;
   onSec: (dosya: { ad: string; boyut: number; veri: Blob }) => void;
 }) {
   const girdi = useRef<HTMLInputElement>(null);
   return (
     <>
-      <IlDugme baslik={baslik} buyuk yukleniyor={yukleniyor} onPress={() => girdi.current?.click()} />
+      <IlDugme baslik={baslik} buyuk yukleniyor={yukleniyor} devreDisi={devreDisi} onPress={() => girdi.current?.click()} />
       <input
         ref={girdi}
         type="file"

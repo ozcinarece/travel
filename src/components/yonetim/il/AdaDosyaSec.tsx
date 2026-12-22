@@ -2,6 +2,7 @@
 export function AdaDosyaSec(_: {
   baslik: string;
   yukleniyor?: boolean;
+  devreDisi?: boolean;
   onSec: (dosya: { ad: string; boyut: number; veri: Blob }) => void;
 }) {
   return null;

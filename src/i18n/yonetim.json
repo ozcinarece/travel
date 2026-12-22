@@ -1247,7 +1247,7 @@
       "yayinda": "Yayında",
       "yukle": "Ada sayfası yükle (.html)",
       "yayinla": "Taslağı yayınla",
-      "yayinlaOnay": "{il} adasının taslağı yayınlansın mı? Uygulamadaki ada sayfası bununla değişir.",
+      "yayinlaOnay": "{il} adasının taslağı yayına alınsın mı? Yayındaki sayfanın yerine geçer.",
       "taslakNot": "Solda taslak görünüyor. Yayınlayınca eski sayfanın yerine geçer.",
       "dosyaHatasi": {
         "uzanti": "Yalnız .html dosyası yüklenebilir.",
@@ -1256,7 +1256,8 @@
       },
       "yuklenemedi": "Ada sayfası yüklenemedi, tekrar dene.",
       "yayinlanamadi": "Taslak yayınlanamadı, tekrar dene.",
-      "onizlemeYok": "Önizleme yüklenemedi. Sayfayı yenile."
+      "onizlemeYok": "Önizleme yüklenemedi. Sayfayı yenile.",
+      "onizlemeYukleniyor": "Önizleme yükleniyor"
     }
   }
 }

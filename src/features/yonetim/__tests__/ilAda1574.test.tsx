@@ -87,9 +87,7 @@ describe('#1574 B6 BO › İl çalışma alanı › 3B ada', () => {
 
 describe('#1574 B6b BO › 3B ada › kovaya yükleme (#1599 B)', () => {
   it('taslak varsa önizleme taslağın metni (srcdoc); durum Taslak, uygulamada Kapalı; Yayınla görünür', async () => {
-    mockKayit = { il_slug: 'bitlis', taslak_yol: 'bitlis/abc123.html', taslak_boyut: 10, taslak_at: 'x', yayin_yol: null, yayinlandi_at: null };
-    const onay = jest.fn(() => true);
-    (globalThis as { window?: unknown }).window = Object.assign(globalThis.window ?? {}, { confirm: onay });
+    mockKayit = { il_slug: 'bitlis', taslak_yol: 'bitlis/abc123.html', taslak_boyut: 10, taslak_at: 'x', yayin_yol: null, yayinlandi_at: null, onceki_yol: null };
     ciz('Bitlis', 'bitlis');
     expect(screen.getByTestId('ada-sayfasi').props.children).toBe('html:<p>bitlis/abc123.html</p>');
     const d = within(screen.getByTestId('il-ada-durum'));
@@ -100,13 +98,13 @@ describe('#1574 B6b BO › 3B ada › kovaya yükleme (#1599 B)', () => {
     expect(mockYayinla).toHaveBeenCalledWith('bitlis');
   });
 
-  it('yayındaki ada: durum Yayında / Açık, önizleme yayındaki dosya', () => {
-    mockKayit = { il_slug: 'bitlis', taslak_yol: null, taslak_boyut: null, taslak_at: null, yayin_yol: 'bitlis/yay999.html', yayinlandi_at: 'x' };
+  it('yayındaki ada: durum Yayında, önizleme yayındaki dosya; uygulama kovayı okuyana dek (#1599, Geliştirici 1) Kapalı', () => {
+    mockKayit = { il_slug: 'bitlis', taslak_yol: null, taslak_boyut: null, taslak_at: null, yayin_yol: 'bitlis/yay999.html', yayinlandi_at: 'x', onceki_yol: null };
     ciz('Bitlis', 'bitlis');
     expect(screen.getByTestId('ada-sayfasi').props.children).toBe('html:<p>bitlis/yay999.html</p>');
     const d = within(screen.getByTestId('il-ada-durum'));
     expect(d.getByText('Yayında')).toBeTruthy();
-    expect(d.getByText('Açık')).toBeTruthy();
+    expect(d.getByText('Kapalı')).toBeTruthy();
     expect(screen.queryByText('Taslağı yayınla')).toBeNull();
   });
 
@@ -137,8 +135,8 @@ describe('#1574 B6b adaSorgulari yardımcıları', () => {
   });
 
   it("dosya yolu DB kısıtıyla aynı biçim (`<il>/<6–40 küçük harf/rakam>.html`)", () => {
-    const yol = adaDosyaYolu('bitlis', 1766400000000, 0.5);
-    expect(yol).toMatch(/^bitlis\/[a-z0-9]{6,40}\.html$/);
-    expect(adaDosyaYolu('bitlis', 1766400000000, 0)).toMatch(/^bitlis\/[a-z0-9]{6,40}\.html$/);
+    expect(adaDosyaYolu('bitlis', '0F8FAD5B-D9CB-469F-A165-70867728950E')).toBe('bitlis/0f8fad5bd9cb469fa16570867728950e.html');
+    expect(adaDosyaYolu('bitlis')).toMatch(/^bitlis\/[a-z0-9]{6,40}\.html$/);
+    expect(adaDosyaYolu('bitlis')).not.toBe(adaDosyaYolu('bitlis'));
   });
 });

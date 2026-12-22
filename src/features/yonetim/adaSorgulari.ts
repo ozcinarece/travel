@@ -21,6 +21,7 @@ export type IlAdasi = {
   taslak_at: string | null;
   yayin_yol: string | null;
   yayinlandi_at: string | null;
+  onceki_yol: string | null;
 };
 
 export const ilAdasiAnahtari = (il: string | undefined) => ['yonetim', 'il-adasi', il] as const;
@@ -44,9 +45,12 @@ export function adaDosyasiHatasi(ad: string, boyut: number): AdaDosyaHatasi | nu
   return null;
 }
 
-/** `<il>/<damga><rastgele>.html`: DB kısıtıyla aynı biçim (6–40 küçük harf/rakam). */
-export function adaDosyaYolu(il: string, simdi = Date.now(), rastgele = Math.random()): string {
-  return `${il}/${simdi.toString(36)}${Math.floor(rastgele * 36 ** 4).toString(36).padStart(4, '0')}.html`;
+/**
+ * `<il>/<32 onaltılık>.html`: DB kısıtıyla aynı biçim (6–40 küçük harf/rakam). Kova herkese açık; taslak yolu tahmin
+ * edilemesin diye rastgele (UUID, tiresiz).
+ */
+export function adaDosyaYolu(il: string, uuid: string = globalThis.crypto.randomUUID()): string {
+  return `${il}/${uuid.replace(/-/g, '').toLowerCase()}.html`;
 }
 
 async function eskiyiSil(yol: string | null) {
@@ -61,7 +65,7 @@ async function eskiyiSil(yol: string | null) {
 /** Dosyayı kovaya koyar, taslak olarak kaydeder, önceki taslağı siler. Kayıt düşerse yeni dosya geri silinir. */
 export async function adaTaslakYukle(il: string, dosya: Blob, boyut: number): Promise<string> {
   const yol = adaDosyaYolu(il);
-  await hataVer(supabase.storage.from(ADA_KOVA).upload(yol, dosya, { contentType: 'text/plain', upsert: false }));
+  await hataVer(supabase.storage.from(ADA_KOVA).upload(yol, dosya, { contentType: 'text/plain', upsert: false, cacheControl: '31536000' }));
   let eski: string | null;
   try {
     eski = (await hataVer(supabase.rpc('il_adasi_taslak_yaz', { p_il_slug: il, p_yol: yol, p_boyut: boyut }))) as string | null;
@@ -73,7 +77,7 @@ export async function adaTaslakYukle(il: string, dosya: Blob, boyut: number): Pr
   return yol;
 }
 
-/** Taslak → Yayında; önceki yayın dosyası silinir (il başına tek etkin sayfa). */
+/** Taslak → Yayında. Bir önceki yayın dosyası bir yayın daha durur (eski yolu tutan açılış 404 almaz); ondan eskisi silinir. */
 export async function adaYayinla(il: string): Promise<void> {
   const eski = (await hataVer(supabase.rpc('il_adasi_yayinla', { p_il_slug: il }))) as string | null;
   await eskiyiSil(eski);
@@ -84,7 +88,9 @@ export function useAdaMetni(yol: string | null) {
   return useQuery({
     queryKey: ['yonetim', 'ada-metni', yol],
     enabled: !!yol,
+    // Yollar değişmez: aynı dosya ikinci kez indirilmez (il değiştirip dönünce de).
     staleTime: Infinity,
+    gcTime: Infinity,
     queryFn: async (): Promise<string> => {
       const { data } = supabase.storage.from(ADA_KOVA).getPublicUrl(yol!);
       const yanit = await fetch(data.publicUrl);
