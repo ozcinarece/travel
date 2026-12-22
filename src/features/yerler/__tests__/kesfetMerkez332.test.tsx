@@ -114,7 +114,7 @@ jest.mock('@/lib/supabase', () => {
 });
 
 const IZMIR = { place_id: 'ChIJ-izmir', ad: 'İzmir', lat: 38.42, lng: 27.14, primary_type: 'locality', tz: 'Europe/Istanbul', ulke_kodu: 'TR' };
-function fikstur(sehir: { city_label: string; city_place_id: string }) {
+function fikstur(sehir: { city_label: string; city_place_id: string | null }) {
   Object.assign(mockTablolar, {
     trips: [{ id: 't1', name: 'Gezi', ...sehir, country_code: 'TR', lat: null, lng: null, tz: 'Europe/Istanbul', start_date: null, end_date: null, invite_token: 'd' }],
     stays: [],
@@ -160,7 +160,8 @@ function ciz() {
   return r;
 }
 
-const yanlisMetinler = () => [t('kesfet.v24.bosListe'), t('kesfet.v24.bosAlanEksiz')].filter((m) => screen.queryByText(m));
+// #897 KK2: şehir kimliği olan seyahatte konumsuz metin de yanlış (merkez bekleniyor ya da alınamadı).
+const yanlisMetinler = () => [t('kesfet.v24.bosListe'), t('kesfet.v24.bosAlanEksiz'), t('sihirbaz.onerilenler.konumYok')].filter((m) => screen.queryByText(m));
 
 describe('#332 Keşfet: merkezi boş seyahat', () => {
   it('KK1: şehir konumu beklenirken öneri alanında çark, "yer yok" metni yok; gelince öneriler', async () => {
@@ -214,6 +215,16 @@ describe('#332 Keşfet: merkezi boş seyahat', () => {
     ciz();
     expect(await screen.findByTestId(`ad-${ONERI.place_id}`)).toBeTruthy();
     expect(mockOneriMerkezleri.at(-1)).toEqual({ lat: 40.73, lng: 31.6 });
+    expect(mockGoogle.sayi).toBe(0);
+  });
+
+  it('#897 KK2: merkezi ve şehir kimliği olmayan seyahatte "Bu alanda yer yok" değil, #883\'ün konumsuz metni; Google isteği yok', async () => {
+    fikstur({ city_label: 'Kasaba', city_place_id: null });
+    ciz();
+    expect(await screen.findByText(t('sihirbaz.onerilenler.konumYok'))).toBeTruthy();
+    expect(yanlisMetinler()).toEqual([t('sihirbaz.onerilenler.konumYok')]);
+    expect(screen.queryByText(t('kesfet.oneriHata'))).toBeNull();
+    expect(screen.getByTestId('v24-liste-bos').props.accessibilityLiveRegion).toBe('polite');
     expect(mockGoogle.sayi).toBe(0);
   });
 });
