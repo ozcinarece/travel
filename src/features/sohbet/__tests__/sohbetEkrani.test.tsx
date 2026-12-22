@@ -63,6 +63,8 @@ let mockTablolar: Tablolar = {};
 const mockKayit = { invoke: [] as string[], rpc: [] as { ad: string; args: Record<string, unknown> }[], yaz: [] as { tablo: string; islem: string; satir: unknown }[], dosyaSil: [] as string[] };
 // #293: verilirse bu tabloya yazma sunucu hatasıyla döner.
 let mockYazmaHatasi: string | null = null;
+// #868 KK3: verilirse hatalı yazma bu söz çözülene kadar bekler (gönderim sürerken kutuya yazılabilsin diye).
+let mockYazmaBekle: Promise<void> | null = null;
 function mockSorgu(tablo: string) {
   let tek = false;
   let yazma = false;
@@ -71,7 +73,8 @@ function mockSorgu(tablo: string) {
     {
       get(_hedef, ad) {
         if (ad === 'then') {
-          if (yazma && mockYazmaHatasi === tablo) return (coz: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'hata', code: '500' } }).then(coz);
+          if (yazma && mockYazmaHatasi === tablo)
+            return (coz: (v: unknown) => unknown) => (mockYazmaBekle ?? Promise.resolve()).then(() => ({ data: null, error: { message: 'hata', code: '500' } })).then(coz);
           const satirlar = mockTablolar[tablo] ?? [];
           const sonuc = tek ? { data: satirlar[0] ?? null, error: satirlar[0] ? null : { code: 'PGRST116' } } : { data: satirlar, error: null };
           return (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve(sonuc).then(coz, red);
@@ -279,6 +282,7 @@ beforeEach(async () => {
   mockHafif = null;
   mockCevrimdisi = false;
   mockYazmaHatasi = null;
+  mockYazmaBekle = null;
   mockFotoYolu = null;
   mockHafifIstekleri = [];
   mockHafifBekle = null;
@@ -622,6 +626,31 @@ describe('#293 çevrimdışı: sohbet ekranı ve oylama adları', () => {
     fireEvent.press(satirlar[satirlar.length - 1]);
     await waitFor(() => expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(true));
     await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Buraya gidelim'));
+  });
+
+  it('#868 KK3: metin gönderimi düşerse bu arada kutuya yazılan yeni metin silinmez; kutu boşsa eski metin geri gelir', async () => {
+    mockYazmaHatasi = 'mesajlar';
+    let birak = () => {};
+    mockYazmaBekle = new Promise<void>((c) => (birak = c));
+    const { getByText, getByLabelText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Çibörek mi, balık mı?'));
+    await sakinles(qc);
+    const kutu = () => getByLabelText('Mesaj yaz…');
+    fireEvent.changeText(kutu(), 'İlk mesaj');
+    fireEvent.press(getByLabelText('Gönder'));
+    await waitFor(() => expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(true));
+    expect(kutu().props.value).toBe('');
+    // Gönderim sürerken yeni metin yazıldı; hata gelince bu metin kalır.
+    fireEvent.changeText(kutu(), 'Yeni metin');
+    await act(async () => birak());
+    await sakinles(qc);
+    expect(kutu().props.value).toBe('Yeni metin');
+
+    // Kutu boşken düşerse gönderilen metin geri gelir (bugünkü davranış).
+    mockYazmaBekle = null;
+    fireEvent.changeText(kutu(), 'İkinci mesaj');
+    fireEvent.press(getByLabelText('Gönder'));
+    await waitFor(() => expect(kutu().props.value).toBe('İkinci mesaj'));
   });
 
   it('fotoğraf gönderimi düşerse yazılan not kaybolmaz (önizlemede ve ana kutuda), yüklenen dosya silinir', async () => {

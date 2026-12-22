@@ -236,7 +236,8 @@ export function MekanPaneli(p: MekanPaneliProps) {
                       </View>
                     ) : null}
                   </View>
-                  <Text accessibilityRole="header" style={s.ad} numberOfLines={3}>
+                  {/* #868 KK5: büyük yazı ayarında ad en çok 1,3 kat büyür (satır yüksekliği 28). */}
+                  <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={s.ad} numberOfLines={3}>
                     {ad || (tam.isPending ? '…' : t('mekan.hata'))}
                   </Text>
                   <Text style={s.bilgiSatiri}>

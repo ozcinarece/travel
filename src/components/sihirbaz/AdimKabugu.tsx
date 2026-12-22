@@ -57,7 +57,8 @@ export function AdimKabugu({ adim, baslik, alt, onGeri, geriPasif, children, dev
         </View>
         <View style={s.basliklar}>
           {rozet}
-          <Text accessibilityRole="header" style={s.baslik}>
+          {/* #868 KK5: büyük yazı ayarında başlık en çok 1,3 kat büyür (satır yüksekliği 31). */}
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={s.baslik}>
             {baslik}
           </Text>
           {alt ? <Text style={s.alt}>{alt}</Text> : null}

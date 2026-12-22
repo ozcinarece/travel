@@ -15,7 +15,8 @@ export function EkranBasligi({ baslik, alt, geri, sag }: Props) {
         </Pressable>
       ) : null}
       <View style={stil.metinler}>
-        <Text accessibilityRole="header" style={stil.baslik}>
+        {/* #868 KK5: büyük yazı ayarında başlık en çok 1,3 kat büyür; satır yüksekliği (31) taşmaz. */}
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={stil.baslik}>
           {baslik}
         </Text>
         {alt ? <Text style={stil.alt}>{alt}</Text> : null}

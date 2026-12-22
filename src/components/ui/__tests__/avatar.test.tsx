@@ -4,7 +4,11 @@ import { describe, expect, it } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { Avatar, avatarHarfi, harfBoyu } from '@/components/ui/Avatar';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { EkranBasligi } from '@/components/EkranBasligi';
+import { Avatar, avatarEtiketi, avatarHarfi, harfBoyu } from '@/components/ui/Avatar';
 import { renk } from '@/theme';
 
 const harfStili = (arkaPlan: string, boyut = 28) => {
@@ -60,6 +64,39 @@ describe('Avatar baş harf rengi ve yazısı', () => {
     expect(e.getByLabelText('Mert Yılmaz')).toBeTruthy();
     const arti = render(<Avatar ad="+1" boyut={44} />);
     expect(arti.getByText('+1').props.maxFontSizeMultiplier).toBe(1);
-    expect(arti.getByLabelText('+1')).toBeTruthy();
+    // #868 KK1: sayaç avatarının etiketi "+1" değil "1 kişi daha".
+    expect(arti.getByLabelText('1 kişi daha')).toBeTruthy();
+    expect(arti.queryByLabelText('+1')).toBeNull();
+  });
+
+  it('#868 KK1–KK2: sayaç etiketi "N kişi daha"; 99\'u geçen sayaç "+99" yazar, etiket gerçek sayıyı söyler', () => {
+    expect(avatarEtiketi('+3')).toBe('3 kişi daha');
+    expect(avatarEtiketi('Mert')).toBe('Mert');
+    expect(avatarEtiketi('+90 532 000 00 00')).toBe('+90 532 000 00 00');
+    expect(avatarHarfi('+99')).toBe('+99');
+    expect(avatarHarfi('+120')).toBe('+99');
+    const e = render(<Avatar ad="+120" boyut={44} />);
+    expect(e.getByText('+99')).toBeTruthy();
+    expect(e.queryByText('+120')).toBeNull();
+    expect(e.getByLabelText('120 kişi daha').props.accessible).toBe(true);
+    // Baştaki sıfırlar atılır; ad avatarı tek öğe yapılmaz (üstteki satırın etiketi okunur).
+    expect(avatarHarfi('+099')).toBe('+99');
+    expect(avatarEtiketi('+007')).toBe('7 kişi daha');
+    expect(render(<Avatar ad="Mert" />).getByLabelText('Mert').props.accessible).toBeUndefined();
+    expect(render(<Avatar ad="+3" gizli />).getByLabelText('3 kişi daha', { includeHiddenElements: true }).props.accessible).toBeUndefined();
+  });
+});
+
+describe('#868 KK5: büyük başlıklar en çok 1,3 kat büyür', () => {
+  it('EkranBasligi, AdimKabugu ve MekanPaneli başlığında maxFontSizeMultiplier 1,3', () => {
+    const kaynak = (yol: string) => readFileSync(join(__dirname, yol), 'utf8');
+    expect(kaynak('../../EkranBasligi.tsx')).toMatch(/accessibilityRole="header" maxFontSizeMultiplier=\{1\.3\} style=\{stil\.baslik\}/);
+    expect(kaynak('../../sihirbaz/AdimKabugu.tsx')).toMatch(/accessibilityRole="header" maxFontSizeMultiplier=\{1\.3\} style=\{s\.baslik\}/);
+    expect(kaynak('../../mekan/MekanPaneli.tsx')).toMatch(/accessibilityRole="header" maxFontSizeMultiplier=\{1\.3\} style=\{s\.ad\}/);
+  });
+
+  it('EkranBasligi çizildiğinde başlık 1,3 sınırlı', () => {
+    const e = render(<EkranBasligi baslik="Ayarlar" />);
+    expect(e.getByText('Ayarlar').props.maxFontSizeMultiplier).toBe(1.3);
   });
 });

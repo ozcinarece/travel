@@ -2,6 +2,9 @@
   "marka": {
     "ad": "Tripmate"
   },
+  "avatar": {
+    "dahaKisi": "{n} kişi daha"
+  },
   "genel": {
     "geri": "Geri",
     "vazgec": "Vazgeç",
