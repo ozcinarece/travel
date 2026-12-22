@@ -14,6 +14,7 @@ import { AccessibilityInfo, ActivityIndicator, BackHandler, Dimensions, Keyboard
 
 import { Ikon } from '@/components/ui/Ikon';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import * as cantamaGitModulu from '@/features/profil/cantamaGit';
 import * as hareketTemel from '@/ui/hareketTemel';
 import { SURE } from '@/ui/hareketTemel';
 
@@ -2346,5 +2347,15 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (0)' }));
     fireEvent.press(screen.getByRole('tab', { name: 'Benim çantam (2)' }));
     expect(screen.queryAllByTestId('satir-ici-kutu')).toHaveLength(0);
+  });
+});
+
+describe('#957 KK1 Çanta ekranı "Eşya listeme git" kilidini odağa bağlar', () => {
+  it('çanta ekranı kilit kancasını çağırır (odak dönünce kilit açılır)', async () => {
+    const kanca = jest.spyOn(cantamaGitModulu, 'useCantamaGitKilidi');
+    mockDb.tablolar.trips = [SEYAHAT];
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(kanca).toHaveBeenCalled());
+    kanca.mockRestore();
   });
 });

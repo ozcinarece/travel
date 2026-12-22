@@ -78,7 +78,7 @@ import {
 } from '@/features/canta/sorgular';
 import { GERI_AL_MS, useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
 import { useUyeler } from '@/features/mekanlar/sorgular';
-import { cantamaGit } from '@/features/profil/cantamaGit';
+import { cantamaGit, useCantamaGitKilidi } from '@/features/profil/cantamaGit';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -89,6 +89,8 @@ import type { Seyahat, Uye } from '@/lib/tipler';
 import { cantaV20 } from '@/theme';
 
 export default function CantaEkrani() {
+  // #957 KK1: "Eşya listeme git" kilidi çanta yeniden odaklanınca açılır.
+  useCantamaGitKilidi();
   const id = useSeyahatId();
   const { session } = useOturum();
   const seyahat = useSeyahat(id);
