@@ -472,7 +472,8 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       { tur: 'metin', metin: temiz.slice(0, 2000) },
       {
         onError: () => {
-          setMetin(temiz);
+          // #868 KK3: gönderim sürerken kutuya yazılan yeni metin silinmez; kutu boşsa gönderilen metin geri gelir.
+          setMetin((m) => (m.trim() ? m : temiz));
           bildir(t('sohbet.gonderilemedi'));
         },
       },
