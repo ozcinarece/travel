@@ -6,11 +6,11 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 
 import { haritaMerkezi, YEDEK_MERKEZ, YEDEK_ZOOM, yedekMerkezMi } from '@/lib/konum';
-import { tekrarSehri } from '@/features/sihirbaz/girisler';
+import { rehberTekrarSehri, tekrarSehri } from '@/features/sihirbaz/girisler';
 
 import type { Sehir } from '@/lib/tipler';
 
-import { canliMerkezGerekli, rehberMerkezi, seyahatMerkeziSec, useSeyahatMerkezi } from '../merkez';
+import { canliMerkezGerekli, MERKEZ_YENIDEN_DENEME_MS, rehberMerkezi, rehberSehri, seyahatMerkeziSec, useSeyahatMerkezi } from '../merkez';
 
 // Supabase: `sehirler` tablosu ve places-light (Google) sahte; Google çağrıları sayılır, cevap testte ayarlanır.
 const mockDurum = {
@@ -163,11 +163,45 @@ describe('#332 useSeyahatMerkezi: yükleniyor, hata, rehber şehri', () => {
       await bekle;
       return { data: { yerler: [{ place_id: 'ChIJ-izmir', ad: 'İzmir', lat: 38.42, lng: 27.14 }] }, error: null };
     };
+    // #897 KK1: dokunuşla deneme son denemeden 30 sn sonra istek atar.
+    const simdi = Date.now();
+    const saat = jest.spyOn(Date, 'now').mockReturnValue(simdi + MERKEZ_YENIDEN_DENEME_MS + 1);
     act(() => result.current.yenidenDene());
+    saat.mockRestore();
     await waitFor(() => expect(result.current).toMatchObject({ yukleniyor: true, hata: false }));
     await act(async () => birak());
     await waitFor(() => expect(result.current.merkez).toEqual({ lat: 38.42, lng: 27.14 }));
     expect(mockDurum.google).toBe(once + 1);
+  });
+
+  it('#897 KK1: 30 sn içinde iki dokunuş → istek yok, hata kalır; bağlantı dönüşü beklemeye takılmaz', async () => {
+    mockDurum.googleCevap = async () => ({ data: null, error: new Error('TypeError: Network request failed') });
+    const { result } = ciz(bos);
+    await waitFor(() => expect(result.current.hata).toBe(true), { timeout: 5000 });
+    const once = mockDurum.google;
+    act(() => result.current.yenidenDene());
+    act(() => result.current.yenidenDene());
+    await act(async () => undefined);
+    expect(mockDurum.google).toBe(once);
+    expect(result.current).toMatchObject({ hata: true, yukleniyor: false });
+    // 30 sn sonra dokunuş bir deneme açar; aynı andaki ikinci dokunuş süren isteği iptal edip yenisini açmaz.
+    const simdi = Date.now();
+    const saat = jest.spyOn(Date, 'now').mockReturnValue(simdi + MERKEZ_YENIDEN_DENEME_MS + 1);
+    act(() => result.current.yenidenDene());
+    act(() => result.current.yenidenDene());
+    saat.mockRestore();
+    await waitFor(() => expect(result.current.yukleniyor).toBe(true));
+    await waitFor(() => expect(result.current).toMatchObject({ hata: true, yukleniyor: false }), { timeout: 5000 });
+    // Tek deneme: istek + `birKezDene`'nin bir yeniden denemesi.
+    const sonra = mockDurum.google;
+    expect(sonra).toBe(once + 2);
+    // Az önce denendi: dokunuş yine istek atmaz; bağlantı dönüşü ise 30 sn dolmadan da hemen dener.
+    act(() => result.current.yenidenDene());
+    await act(async () => undefined);
+    expect(mockDurum.google).toBe(sonra);
+    act(() => result.current.yenidenDene({ baglanti: true }));
+    await waitFor(() => expect(mockDurum.google).toBeGreaterThan(sonra));
+    await waitFor(() => expect(result.current).toMatchObject({ hata: true, yukleniyor: false }), { timeout: 5000 });
   });
 
   it('KK1/KK2: Google şehir için sonuç döndürmezse hata (öneri yok metni çıkmaz)', async () => {
@@ -176,5 +210,37 @@ describe('#332 useSeyahatMerkezi: yükleniyor, hata, rehber şehri', () => {
     await waitFor(() => expect(result.current.hata).toBe(true));
     expect(result.current).toMatchObject({ merkez: null, yukleniyor: false });
     expect(mockDurum.google).toBe(1);
+  });
+});
+
+describe('#897 KK3: adla eşleşmede şehir sınırı', () => {
+  it('aynı adlı iki şehir → rehber merkezi yok (merkez Google\'dan)', () => {
+    const iki = [sehir({}), sehir({ id: 's2', slug: 'bolu-2', lat: 41.0, lng: 32.0, place_id: 'ChIJ-bolu-2' })];
+    expect(rehberMerkezi({ lat: null, lng: null, city_place_id: 'ChIJ-baska', city_label: 'Bolu' }, iki)).toBeNull();
+    // Kimlik tutuyorsa ad sayısı önemli değil.
+    expect(rehberMerkezi({ lat: null, lng: null, city_place_id: 'ChIJ-bolu-2', city_label: 'Bolu' }, iki)).toEqual({ lat: 41.0, lng: 32.0 });
+  });
+
+  it('tek şehir o adı taşıyorsa adla eşleşir', () => {
+    expect(rehberSehri({ lat: null, lng: null, city_place_id: 'ChIJ-baska', city_label: 'Bolu' }, [sehir({})])?.id).toBe('s1');
+  });
+});
+
+describe('#897 KK4: Tekrar kur rehber şehrinde Google\'sız', () => {
+  const satir = { city_place_id: 'ChIJ-bolu', city_label: 'Bolu', country_code: 'TR', tz: 'Europe/Istanbul', lat: null, lng: null };
+  const simdi = new Date('2026-12-22T12:00:00Z');
+
+  it('rehber şehrinin koordinatı ve damgası seçime geçer', () => {
+    const damga = '2026-12-10T00:00:00Z';
+    expect(rehberTekrarSehri(satir, [sehir({ google_fetched_at: damga })], simdi)).toEqual({
+      place_id: 'ChIJ-bolu', ad: 'Bolu', ikincil: '', lat: 40.73, lng: 31.6, tz: 'Europe/Istanbul', country_code: 'TR', google_fetched_at: damga,
+    });
+  });
+
+  it('rehber şehri yok, koordinatı boş ya da damgası 30 günü geçmiş → null (Google yolu)', () => {
+    expect(rehberTekrarSehri(satir, [], simdi)).toBeNull();
+    expect(rehberTekrarSehri(satir, undefined, simdi)).toBeNull();
+    expect(rehberTekrarSehri(satir, [sehir({ lat: null, lng: null })], simdi)).toBeNull();
+    expect(rehberTekrarSehri(satir, [sehir({ google_fetched_at: '2026-11-01T00:00:00Z' })], simdi)).toBeNull();
   });
 });

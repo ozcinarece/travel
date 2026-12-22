@@ -9,6 +9,7 @@ import { ActivityIndicator } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import { MERKEZ_YENIDEN_DENEME_MS } from '@/features/seyahatler/merkez';
 import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
 import { t } from '@/i18n';
@@ -192,7 +193,16 @@ describe('#332 Keşfet: merkezi boş seyahat', () => {
     expect(yanlisMetinler()).toEqual([]);
     const once = mockGoogle.sayi;
     mockGoogle.cevap = async () => ({ data: { yerler: [IZMIR] }, error: null });
+    // #897 KK1: son denemeden sonraki 30 sn içindeki dokunuş istek atmaz, hata kalır.
     fireEvent.press(screen.getByText(t('ilOneri.hepsi')));
+    await act(async () => undefined);
+    expect(mockGoogle.sayi).toBe(once);
+    expect(screen.getByText(t('kesfet.oneriHata'))).toBeTruthy();
+    // 30 sn sonra dokunuş tek istekle yeniden dener.
+    const simdi = Date.now();
+    const saat = jest.spyOn(Date, 'now').mockReturnValue(simdi + MERKEZ_YENIDEN_DENEME_MS + 1);
+    fireEvent.press(screen.getByText(t('ilOneri.hepsi')));
+    saat.mockRestore();
     expect(await screen.findByTestId(`ad-${ONERI.place_id}`)).toBeTruthy();
     expect(mockGoogle.sayi).toBe(once + 1);
     expect(screen.queryByText(t('kesfet.oneriHata'))).toBeNull();

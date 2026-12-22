@@ -1181,6 +1181,7 @@ function Kesfet({
     }
     if (!rehberAcik && yakin.hata && !yakin.sinir && hizliCipSecili(filtre, id as HizliCip)) yakin.yenidenDene();
     // #332 KK2: merkez alınamadıysa her sekme aynı merkezi bekler; dokunuş düşen şehir konumu isteğini yeniden dener.
+    // #897 KK1: son denemeden sonraki 30 sn içindeki dokunuş istek atmaz (hata kalır; her deneme 1 Pro Details).
     if (merkezHatasi) merkezDurumu.yenidenDene();
     setRehberSekmesi(false);
     setFiltre(oneriSekmesiSec(filtre, id as HizliCip));
@@ -1285,7 +1286,8 @@ function Kesfet({
     oncekiCevrimdisi.current = cevrimdisi;
     if (!dondu || !oneriBos || !oneriHatasi) return;
     if (rehberAcik) rehber.yenidenDene();
-    else if (merkezHatasi) merkezDurumu.yenidenDene();
+    // #897 KK1: bağlantı dönüşü 30 sn beklemesine takılmaz.
+    else if (merkezHatasi) merkezDurumu.yenidenDene({ baglanti: true });
     else yakin.yenidenDene();
     // Yalnız bağlantı dönüşünde (cevrimdisi true → false); diğer değerler o anki hal.
     // eslint-disable-next-line react-hooks/exhaustive-deps

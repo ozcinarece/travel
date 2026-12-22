@@ -23,9 +23,16 @@ const mockKaynak = {
   google_fetched_at: null as string | null,
 };
 const mockYazilan: Record<string, unknown>[] = [];
+// #897 KK4: `sehirler` (rehber şehirleri) sahte; varsayılan boş (Google yolu).
+const mockSehirler: Record<string, unknown>[] = [];
 jest.mock('@/lib/supabase', () => ({
   supabase: {
-    from: () => ({
+    from: (tablo: string) => tablo === 'sehirler' ? (() => {
+      const z: Record<string, unknown> = {};
+      for (const ad of ['select', 'order', 'eq', 'or']) z[ad] = () => z;
+      z.then = (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve({ data: mockSehirler, error: null }).then(coz, red);
+      return z;
+    })() : ({
       select: () => ({ eq: () => ({ single: async () => ({ data: mockKaynak, error: null }) }) }),
       insert: (satir: Record<string, unknown>) => {
         mockYazilan.push(satir);
@@ -67,6 +74,7 @@ beforeEach(() => {
   mockHafif.mockClear();
   mockYazilan.length = 0;
   mockKaynak.google_fetched_at = null;
+  mockSehirler.length = 0;
 });
 
 describe('#683 KK2: damgasız ya da eski damgalı kaynak', () => {
@@ -144,5 +152,21 @@ describe('#683 KK3(2): damga vermeden yazılan kopya, istemci savunması (karar 
     const yazilan = await tekrarKur();
     expect(mockHafif).not.toHaveBeenCalled();
     expect(yazilan).toMatchObject({ lat: 40.18, lng: 29.06, google_fetched_at: damga });
+  });
+});
+
+describe('#897 KK4: Tekrar kur rehber şehrinde Google\'sız', () => {
+  it('merkezi boşalmış kaynağın şehri rehber şehriyse koordinat bizim verimizden; hafifYerler çağrılmaz', async () => {
+    const damga = gunOnce(5);
+    mockSehirler.push({ id: 's-bursa', ad: 'Bursa', slug: 'bursa', kapak_url: null, lat: 40.2, lng: 29.1, google_fetched_at: damga, place_id: 'c1', tz: 'Europe/Istanbul', ulke_kodu: 'TR', geziler: [{ count: 1 }] });
+    const yazilan = await tekrarKur();
+    expect(mockHafif).not.toHaveBeenCalled();
+    expect(yazilan).toMatchObject({ city_place_id: 'c1', lat: 40.2, lng: 29.1, google_fetched_at: damga });
+  });
+
+  it('rehber şehri yoksa Google yolu (1 hafifYerler)', async () => {
+    const yazilan = await tekrarKur();
+    expect(mockHafif).toHaveBeenCalledTimes(1);
+    expect(yazilan).toMatchObject({ lat: 40.19, lng: 29.07 });
   });
 });

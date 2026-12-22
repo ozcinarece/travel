@@ -6,6 +6,7 @@
 // Google'a etki: yalnız merkezi boşalmış ve rehber şehri olmayan seyahatte, ekran oturumu başına 1 Place Details (Pro, şehir
 // maskesi); merkez doluysa ya da rehber şehrindeyse 0.
 import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { birKezDene, hafifYerler } from '@/features/yerler/api';
@@ -28,11 +29,26 @@ export const canliMerkezGerekli = (seyahat: MerkezKaynagi) => !konumu(seyahat) &
  * koordinatı da boşaldıysa null (Google yoluna düşülür).
  */
 export function rehberMerkezi(seyahat: MerkezKaynagi, sehirler: readonly Sehir[] | undefined): KonumNoktasi | null {
-  if (!sehirler) return null;
-  const kimlikle = seyahat.city_place_id ? sehirler.find((s) => s.place_id === seyahat.city_place_id) : undefined;
-  const sehir = kimlikle ?? (seyahat.city_label ? sehirEslestir([...sehirler], { ad: seyahat.city_label, lat: null, lng: null }) : undefined);
-  return konumu(sehir);
+  return konumu(rehberSehri(seyahat, sehirler));
 }
+
+/**
+ * `rehberMerkezi`'nin eşleştirdiği rehber şehri (satırın kendisi; #897 KK4'te Tekrar kur şehrin damgasını da taşır). #897 KK3:
+ * adla eşleşme yalnız tek şehir o adı taşıyorsa kabul edilir; birden çoksa eşleşme yok (merkez Google'dan).
+ */
+export function rehberSehri(seyahat: MerkezKaynagi, sehirler: readonly Sehir[] | undefined): Sehir | undefined {
+  if (!sehirler) return undefined;
+  const kimlikle = seyahat.city_place_id ? sehirler.find((s) => s.place_id === seyahat.city_place_id) : undefined;
+  if (kimlikle) return kimlikle;
+  if (!seyahat.city_label) return undefined;
+  const ad = seyahat.city_label.trim().toLocaleLowerCase('tr');
+  // #897 KK3: aynı adı taşıyan birden çok şehir varsa ad tek başına yetmez (yalnız bu yolda; diğer ekranların eşleşmesi aynı).
+  if (sehirler.filter((s) => s.ad.toLocaleLowerCase('tr') === ad).length > 1) return undefined;
+  return sehirEslestir(sehirler, { ad: seyahat.city_label, lat: null, lng: null });
+}
+
+/** #897 KK1: düşen şehir konumu isteği, son denemeden sonra bu süre dolmadan dokunuşla yeniden gönderilmez (1 Pro Details). */
+export const MERKEZ_YENIDEN_DENEME_MS = 30_000;
 
 export type SeyahatMerkezi = {
   /** Merkez: kayıtlı, rehber şehri ya da canlı şehir konumu; gelene kadar (ya da hiç yoksa) null. */
@@ -41,8 +57,11 @@ export type SeyahatMerkezi = {
   yukleniyor: boolean;
   /** #332 KK2: Google şehir konumu alınamadı (çevrimdışı ya da Google hatası). */
   hata: boolean;
-  /** Düşen şehir konumu isteğini yeniden çalıştırır (yalnız `hata` iken anlamlı). */
-  yenidenDene: () => void;
+  /**
+   * Düşen şehir konumu isteğini yeniden çalıştırır (yalnız `hata` iken anlamlı). #897 KK1: dokunuşla gelen deneme son denemeden
+   * sonraki 30 sn içindeyse istek atmaz, hata kalır; bağlantı dönüşü (`baglanti: true`) bu beklemeye takılmaz.
+   */
+  yenidenDene: (secenek?: { baglanti?: boolean }) => void;
 };
 
 /** Seyahat merkezi: kayıtlıysa o (istek yok); boşsa rehber şehri (istek yok), o da yoksa şehir kimliğinden anlık konum. */
@@ -68,5 +87,15 @@ export function useSeyahatMerkezi(seyahat: MerkezKaynagi): SeyahatMerkezi {
   const yukleniyor = !merkez && sehirGerekli && (sehirler.isPending || (googleGerekli && canli.isFetching));
   // Google şehir için sonuç döndürmezse de hata sayılır; yoksa Keşfet yine "öneri yok" der.
   const hata = !merkez && googleGerekli && !canli.isFetching && (canli.isError || (canli.isSuccess && !canli.data));
-  return { merkez, yukleniyor, hata, yenidenDene: () => void canli.refetch() };
+  // #897 KK1: son denemenin anı (dokunuşla başlatılan ya da sorgunun son sonucu; hangisi yeniyse).
+  const sonDeneme = useRef(0);
+  const yenidenDene = (secenek?: { baglanti?: boolean }) => {
+    // Süren istek varken yenisi açılmaz (eskisini iptal edip ikinci Details doğurmasın).
+    if (canli.isFetching) return;
+    const son = Math.max(sonDeneme.current, canli.errorUpdatedAt, canli.dataUpdatedAt);
+    if (!secenek?.baglanti && Date.now() - son < MERKEZ_YENIDEN_DENEME_MS) return;
+    sonDeneme.current = Date.now();
+    void canli.refetch();
+  };
+  return { merkez, yukleniyor, hata, yenidenDene };
 }
