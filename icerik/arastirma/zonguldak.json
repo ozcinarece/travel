@@ -1,0 +1,32 @@
+{
+  "il_slug": "zonguldak",
+  "yerler": [
+    { "ad": "Zonguldak Feneri", "kategori": "manzara", "amaclar": ["yavas"], "ilce": "Merkez", "neden": "Liman kıyısındaki fener; kente ve denize açık bakış", "osm": "node/10308123908" },
+    { "ad": "Uzunkum Plajı", "kategori": "aktivite", "amaclar": ["doga", "cocuklu"], "ilce": "Merkez", "neden": "Kapuz Plajı'nın hemen yanında, kent merkezine yakın plaj", "osm": "way/1502654754" },
+    { "ad": "Değirmenağzı Şelaleleri", "kategori": "doga", "amaclar": ["doga"], "ilce": "Kozlu", "osm": "way/1161860993" },
+    { "ad": "Kozlu Halk Plajı", "kategori": "aktivite", "amaclar": ["doga", "cocuklu"], "ilce": "Kozlu", "osm": "way/1302648884" },
+    { "ad": "Sofular Mağarası", "kategori": "doga", "amaclar": ["doga"], "osm": "node/9249065418" },
+    { "ad": "Çayırköy Mağarası", "kategori": "doga", "amaclar": ["doga"], "osm": "node/10302462660" },
+    { "ad": "Gülüç Baraj Gölü", "kategori": "doga", "amaclar": ["doga", "yavas"], "ilce": "Ereğli", "osm": "way/133474366" },
+    { "ad": "Köseağzı Plajı", "kategori": "aktivite", "amaclar": ["doga"], "ilce": "Ereğli", "osm": "way/236434965" }
+  ],
+  "tanitim": {
+    "bolge": { "deger": "Batı Karadeniz kıyısı · Ereğli'den Filyos'a", "kaynaklar": ["https://tr.wikipedia.org/wiki/Zonguldak_(il)"] },
+    "ideal_sure": { "deger": { "gun": 2, "not": "merkez, maden müzesi ve Gökgöl · Ereğli · Filyos-Tios" } },
+    "havalimani": { "deger": "Zonguldak Havalimanı (Çaycuma)", "kaynaklar": ["https://tr.wikipedia.org/wiki/Zonguldak_Havalimanı"] },
+    "tema": { "deger": ["maden kenti", "mağara", "kıyı", "Ereğli pidesi"] },
+    "mevsim_notu": { "deger": "Plajlar için yaz; mağara ve müzeler yıl boyu gezilir" }
+  },
+  "ilgi_alanlari": [
+    { "ad": "Kömür ve madenci kenti", "aciklama": "Maden müzesi, madenci anıtı, liman kıyısı",
+      "yerler": [{ "osm": "way/1303447544", "oncelik": "mutlaka" }, { "osm": "way/1213300776", "oncelik": "mutlaka" }, { "osm": "node/10308123908", "oncelik": "yer_kalirsa" }] },
+    { "ad": "Mağaralar", "aciklama": "Gökgöl başta, kentin doğusundaki mağaralar",
+      "yerler": [{ "osm": "node/4763076034", "oncelik": "mutlaka" }, { "osm": "node/9249065418", "oncelik": "tercihen" }, { "osm": "node/10302462660", "oncelik": "yer_kalirsa" }] },
+    { "ad": "Ereğli'de bir gün", "aciklama": "Müzeler, kale ve Ereğli pidesi",
+      "yerler": [{ "osm": "way/232652640", "oncelik": "mutlaka" }, { "osm": "node/12569822397", "oncelik": "mutlaka" }, { "osm": "node/2418361093", "oncelik": "tercihen" }, { "osm": "way/232652641", "oncelik": "tercihen" }, { "osm": "node/9920028188", "oncelik": "tercihen" }, { "osm": "way/1339055104", "oncelik": "yer_kalirsa" }] },
+    { "ad": "Filyos ve Tios", "aciklama": "Antik kent kazısı ve Filyos Kalesi",
+      "yerler": [{ "osm": "way/375464877", "oncelik": "mutlaka" }, { "osm": "way/225603956", "oncelik": "tercihen" }] },
+    { "ad": "Deniz ve plaj", "aciklama": "Kent plajları, Kozlu ve Ereğli kıyısı",
+      "yerler": [{ "osm": "way/1303213232", "oncelik": "mutlaka" }, { "osm": "way/1502654754", "oncelik": "tercihen" }, { "osm": "way/1302648884", "oncelik": "tercihen" }, { "osm": "way/1161860993", "oncelik": "tercihen" }, { "osm": "way/236434965", "oncelik": "yer_kalirsa" }] }
+  ]
+}
