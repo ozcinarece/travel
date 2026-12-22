@@ -3,6 +3,8 @@
 // saat dilimiyle (AdimNereye ile aynı yol).
 import { useQuery } from '@tanstack/react-query';
 
+import { useSehirler } from '@/features/icerik/sorgular';
+import { rehberSehri } from '@/features/seyahatler/merkez';
 import { birKezDene, hafifYerler, otomatikTamamla, yeniOturumJetonu } from '@/features/yerler/api';
 import { aramaMerkezi } from '@/lib/konum';
 import { useOturum } from '@/lib/oturum';
@@ -87,12 +89,29 @@ export function tekrarSehri(d: TekrarSatiri, simdi: Date = new Date()): SehirSec
   return { place_id: d.city_place_id, ad: d.city_label, ikincil: '', lat: d.lat, lng: d.lng, tz: d.tz, country_code: d.country_code, google_fetched_at };
 }
 
+/**
+ * #897 KK4: merkezi boşalmış kaynağın şehri yayınlı bir rehber şehriyse seçim o şehrin koordinatıyla (kendi verimiz, Google'a
+ * gidilmez; #894 KK3 / `rehberMerkezi` ile aynı eşleşme). Damga şehrinki (#642 KK3); şehrin koordinatı boşsa ya da damgası 30 günü
+ * geçtiyse null (çağıran Google kimliğinden yeniden seçer). Kullanıcı başına istek: rehber şehrinde 1 → 0.
+ */
+export function rehberTekrarSehri(d: TekrarSatiri, sehirler: readonly Sehir[] | undefined, simdi: Date = new Date()): SehirSecimi | null {
+  const sehir = rehberSehri(d, sehirler);
+  if (!sehir || typeof sehir.lat !== 'number' || typeof sehir.lng !== 'number') return null;
+  const google_fetched_at = sehir.google_fetched_at ?? null;
+  if (sehirKonumu({ lat: sehir.lat, lng: sehir.lng, google_fetched_at }, simdi).lat === null) return null;
+  return { place_id: d.city_place_id, ad: d.city_label, ikincil: '', lat: sehir.lat, lng: sehir.lng, tz: d.tz, country_code: d.country_code, google_fetched_at };
+}
+
 /** Tekrar kur kaynağı: adı ve şehri (seçim olarak). */
 export function useTekrarKaynagi(id: string | undefined) {
   const { hesapli } = useOturum();
+  // #897 KK4: rehber şehirleri (günlük önbellek, Google'a gitmez) gelmeden kaynak okunmaz; ilk deneme düşerse beklenmez
+  // (Google yoluna düşülür).
+  const sehirler = useSehirler();
+  const sehirlerBekliyor = sehirler.isPending && sehirler.failureCount === 0;
   return useQuery({
     queryKey: ['sihirbaz', 'tekrar', id],
-    enabled: hesapli && !!id,
+    enabled: hesapli && !!id && !sehirlerBekliyor,
     // #683: aynı kaynaktan Tekrar kur yeniden açıldığında yeni bir `hafifYerler` çağrısı gitmesin.
     staleTime: Infinity,
     // #717 KK5: ekran kapanınca önbellek atılır; adı değişmiş kaynakta eski ad gelmez.
@@ -104,7 +123,8 @@ export function useTekrarKaynagi(id: string | undefined) {
       const { data, error } = await supabase.from('trips').select('id, name, city_place_id, city_label, country_code, lat, lng, tz, google_fetched_at').eq('id', id!).single();
       if (error) throw error;
       // #318 inceleme 4: kaynağın merkezi 30 günde boşaldıysa yeni seyahat null merkezle doğmasın; şehir kimliğinden yeniden seçilir.
-      const sehir: SehirSecimi = tekrarSehri(data) ?? (await sehirSecimi(data.city_place_id, data.city_label, ''));
+      // #897 KK4: rehber şehrinde koordinat bizim `sehirler` verimizden; yalnız o da yoksa Google.
+      const sehir: SehirSecimi = tekrarSehri(data) ?? rehberTekrarSehri(data, sehirler.data) ?? (await sehirSecimi(data.city_place_id, data.city_label, ''));
       return { id: data.id as string, ad: (data.name as string | null) ?? null, sehir };
     },
   });
