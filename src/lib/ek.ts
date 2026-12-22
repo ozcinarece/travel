@@ -80,7 +80,8 @@ function kalinEkMi(kucuk: string): boolean {
 
 // #1300 KK1: bitişik yazılan, iyelik ekiyle biten tek kelimelik yer adlarının son bileşenleri ("Tepebaşı", "Beyoğlu",
 // "Odunpazarı", "Rumelihisarı"). Tek kelimede ünlü uyumu yetmez ("Mudurnu", "Bolu" ek almamış), bu yüzden bilinen bileşenler.
-const BITISIK_IYELIK_SONLARI = ['başı', 'oğlu', 'pazarı', 'hisarı'];
+// #890 ek not: "-adası" ve "-önü" ("Kuşadası'nda", "Eminönü'nde", "Sarayönü'nde").
+const BITISIK_IYELIK_SONLARI = ['başı', 'oğlu', 'pazarı', 'hisarı', 'adası', 'önü'];
 
 /** #1300 KK1: tek kelimelik ad, bilinen bir iyelikli bileşenle mi bitiyor (bileşenin kendisinden uzun olmalı)? */
 function bitisikTamlamaMi(ad: string): boolean {
@@ -184,12 +185,7 @@ export function ayrilmaEkli(ad: string): string | null {
   return bulunma ? `${bulunma}n` : null;
 }
 
-/**
- * #1095 KK2: özel adın belirtme eki — "Deniz'i", "Ece'yi", "Okan'ı", "Burcu'yu", "Göktürk'ü". Dört yönlü uyum (kalınlık
- * `kalinEkMi`'den, yuvarlaklık son ünlüden; `ilgiEkli` ile aynı); ünlüyle biten adda kaynaştırma -y-. Harfle bitmeyen adda
- * karar verilemez → null.
- */
-export function belirtmeEkli(ad: string): string | null {
+function belirtme(ad: string, tamlamaKurali: boolean): string | null {
   const temiz = ad.trim();
   const son = temiz.slice(-1).toLocaleLowerCase('tr');
   if (!/\p{L}/u.test(son)) return null;
@@ -197,7 +193,28 @@ export function belirtmeEkli(ad: string): string | null {
   const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h)) ?? 'e';
   const yuvarlak = 'ouöü'.includes(sonUnlu);
   const unlu = kalinEkMi(kucuk) ? (yuvarlak ? 'u' : 'ı') : yuvarlak ? 'ü' : 'i';
-  return `${temiz}'${UNLU.includes(son) ? 'y' : ''}${unlu}`;
+  const kaynastirma = UNLU.includes(son) ? (tamlamaKurali && iyelikliTamlamaMi(temiz) ? 'n' : 'y') : '';
+  return `${temiz}'${kaynastirma}${unlu}`;
+}
+
+/**
+ * #1095 KK2: özel adın belirtme eki — "Deniz'i", "Ece'yi", "Okan'ı", "Burcu'yu", "Göktürk'ü". Dört yönlü uyum (kalınlık
+ * `kalinEkMi`'den, yuvarlaklık son ünlüden; `ilgiEkli` ile aynı); ünlüyle biten adda kaynaştırma -y-. #890 ek not: yer adı iyelik
+ * ekiyle bitiyorsa (`iyelikliTamlamaMi`, `yonelmeEkli` ile aynı kural) -n- ("Beyoğlu'nu", "Kuşadası'nı", "Ağrı Dağı'nı"). Kural
+ * ünlü uyumuna bakan bir sezgi: son kelimesi yalın ama iyelikli görünen adlarda ("Spor ayakkabı") yanılır; kişi adı ve eşya
+ * için `yalinBelirtmeEkli`. Harfle bitmeyen adda karar verilemez → null.
+ */
+export function belirtmeEkli(ad: string): string | null {
+  return belirtme(ad, true);
+}
+
+/**
+ * #890 ek not: tamlama kuralı olmadan belirtme eki; ünlüyle biten her ad -y- alır ("Karaoğlu'yu", "Spor ayakkabı'yı").
+ * Kişi adları iyelik ya da tamlama kuralına girmez (#1377 KK2). Bavul eşyasında da bugünkü davranış bu; tamlama kuralına
+ * geçip geçmeyeceği Ürün kararı ("Güneş gözlüğü'nü" doğrulaşır, "Spor ayakkabı'nı" bozulur).
+ */
+export function yalinBelirtmeEkli(ad: string): string | null {
+  return belirtme(ad, false);
 }
 
 /**
