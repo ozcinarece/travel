@@ -318,6 +318,8 @@ test.describe('katıldıktan sonra sohbet ve fotoğraf (#657)', () => {
     expect(cagrilar.filter((c) => c.yol === '/rest/v1/rpc/davetle_katil')).toHaveLength(1);
     // Katılım penceresi kapanır; #1614 KK2: sohbet Gezi sayfasının sağ üstündeki simgeden açılır.
     await page.getByRole('button', { name: tr.davet.katildin.program }).first().click();
+    // "Programa bak" Plan sekmesini açar; Gezi sekmesine dönülüp sağ üstteki sohbet simgesine dokunulur.
+    await page.getByRole('tab', { name: tr.seyahatMenusu.gezi, exact: true }).click();
     await page.getByRole('button', { name: new RegExp(`^(${tr.seyahatV7.sohbet}|${tr.seyahatV7.sohbetOkunmamis})$`) }).first().click();
     await expect(page.getByText(tr.sohbet.bos)).toBeVisible({ timeout: 30_000 });
     // Seyahat kanalı mesajları dinliyor (realtime yuvası açıldı, katılım yanıtlandı).
