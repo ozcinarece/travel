@@ -1,7 +1,7 @@
 // #1614 Bavul v55 (UX önerileri kanvası r58 `Bavul_v55_*`, not `nBavul55`): bavul ekranının ve "+ Eşya ekle" sayfasının saf
 // hesapları. Tablo ve kod adları (`canta_*`) değişmedi; yalnız kullanıcının gördüğü ad "Bavul".
 import { t } from '@/i18n';
-import { belirtmeEkli } from '@/lib/ek';
+import { yalinBelirtmeEkli } from '@/lib/ek';
 import { AYLAR, tarihAraligi } from '@/lib/takvim';
 
 import { adAnahtari, adaGoreTekil, baslangicListesi, ETIKETLER, etiketKisaAdi, trBuyuk, type CantaMaddesi, type Esya } from './canta';
@@ -64,7 +64,8 @@ export function ekleDugmesi(kip: 'benim' | 'ortak', adlar: readonly string[]): s
   if (adlar.length === 0) return t(`bavul.ekle.dugme${o}Bos`);
   if (adlar.length > 1) return t(`bavul.ekle.dugme${o}Cok`, { n: adlar.length });
   const ad = adlar[0]!;
-  const adi = belirtmeEkli(ad);
+  // #890: eşya adı tamlama sezgisine girmez ("Spor ayakkabı’yı"); değişiklik Ürün kararıyla.
+  const adi = yalinBelirtmeEkli(ad);
   return adi ? t(`bavul.ekle.dugme${o}Tek`, { adi: adi.replace("'", '’') }) : t(`bavul.ekle.dugme${o}TekEksiz`, { ad });
 }
 

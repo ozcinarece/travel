@@ -118,6 +118,11 @@ describe('#1095 arkadaşla geliş: davet cümleleri (kanvas 19d · 19e)', () => 
     expect(davetliAdlari(['Ayşe Yılmaz'], 'yonelme')).toBe('**Ayşe Yılmaz**’a');
     expect(davetliAdlari(['  '], 'yonelme')).toBe('');
   });
+  it('#890 · #1377 KK2: kişi soyadı tamlama kuralına girmez (-oğlu soyadı -y- alır)', () => {
+    expect(davetliAdlari(['Ayşe Karaoğlu'], 'belirtme')).toBe('**Ayşe Karaoğlu**’yu');
+    expect(davetliAdlari(['Ayşe Karaoğlu'], 'yonelme')).toBe('**Ayşe Karaoğlu**’ya');
+    expect(davetliAdlari(['Mert', 'Can Hisarı'], 'belirtme')).toBe('**Mert** ve **Can Hisarı**’yı');
+  });
   it('KK2: mevcut seyahat notu "{ad}’i de çağırmak için Yeni seyahat’i seç."; bağlaç ünlü uyumuyla; kimse yoksa yok', () => {
     const tam = (adlar: string[]) => {
       const n = mevcutSeyahatDavetNotu(adlar);
