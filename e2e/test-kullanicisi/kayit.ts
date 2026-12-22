@@ -227,7 +227,7 @@ export class Kayit {
   async ekGoruntu(ad: string): Promise<void> {
     const a = this.gecerli;
     if (!a) return;
-    const dosya = `${String(a.no).padStart(2, '0')}-${a.senaryo}-${slug(ad)}.png`;
+    const dosya = `${String(a.no).padStart(2, '0')}-${a.senaryo}-ek-${slug(ad)}.png`;
     try {
       await this.page.screenshot({ path: path.join(this.klasor, 'ekran', dosya), animations: 'allow', timeout: 5_000 });
       a.ek_goruntu = dosya;
