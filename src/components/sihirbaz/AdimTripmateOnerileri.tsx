@@ -153,11 +153,12 @@ export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, o
     try {
       const m = await ilYeriEklemeMekani(y);
       if (!acik.current) return;
-      if (m) {
-        if (panelIstegi.current === istek) onAc(m);
-      } else onHata(t('sihirbaz.onerilenler.acHata'));
+      // Öz-inceleme: geride kalan isteğin sonucu (panel ya da hata) bu arada açılan paneli ezmez.
+      if (panelIstegi.current !== istek) return;
+      if (m) onAc(m);
+      else onHata(t('sihirbaz.onerilenler.acHata'));
     } catch (e) {
-      if (acik.current) onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.acHata'));
+      if (acik.current && panelIstegi.current === istek) onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.acHata'));
     } finally {
       kilit.current.delete(id);
       if (acik.current) {

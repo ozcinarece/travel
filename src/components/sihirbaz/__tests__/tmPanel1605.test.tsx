@@ -119,6 +119,7 @@ describe('#1605: konumu boş satırın adı mekan panelini açar', () => {
     fireEvent.press(ac(4));
     await bekle(0);
     expect(screen.getByTestId('tm-sec-y4').props.accessibilityState?.busy).toBe(true);
+    expect(ac(4).props.accessibilityState?.busy).toBe(true);
     expect(duyur.mock.calls.filter((c) => c[0] === t('kesfet.v24.satirAciliyor'))).toHaveLength(1);
     await bekle(300);
     expect(screen.getByTestId('tm-sec-y4').props.accessibilityState?.busy).toBe(false);
@@ -157,5 +158,27 @@ describe('#1605: konumu boş satırın adı mekan panelini açar', () => {
     panel(false);
     await bekle(300);
     expect(onAc).not.toHaveBeenCalled();
+  });
+
+  it('geride kalan isteğin hatası sonradan açılan panelin üstüne yazılmaz', async () => {
+    mockAg.mockImplementation(gecikmeli(200, () => ({})));
+    const { onAc, onHata } = ciz();
+    fireEvent.press(ac(4));
+    fireEvent.press(ac(1));
+    await bekle(300);
+    expect(onAc).toHaveBeenCalledTimes(1);
+    expect(onHata).not.toHaveBeenCalledWith(t('sihirbaz.onerilenler.acHata'));
+  });
+
+  it('istek sürerken adım kapanırsa (unmount) panel ve hata çağrılmaz', async () => {
+    const onAc = jest.fn();
+    const onHata = jest.fn();
+    const r = render(<AdimTripmateOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={[]} onHata={onHata} onAc={onAc} />);
+    fireEvent.press(ac(4));
+    onHata.mockClear();
+    r.unmount();
+    await bekle(300);
+    expect(onAc).not.toHaveBeenCalled();
+    expect(onHata).not.toHaveBeenCalled();
   });
 });

@@ -81,7 +81,7 @@ function tmIlceleri(satir: Locator): Promise<Map<string, string | null>> {
           const id = e.getAttribute('data-testid')!.slice('tm-satir-'.length);
           if (gorulen.has(id)) return;
           gorulen.add(id);
-          const etiket = e.querySelector('[aria-label]')?.getAttribute('aria-label') ?? '';
+          const etiket = e.querySelector('[data-testid^="tm-ac-"]')?.getAttribute('aria-label') ?? '';
           const alt = etiket.includes(', ') ? etiket.slice(etiket.lastIndexOf(', ') + 2) : '';
           const ilce = alt.split(' · ')[1];
           sonuc.push([id, ilce && !/\bkm$/.test(ilce) ? ilce : null]);
