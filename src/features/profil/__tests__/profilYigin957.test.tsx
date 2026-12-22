@@ -1,6 +1,7 @@
 // #957 (#956 / #934 küçükleri): "Eşya listeme git" kilidi gezinmeye bağlı (KK1); parametresiz ya da geçersiz `sekme` ile
 // itilen kendi profili son sekme kaydını okumaz, yazmaz (KK2); gerçek yığında çantadan itilen profilde Geziler'e geçip Geri
-// dönünce Profil sekmesi önceki sekmesinde (KK3). Ekranlar `src/app`'teki gerçek dosyalardan (`(tabs)/profil`, `kisi/[id]`).
+// dönünce Profil sekmesi önceki sekmesinde (KK3). `(tabs)/profil` ve `kisi/[id]` `src/app`'teki gerçek dosyalardan, itme ve Geri
+// gerçek yönlendiriciyle; yığın düzeni sade (`(menu)` sekmeleri `profilYigin633`'te). Çantanın kancayı çağırdığı `cantaAkisi`'nde.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

@@ -13,6 +13,7 @@ export const ITME_KILIDI_MS = 800;
  * #957 KK1: kilit gezinmeye bağlı. İtince kurulur. Çanta ekranı odağı bırakınca (`ayrildi`) süre ne olursa olsun kapalı kalır,
  * çanta yeniden odaklanınca açılır (`useCantamaGitKilidi`). Böylece geçişi 800 ms'yi aşan yavaş cihazda ikinci itme olmaz,
  * 800 ms içinde geri dönüp yeniden basmak da yutulmaz. Çanta hiç odak bırakmadıysa (itme gerçekleşmedi) kilit 800 ms sonra açılır.
+ * Odak bırakma gezinme durumu değişince gelir (geçiş animasyonunu beklemez); bu yüzden 800 ms'lik pencere ona yeter.
  */
 let kilit: { zaman: number; ayrildi: boolean } | null = null;
 
