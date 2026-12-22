@@ -82,6 +82,9 @@ export function GunKartlari({ gunler, duraklar, seciliId, bugunIndex, onSec, onU
             accessibilityLabel={`${t('program.gunSec', { n: g.index })} · ${t('gunler.durakSayisi', { n })}`}
             onPress={() => onSec(g.id)}
             onLongPress={onUzunBas ? () => onUzunBas(g) : undefined}
+            // #1018 KK7: uzun basmanın açtığı gün menüsü ekran okuyucuya ayrı eylem olarak duyurulur.
+            accessibilityActions={onUzunBas ? [{ name: 'longpress', label: t('gunMenusu.eylem') }] : undefined}
+            onAccessibilityAction={onUzunBas ? (e) => e.nativeEvent.actionName === 'longpress' && onUzunBas(g) : undefined}
             style={({ pressed }) => [s.cip, s.golge, aktif && { backgroundColor: rengi }, pressed && { opacity: 0.85 }]}>
             {!aktif && n > 0 ? <View style={[s.nokta, { backgroundColor: rengi }]} /> : null}
             <Text style={[s.metin, aktif ? { color: renk.zemin } : n === 0 && s.soluk, g.index === bugunIndex && s.bugun]}>{hucre.ust}</Text>

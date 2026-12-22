@@ -1,4 +1,4 @@
-// #554 (kanvas `Plan_v7p_Haller`): sıradaki ve atlanan durak, boş gün, ⋯ "Günü sil" (#905: onay çekmecesi yerine gün menüsü).
+// #554 (kanvas `Plan_v7p_Haller`): sıradaki ve atlanan durak, boş gün, ⋯ "Günü kaldır" (#905: onay çekmecesi yerine gün menüsü).
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, within } from '@testing-library/react-native';
 
@@ -88,7 +88,7 @@ describe('Plan v7p halleri (#554)', () => {
     expect(onEkle).toHaveBeenCalled();
   });
 
-  it('KK4: ⋯ menüsü (v7p) — başlık ve en altta "Günü sil"', () => {
+  it('KK4: ⋯ menüsü (v7p) — başlık ve en altta "Günü kaldır"', () => {
     const sil = jest.fn();
     const { getByText, getAllByRole } = render(
       <SecimMenusu
@@ -97,15 +97,15 @@ describe('Plan v7p halleri (#554)', () => {
         baslik="Cuma · 27 Kasım"
         secenekler={[
           { etiket: t('plan.sirayiDuzenle'), onPress: () => undefined },
-          { etiket: t('gunler.gunuSil'), onPress: sil, tehlike: true, ayrac: true },
+          { etiket: t('gunler.gunuKaldir'), onPress: sil, tehlike: true, ayrac: true },
         ]}
         onKapat={() => undefined}
       />,
     );
     expect(getByText('Cuma · 27 Kasım')).toBeTruthy();
     const dugmeler = getAllByRole('button').map((b) => within(b).queryByText(/./)?.props.children);
-    expect(dugmeler.slice(-2)).toEqual([t('gunler.gunuSil'), t('genel.vazgec')]);
-    fireEvent.press(getByText(t('gunler.gunuSil')));
+    expect(dugmeler.slice(-2)).toEqual([t('gunler.gunuKaldir'), t('genel.vazgec')]);
+    fireEvent.press(getByText(t('gunler.gunuKaldir')));
     expect(sil).toHaveBeenCalled();
   });
 

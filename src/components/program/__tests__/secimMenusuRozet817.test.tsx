@@ -23,8 +23,8 @@ describe('#817 KK7 menü rozeti', () => {
   it('boşta eşya varsa "Çanta" yanında rozet; okunuşu "Çanta, 2 eşya boşta"', () => {
     const onPress = jest.fn();
     ciz(2, onPress);
-    const satir = screen.getByRole('button', { name: 'Çanta, 2 eşya boşta' });
-    expect(screen.getByText('Çanta')).toBeTruthy();
+    const satir = screen.getByRole('button', { name: 'Bavul, 2 eşya boşta' });
+    expect(screen.getByText('Bavul')).toBeTruthy();
     // Rozet ekran okuyucudan gizli (okunuş satırın etiketinde).
     const rakam = screen.getByText('2', { includeHiddenElements: true });
     expect(StyleSheet.flatten(rakam.props.style)).toEqual(expect.objectContaining({ fontSize: 12, color: '#152a6b' }));
@@ -38,7 +38,7 @@ describe('#817 KK7 menü rozeti', () => {
 
   it('boşta eşya yoksa rozet yok, metin yalnız "Çanta"', () => {
     ciz(0);
-    expect(screen.getByText('Çanta')).toBeTruthy();
+    expect(screen.getByText('Bavul')).toBeTruthy();
     expect(screen.queryByText('0', { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByText(/üstlenilmedi/)).toBeNull();
   });

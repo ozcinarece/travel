@@ -167,7 +167,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "test-kullanicisi-$GITHUB_RUN_NUMBER" -D "$RUNNER_TEMP/sonuc"
-      # KK3: yalnız ozet.json (bilinen alanlar, gizli değer ya da tırnaklı konsol değeri yok) ve şifreli arşiv (`Salted__`).
+      # KK3: yalnız ozet.json (bilinen alanlar, gizli değer yok; #1029 KK5: tırnaklı değer önce "…" ile maskelenir) ve şifreli arşiv (`Salted__`).
       # Düz ekran görüntüsü, video, log ya da başka dosya varsa push edilmez, iş kırmızı biter.
       - name: Push öncesi denetim
         run: node scripts/test-kullanicisi-sonuc.mjs denetle "$RUNNER_TEMP/sonuc"

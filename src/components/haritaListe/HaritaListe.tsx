@@ -792,6 +792,7 @@ export function HaritaListe(p: Props) {
   // #955 KK2: hiç kart açık değilken bir Google yerinin verisi beklenirken (dokunuşta ad yoksa kart da yok) geri tuşu ekrandan
   // çıkmaz; önce bekleyen açılışı iptal eder.
   const googleAciliyor = !!googleId && !googleGuncel?.hata;
+  const googleYukleniyor = googleAciliyor && !googleGuncel?.veri;
   const geriIsi = geriTusu33({ kartAcik: kartAcik || googleKartAcik || googleAciliyor, hal });
   const geriIsle = useCallback((): boolean => {
     // #1285 KK8c: bölge seçici açıksa önce o kapanır.
@@ -800,10 +801,13 @@ export function HaritaListe(p: Props) {
       return true;
     }
     if (!geriIsi) return false;
-    if (geriIsi === 'kartiKapat') kartiKapat();
-    else setHal('kisa');
+    if (geriIsi === 'kartiKapat') {
+      // #1029 KK1: yükleniyor duyurusu gitmişti; veri gelmeden iptal de ekran okuyucuya söylenir.
+      if (googleYukleniyor) AccessibilityInfo.announceForAccessibility(t('kesfet.haritadan.iptal'));
+      kartiKapat();
+    } else setHal('kisa');
     return true;
-  }, [geriIsi, kartiKapat, seciciAcik, setSeciciAcik]);
+  }, [geriIsi, kartiKapat, seciciAcik, setSeciciAcik, googleYukleniyor]);
   // Ekran kendi (odaktayken kaydolan, tek) geri dinleyicisinden sorar: sekme arkadayken ya da sihirbazın dinleyicisi yeniden
   // kaydolunca geri tuşu yanlış yere gitmesin. `geriRef` verilmezse (yalnız testler) kendi dinleyicisi.
   const { geriRef } = p;

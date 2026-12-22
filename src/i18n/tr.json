@@ -85,6 +85,7 @@
     "bosSonra": " ile ilkini başlat.",
     "yukleniyor": "Seyahatler yükleniyor",
     "hata": "Seyahatler yüklenemedi.",
+    "cevrimdisi": "Bağlantı yok. Bağlanınca tekrar dene.",
     "tekrarDene": "Tekrar dene",
     "gezide": "Gezide · {n}. gün",
     "gun": "{n} gün",
@@ -222,8 +223,8 @@
     "sekmeler": {
       "etiket": "Profil bölümleri",
       "ozet": "Özet",
-      "cantam": "Çantam",
-      "cantamSayi": "Çantam ({n})",
+      "cantam": "Bavulum",
+      "cantamSayi": "Bavulum ({n})",
       "geziler": "Geziler",
       "gezilerSayi": "Geziler ({n})"
     },
@@ -766,7 +767,8 @@
     },
     "haritadan": {
       "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun.",
-      "yukleniyor": "Yer bilgisi yükleniyor."
+      "yukleniyor": "Yer bilgisi yükleniyor.",
+      "iptal": "Yer açılışı iptal edildi."
     }
   },
   "mekan": {
@@ -823,6 +825,7 @@
     }
   },
   "gunMenusu": {
+    "eylem": "Gün menüsü",
     "durakSayisi": "{n} durak",
     "duraklariTasi": "Durakları başka güne taşı",
     "duraklariTasiIpucu": "Bu günde durak yok.",
@@ -830,10 +833,10 @@
     "kaldir": "Bu günü kaldır",
     "aciklama": "Kaldırınca {n} durak listene döner; gezi {m} güne iner. 5 saniye içinde geri alabilirsin.",
     "aciklamaBos": "Kaldırınca gezi {m} güne iner. 5 saniye içinde geri alabilirsin.",
-    "tekGun": "Gezide tek gün var; bu gün kaldırılamaz.",
     "kaldirildi": "{n}. gün kaldırıldı",
     "eklendi": "{n}. gün eklendi",
-    "hedefGun": "Hangi güne?"
+    "hedefGun": "Hangi güne?",
+    "geriAlinamaz": "Bu değişiklik artık geri alınamaz."
   },
   "gunler": {
     "baslik": "Günlere dağıt",
@@ -864,7 +867,7 @@
     "taksi": "{sure} araba",
     "durakYokKart": "durak yok",
     "bosKisa": "boş",
-    "gunuSil": "Günü kaldır",
+    "gunuKaldir": "Günü kaldır",
     "sonGun": "Tek gün kaldırılamaz."
   },
   "program": {
@@ -1139,6 +1142,7 @@
       "bos": "Bu kategoride öneri bulunamadı",
       "hata": "Öneriler alınamadı. Haritadan devam edebilirsin.",
       "ekleHata": "Eklenemedi. Tekrar dene.",
+      "acHata": "Açılamadı. Tekrar dene.",
       "ozetMekan": "{n} mekan",
       "ozetAlt": "{bolge} bölge · ~{saat} saat",
       "ozetBos": "Beğendiklerini ekle",
@@ -1325,7 +1329,6 @@
       },
       "bosBaslik": "Henüz hazır gezi yok",
       "bosMetin": "Kendi seyahatini kurabilirsin.",
-      "yukleniyor": "Geziler yükleniyor",
       "artiSeyahat": "+ Seyahat"
     },
     "v6": {
@@ -1495,6 +1498,7 @@
     "gezi": "Gezi",
     "program": "Plan",
     "kesfet": "Yer ekle",
+    "bavul": "Bavul",
     "harcama": "Harcama",
     "sohbet": "Sohbet",
     "rehberYok": "{sehir} rehberi hazırlanıyor",
@@ -1556,7 +1560,9 @@
     "buradayimIpucu": "Bu durağa vardığını işaretler",
     "buradayimYazildi": "{ad}: vardın olarak işaretlendi",
     "simdiSaat": "Şimdi · {saat}",
-    "yolTarifiAdYok": "Mekanın adı yüklenince açılır"
+    "yolTarifiAdYok": "Mekanın adı yüklenince açılır",
+    "sohbet": "Sohbet",
+    "sohbetOkunmamis": "Sohbet, okunmamış mesaj var"
   },
   "durakCekmecesi": {
     "simdi": "Şimdi",
@@ -2391,7 +2397,7 @@
     }
   },
   "canta": {
-    "menu": "Çanta",
+    "menu": "Bavul",
     "geri": "Geri",
     "kategoriler": {
       "kisisel_bakim": "Kişisel bakım",
@@ -2465,7 +2471,7 @@
       "kapat": "Kapat",
       "hap": "{ad} ({n})",
       "bosBaslik": "Eşya listen boş",
-      "bosMetin": "Bir kategorinin artısına dokun, eşyanın adını yaz. Yeni gezide çantan bu listeden dolar.",
+      "bosMetin": "Bir kategorinin artısına dokun, eşyanın adını yaz. Yeni gezide bavulun bu listeden dolar.",
       "geziTuruNot": "Birden çok tür seçebilirsin."
     },
     "esya": {
@@ -2488,16 +2494,16 @@
     "doldur": {
       "baslik": "Listemden doldur",
       "geziTuru": "Bu gezi ne tür?",
-      "ekle": "{n} eşyayı çantama ekle",
+      "ekle": "{n} eşyayı bavuluma ekle",
       "bosBasla": "Boş başla",
       "grupSayi": "{n}/{m}",
       "ortaktaGetiriyor": "Ortak listede · {ad} getiriyor",
       "bosBaslik": "Eklenecek eşya yok",
-      "bosHepsiCantada": "Listendeki her şey çantanda.",
+      "bosHepsiCantada": "Listendeki her şey bavulunda.",
       "bosListe": "Eşya listen boş.",
       "bosTureUyanYok": "Bu türlere uyan eşya yok.",
       "listemeGit": "Eşya listeme git",
-      "cantayaGec": "Çantaya geç",
+      "cantayaGec": "Bavula geç",
       "enAzBirTur": "En az bir tür seç",
       "gecisDustu": "Eşyalar eklenince yeniden dokun."
     },
@@ -2507,23 +2513,23 @@
       "listedenDoldur": "Listemden doldur",
       "ustlendiklerin": "Üstlendiğin ortak eşyalar",
       "satirIpucu": "Başkasına vermek için uzun bas",
-      "bosBaslik": "Çantan boş",
+      "bosBaslik": "Bavulun boş",
       "bosMetin": "Listendeki uygun eşyaları tek seferde ekleyebilirsin."
     },
-    "menuRozet": "Çanta, {n} eşya boşta",
+    "menuRozet": "Bavul, {n} eşya boşta",
     "ortak": {
       "kutuEtiketi": "Kim getirecek? · {ad}",
-      "ilerleme": "{n}/{m} ortak eşya çantada",
+      "ilerleme": "{n}/{m} ortak eşya bavulda",
       "ustlenilmedi": "Üstlenilmedi",
       "ustlenilenler": "Üstlenilenler",
-      "ustlenilenSayi": "{n}/{m} çantada",
+      "ustlenilenSayi": "{n}/{m} bavulda",
       "benGetiririm": "Ben getiririm",
       "sen": "Sen",
       "birUye": "Bir üye",
-      "cantamda": "Çantamda",
-      "cantamaKoydum": "Çantama koydum",
-      "cantasinda": "Çantasında",
-      "henuzDegil": "Henüz çantada değil",
+      "cantamda": "Bavulumda",
+      "cantamaKoydum": "Bavuluma koydum",
+      "cantasinda": "Bavulunda",
+      "henuzDegil": "Henüz bavulda değil",
       "ekle": "Ortak listeye ekle",
       "ekleDugme": "Ekle",
       "duzenle": "Ortak eşya",
@@ -2557,7 +2563,7 @@
     "v28": {
       "hazir": "{n} / {m} hazır",
       "ayrac": " · ",
-      "sekmeBenim": "Benim çantam ({n})",
+      "sekmeBenim": "Benim bavulum ({n})",
       "sekmeOrtak": "Ortak liste ({n})",
       "ortaga": "↗ Ortak",
       "ortagaEtiket": "Ortak listeye geçir · {ad}",
@@ -2567,7 +2573,7 @@
       "altIpucu": "Listemden doldurmak ve gezinin türünü seçmek için dokun"
     },
     "hizli": {
-      "baslikBenim": "{gezi} · Çantaya ekle",
+      "baslikBenim": "{gezi} · Bavula ekle",
       "baslikOrtak": "{gezi} · Ortak listeye ekle",
       "etiket": "Hızlı ekle",
       "yerTutucu": "Eşya yaz…",
@@ -2584,7 +2590,7 @@
       "azOnce": "Az önce eklendi"
     },
     "giris": {
-      "baslik": "Çanta",
+      "baslik": "Bavul",
       "hazir": "{n}/{m} hazır",
       "ustlenilmedi": "{n} eşya üstlenilmedi"
     },
@@ -2628,7 +2634,7 @@
       "hapKisi": "{ad}, {kisi} getiriyor",
       "hapIpucu": "Değiştirmek için iki kez dokun",
       "satirIpucu": "Ortak eşyayı açmak için dokun",
-      "benimSatirIpucu": "Çantama koydum demek için dokun, ortak eşyayı açmak için uzun bas",
+      "benimSatirIpucu": "Bavuluma koydum demek için dokun, ortak eşyayı açmak için uzun bas",
       "ortakEsya": "Ortak eşya",
       "uyeSen": "{n} eşya üstlendin",
       "uyeSayi": "{n} eşya",
@@ -2637,7 +2643,8 @@
       "kimse": "Kimse getirmesin (üstlenilmedi)",
       "verildi": "{kisiye} verildi",
       "sanaVerildi": "Sana verildi",
-      "birakildi": "{ad} artık üstlenilmedi"
+      "birakildi": "{ad} artık üstlenilmedi",
+      "ayrilanBosaldi": "Getiren gezide değil, {ad} artık kimsede değil"
     }
   },
   "ada": {
@@ -2724,5 +2731,72 @@
     },
     "mekan": "Mekan",
     "konaklama": "Konaklama"
+  },
+  "bavul": {
+    "baslik": "Bavul",
+    "bavulda": "{n} / {m} bavulda",
+    "alindi": "{n} / {m} alındı",
+    "sekmeBenim": "Benim bavulum · {n}",
+    "sekmeOrtak": "Ortak · {n}",
+    "bosta": "{n} boşta",
+    "esyaEkle": "Eşya ekle",
+    "ortakEsyaEkle": "Ortak eşya ekle",
+    "grupSayi": "{n} / {m}",
+    "grupEtiketi": "{kategori}, {n} / {m} bavulda",
+    "ustlendiklerin": "Getirdiğin ortak eşyalar",
+    "satirIpucu": "Bavula koydum demek için dokun, seçenekler için uzun bas",
+    "secenekler": "{ad} için seçenekler",
+    "otomatikDoldu": "Bavulun profil listenden doldu",
+    "bosBaslik": "Bavulun boş",
+    "bosMetin": "Eşya ekle ile listenden seç ya da yeni eşya yaz.",
+    "ortakBos": "Ortak eşya yok. Çadır, ocak gibi şeyleri buraya ekle.",
+    "menu": {
+      "ortaga": "Ortak listeye taşı",
+      "ortagaAlt": "Kimse almamış olarak durur; isteyen “Ben getiririm” der",
+      "ver": "Birine ver…",
+      "verAlt": "Ortak listeye o kişinin adıyla geçer",
+      "cikar": "Bu geziden çıkar",
+      "kapat": "Kapat"
+    },
+    "tasindi": "{ad} ortak listeye taşındı · boşta",
+    "cikarildi": "{ad} bu geziden çıkarıldı",
+    "bostaBaslik": "Boşta · kimse almadı",
+    "getirilenler": "Getirilenler",
+    "azOnceTasindi": "Az önce taşındı",
+    "getiriyor": "{kisi} getiriyor",
+    "senGetiriyorsun": "Sen getiriyorsun",
+    "bavulunda": "bavulunda",
+    "bavulundaIsaret": "Bavuluma koydum · {ad}",
+    "ekle": {
+      "baslikBenim": "Bavuluma ekle",
+      "baslikOrtak": "Ortak listeye ekle",
+      "kapat": "Kapat",
+      "ara": "Listende ara ya da yeni eşya yaz",
+      "listenden": "Listenden · bu gezide yok",
+      "listende": "Listende",
+      "listendeYok": "Listende yok",
+      "hepsiniSec": "Hepsini seç",
+      "secimiKaldir": "Seçimi kaldır",
+      "oneri": "Bu gezi için öneri",
+      "oneriNeden": "Bu gezi için öneri · {neden}",
+      "oneriAltIlk": "{kategori} · listende yok, eklersen listene de girer",
+      "oneriAlt": "{kategori} · listende yok",
+      "hepsiBurada": "Listendeki her şey bu gezide.",
+      "yeni": "“{ad}” yeni eşya",
+      "kategori": "Kategori: {kategori}",
+      "kategoriSec": "Kategori seç",
+      "listemeKaydet": "Listeme de kaydet · sonraki gezilerde gelir",
+      "dugmeCok": "{n} eşyayı bavuluma ekle",
+      "dugmeTek": "{adi} bavuluma ekle",
+      "dugmeTekEksiz": "{ad} · bavuluma ekle",
+      "dugmeBos": "Bavuluma ekle",
+      "dugmeOrtakCok": "{n} eşyayı ortak listeye ekle",
+      "dugmeOrtakTek": "{adi} ortak listeye ekle",
+      "dugmeOrtakTekEksiz": "{ad} · ortak listeye ekle",
+      "dugmeOrtakBos": "Ortak listeye ekle",
+      "zatenVar": "{ad} bu gezide zaten var",
+      "listeOkunamadi": "Eşya listen yüklenemedi.",
+      "yukleniyor": "Eşya listen yükleniyor"
+    }
   }
 }

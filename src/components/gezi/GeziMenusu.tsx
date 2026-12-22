@@ -110,7 +110,8 @@ export function GeziMenusu({ acik, onKapat, seyahat, gunler, duraklar, sahip, uy
           {
             etiket: t('canta.menu'),
             rozet: ustlenilmedi > 0 ? { sayi: ustlenilmedi, etiket: t('canta.menuRozet', { n: ustlenilmedi }) } : undefined,
-            onPress: () => router.push({ pathname: '/seyahat/[id]/canta', params: { id: seyahat.id } }),
+            // #1614 KK1: Bavul alt menüde bir sekme; menüdeki satır oraya geçer.
+            onPress: () => router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/bavul', params: { id: seyahat.id } }),
           },
           { etiket: t('geziSayfasi.adlandir'), onPress: adlandir },
           { etiket: t('geziSayfasi.tarihleriDegistir'), onPress: () => setTarihAcik(true) },

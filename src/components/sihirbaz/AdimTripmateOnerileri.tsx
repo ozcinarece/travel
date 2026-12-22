@@ -5,11 +5,13 @@
 //   #E4E7EE çizgi.
 // - Satır (KK5): iç 10/0, alt çizgi; 56 pt kutu (köşe 12; onaylı kendi fotoğrafımız ya da kategori renginde düz kutu + ikon), ad
 //   16/800 (tek satır), alt satır 13 #5B6178 ("Doğa · Tatvan · 45 km"); sağda 38 pt "+ Seç" (2 pt Gece kenar) ya da "✓ Seçildi"
-//   (#FFF4EB zemin, #B3500A). Seç / Seçildi listeye ekler / çıkarır; ada dokunma mekan panelini açar.
+//   (#FFF4EB zemin, #B3500A). Seç / Seçildi listeye ekler / çıkarır; ada dokunma mekan panelini açar (#1605: konumu boş satırda
+//   da — konum "Seç" ile aynı yoldan çözülür, #1151 KK2–KK4 · #1360).
 // - Alt çubuk (`SecimCubugu`, KK5): "N yer seçtin" 17/800 + "{il} · N gün" 13 #5B6178, sağda 54 pt Mandalina "Planı kur".
-// Google: bu ekranda yeni istek yok; konumu boş satır "Seç"te bugünkü yoldan (`ilYeriEklemeMekani`, satır başına en çok 1) çözülür.
+// Google: bu ekranda yeni istek türü yok; konumu boş satır "Seç"te ya da adına dokununca bugünkü yoldan (`ilYeriEklemeMekani`,
+// ortak hafif önbellek: satır başına en çok 1 `places-light`) çözülür.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Foto } from '@/components/ui/Foto';
@@ -21,8 +23,10 @@ import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { v40Gorunumu } from '@/features/yerler/haritaV40';
 import { SUZGEC_SIRASI, type IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import type { Mekan, Seyahat } from '@/lib/tipler';
 import { minDokunma, yazi } from '@/theme';
+import { GORUNMEZ } from '@/ui/Iskelet';
 
 /** Kanvas renkleri (`Kur_v52_KendimOneriler`). */
 export const TM = {
@@ -63,9 +67,11 @@ type Props = {
   listeHazir?: boolean;
   /** "Planı kur" sürerken seçim değişmez. */
   kilitli?: boolean;
+  /** Mekan paneli açık mı. Açılıp kapanması süren konum çözümünü geçersiz kılar (geç dönen sonuç paneli ezmez, kapatılanı açmaz). */
+  panelAcik?: boolean;
 };
 
-export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, onAc, listeHazir = true, kilitli = false }: Props) {
+export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, onAc, listeHazir = true, kilitli = false, panelAcik = false }: Props) {
   // #846 KK6 · #1546: kimliksiz satır seçilemez, listede ve sayılarda yok (Nereye'deki "İl · N öneri" ile aynı sayı).
   const yerler = useMemo(() => hepsi.filter((y) => !!y.place_id), [hepsi]);
   const [sekme, setSekme] = useState<IlSekmesi>(null);
@@ -122,8 +128,60 @@ export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, o
     }
   };
 
+  // #1605 (#1151 KK2–KK4 · #1360): adına dokunuş mekan panelini açar. Konumlu satır hemen açılır (istek yok); konumu boş satırın
+  // konumu "Seç" ile aynı yoldan (`ilYeriEklemeMekani`, ortak önbellek) çözülür, sürerken "Seç"in çarkı ve bir kez "Açılıyor"
+  // duyurusu. Aynı satırın çözümü sürerken ikinci dokunuş yok sayılır (ortak kilit). Çözülemezse "Açılamadı. Tekrar dene."
+  // Her açma isteği ve panelin açılıp kapanması sırayı artırır: geç çözülen satır bu arada açılan başka paneli ezmez.
+  const [acilan, setAcilan] = useState<string | null>(null);
+  const panelIstegi = useRef(0);
+  useEffect(() => {
+    panelIstegi.current += 1;
+  }, [panelAcik]);
+  const panelAc = async (y: IlYeri) => {
+    const hazir = ilYeriMekani(y, null);
+    if (hazir) {
+      panelIstegi.current += 1;
+      return onAc(hazir);
+    }
+    const id = y.place_id;
+    if (!id || kilit.current.has(id)) return;
+    const istek = (panelIstegi.current += 1);
+    kilit.current.add(id);
+    onHata(null);
+    setMesgul((o) => new Set(o).add(id));
+    setAcilan(id);
+    try {
+      const m = await ilYeriEklemeMekani(y);
+      if (!acik.current) return;
+      // Öz-inceleme: geride kalan isteğin sonucu (panel ya da hata) bu arada açılan paneli ezmez.
+      if (panelIstegi.current !== istek) return;
+      if (m) onAc(m);
+      else onHata(t('sihirbaz.onerilenler.acHata'));
+    } catch (e) {
+      if (acik.current && panelIstegi.current === istek) onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.acHata'));
+    } finally {
+      kilit.current.delete(id);
+      if (acik.current) {
+        setMesgul((o) => {
+          const n = new Set(o);
+          n.delete(id);
+          return n;
+        });
+        setAcilan((o) => (o === id ? null : o));
+      }
+    }
+  };
+  const duyuru = acilan ? t('kesfet.v24.satirAciliyor') : null;
+  useOlayDuyurusu(duyuru, acilan);
+
   return (
     <View style={s.kap}>
+      {/* #1605: web'de "Açılıyor" görünmez canlı bölgeden okunur (native'de `useOlayDuyurusu`). */}
+      {Platform.OS === 'web' ? (
+        <Text testID="tm-duyuru" style={GORUNMEZ} {...webCanliBolge}>
+          {duyuru ?? ''}
+        </Text>
+      ) : null}
       <View style={s.sekmeSatiri}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.sekmeler} accessibilityRole="tablist">
           {sekmeler.map((x) => {
@@ -152,7 +210,6 @@ export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, o
         contentContainerStyle={s.liste}
         renderItem={({ item }) => {
           const secildi = !!item.place_id && havuzIle.has(item.place_id);
-          const hazir = ilYeriMekani(item, null);
           return (
             <TmSatiri
               yer={item}
@@ -160,7 +217,7 @@ export function AdimTripmateOnerileri({ seyahat, yerler: hepsi, havuz, onHata, o
               mesgul={!!item.place_id && mesgul.has(item.place_id)}
               pasif={!listeHazir || kilitli}
               onSec={item.place_id ? () => void degistir(item) : undefined}
-              onAc={hazir ? () => onAc(hazir) : undefined}
+              onAc={item.place_id ? () => void panelAc(item) : undefined}
             />
           );
         }}
@@ -175,7 +232,14 @@ function TmSatiri({ yer, secildi, mesgul, pasif, onSec, onAc }: { yer: IlYeri; s
   const alt = ilYeriAltSatiri(yer);
   return (
     <View style={s.satir} testID={`tm-satir-${yer.id}`}>
-      <Pressable accessibilityRole={onAc ? 'button' : undefined} accessibilityLabel={`${yer.ad}, ${alt}`} disabled={!onAc} onPress={onAc} style={s.satirSol}>
+      <Pressable
+        accessibilityRole={onAc ? 'button' : undefined}
+        accessibilityLabel={`${yer.ad}, ${alt}`}
+        accessibilityState={onAc ? { busy: mesgul } : undefined}
+        disabled={!onAc}
+        onPress={onAc}
+        style={s.satirSol}
+        testID={`tm-ac-${yer.id}`}>
         <View style={[s.kutu, !foto && { backgroundColor: gorunum.renk }]}>
           {foto ? (
             <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />

@@ -336,7 +336,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 
-  it('boş gün detayı (gun parametresi): "{gün} henüz boş" ve açıklama, + Durak ekle; ⋯ Günü sil → seçili boş günün menüsü', async () => {
+  it('boş gün detayı (gun parametresi): "{gün} henüz boş" ve açıklama, + Durak ekle; ⋯ Günü kaldır → seçili boş günün menüsü', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     mockParametreler = { gun: '3' };
@@ -348,10 +348,10 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(getByText(t('planV13.durakEkle'))).toBeTruthy();
     await sakinles(qc);
 
-    // ⋯ (genel bakış) → en altta "Günü sil" → #905 gün menüsü; seçili gün (boş 3. gün): "0 durak", açıklamada durak cümlesi yok.
+    // ⋯ (genel bakış) → en altta "Günü kaldır" → #905 gün menüsü; seçili gün (boş 3. gün): "0 durak", açıklamada durak cümlesi yok.
     fireEvent.press(getByLabelText(t('planV13.geri')));
     fireEvent.press(getByLabelText(t('plan.diger')));
-    fireEvent.press(getByText(t('gunler.gunuSil')));
+    fireEvent.press(getByText(t('gunler.gunuKaldir')));
     // #570 KK8: iOS'ta onay, ⋯ Modal'ı kapandıktan sonra (`onDismiss`) açılır; jest'in Modal'ı onDismiss'i kendisi çağırmaz.
     if (Platform.OS === 'ios') {
       act(() => {
@@ -823,7 +823,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(queryByText(t('gunMenusu.kaldirildi', { n: 2 }))).toBeNull();
     // İkinci kaldırma: bant 5 sn sonra kendiliğinden kapanır.
     fireEvent.press(getByLabelText(t('plan.diger')));
-    fireEvent.press(getByText(t('gunler.gunuSil')));
+    fireEvent.press(getByText(t('gunler.gunuKaldir')));
     await waitFor(() => getByText(t('gunMenusu.kaldir')), { timeout: 2000 });
     fireEvent.press(getByText(t('gunMenusu.kaldir')));
     await waitFor(() => getByText(/\. gün kaldırıldı$/));
@@ -876,31 +876,31 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     return f;
   };
 
-  it('#905 · #570 KK4: tek günlük gezide ⋯ "Günü sil" pasif, ipucu "Tek gün kaldırılamaz."; dokununca gün menüsü açılmaz', async () => {
+  it('#905 · #570 KK4: tek günlük gezide ⋯ "Günü kaldır" pasif, ipucu "Tek gün kaldırılamaz."; dokununca gün menüsü açılmaz', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     const { getByText, getByLabelText, queryByText, qc } = ciz();
     await waitFor(() => getByLabelText(t('plan.diger')));
     await sakinles(qc);
     fireEvent.press(getByLabelText(t('plan.diger')));
-    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    const satirEl = getByText(t('gunler.gunuKaldir')).parent!.parent!;
     expect(satirEl.props.accessibilityState).toMatchObject({ disabled: true });
     expect(satirEl.props.accessibilityHint).toBe(t('gunler.sonGun'));
     expect(t('gunler.sonGun')).toBe('Tek gün kaldırılamaz.');
-    fireEvent.press(getByText(t('gunler.gunuSil')));
+    fireEvent.press(getByText(t('gunler.gunuKaldir')));
     await new Promise((c) => setTimeout(c, 700));
     expect(queryByText(t('gunMenusu.kaldir'))).toBeNull();
     await sakinles(qc);
   });
 
-  it('#905: çok günlü gezide ⋯ "Günü sil" etkin (ipucu yok)', async () => {
+  it('#905: çok günlü gezide ⋯ "Günü kaldır" etkin (ipucu yok)', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     const { getByText, getByLabelText, qc } = ciz();
     await waitFor(() => getByLabelText(t('plan.diger')));
     await sakinles(qc);
     fireEvent.press(getByLabelText(t('plan.diger')));
-    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    const satirEl = getByText(t('gunler.gunuKaldir')).parent!.parent!;
     expect(satirEl.props.accessibilityState?.disabled).toBeFalsy();
     expect(satirEl.props.accessibilityHint).toBeUndefined();
   });

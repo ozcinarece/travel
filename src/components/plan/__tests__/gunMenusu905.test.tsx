@@ -39,7 +39,7 @@ describe('#905 gün menüsü', () => {
   it('KK1: açıklama kanvastaki cümle; durak yoksa durak cümlesi yok; tek günde neden', () => {
     expect(gunMenusuAciklamasi(4, 3)).toBe('Kaldırınca 4 durak listene döner; gezi 2 güne iner. 5 saniye içinde geri alabilirsin.');
     expect(gunMenusuAciklamasi(0, 3)).toBe('Kaldırınca gezi 2 güne iner. 5 saniye içinde geri alabilirsin.');
-    expect(gunMenusuAciklamasi(2, 1)).toBe(t('gunMenusu.tekGun'));
+    expect(gunMenusuAciklamasi(2, 1)).toBe(t('gunler.sonGun'));
   });
 
   it('KK3 · KK4: bant metinleri ve 5 sn', () => {
@@ -65,7 +65,7 @@ describe('#905 gün menüsü', () => {
 
   it('KK2: 1 günlük gezide "Bu günü kaldır" pasif (dokunulmaz, devre dışı okunur, sebebi ipucunda)', () => {
     const { getByLabelText, getAllByRole, p } = ciz({ kaldirPasif: true, aciklama: gunMenusuAciklamasi(4, 1) });
-    const dugme = getAllByRole('button').find((b) => b.props.accessibilityHint === t('gunMenusu.tekGun'))!;
+    const dugme = getAllByRole('button').find((b) => b.props.accessibilityHint === t('gunler.sonGun'))!;
     expect(dugme.props.accessibilityState).toEqual({ disabled: true });
     fireEvent.press(dugme);
     expect(p.onKaldir).not.toHaveBeenCalled();

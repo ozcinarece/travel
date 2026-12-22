@@ -4,7 +4,7 @@
 // yenileme, silindi bildirimi) burada da sınanır.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { ScrollView, StyleSheet, TextInput } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput } from 'react-native';
 
 import { KESFET_KART_YERI } from '@/components/anasayfa/KesfetIskeleti';
 import { acilisKarariniKapat } from '@/lib/acilis';
@@ -570,12 +570,31 @@ describe('#569 KK8 raflar', () => {
     expect(e.queryByRole('tab')).toBeNull();
   });
 
-  it('bölümler gelene kadar raf alanında gösterge', async () => {
+  it('#1018 KK2: içerik çizildikten sonra bölümler hâlâ bekleniyorsa (isPending) raf alanında eski gösterge değil raf iskeleti', async () => {
     mockAkis.data = [gezi('g1', ['lezzet']), gezi('g2', ['lezzet']), gezi('g3', ['lezzet'])];
     mockBolumlerBekliyor = true;
     const e = render(<AnaSayfa />);
-    await waitFor(() => expect(e.getByLabelText('Geziler yükleniyor')).toBeTruthy());
+    await waitFor(() => expect(e.getByTestId('kesfet-iskelet-raflar', { includeHiddenElements: true })).toBeTruthy());
+    expect(e.UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
     expect(e.queryByText('Lezzet için')).toBeNull();
+    mockBolumlerBekliyor = false;
+    e.rerender(<AnaSayfa />);
+    await waitFor(() => expect(e.getByText('Lezzet için')).toBeTruthy());
+    expect(e.queryByTestId('kesfet-iskelet-raflar', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('#1018 KK2: çevrimdışı bekletilen akış (fetchStatus paused, veri yok) raf iskeletinde beklemez; mevcut ağ satırı', async () => {
+    mockAkis.data = undefined;
+    mockAkis.isPending = true;
+    (mockAkis as { fetchStatus?: string }).fetchStatus = 'paused';
+    try {
+      const e = render(<AnaSayfa />);
+      await waitFor(() => expect(e.getByText('Bağlanamadık')).toBeTruthy());
+      expect(e.queryByTestId('kesfet-iskelet-raflar', { includeHiddenElements: true })).toBeNull();
+      expect(e.UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
+    } finally {
+      delete (mockAkis as { fetchStatus?: string }).fetchStatus;
+    }
   });
 });
 

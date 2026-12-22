@@ -91,8 +91,11 @@ export function geziOlusturParametreleri(sehirler: Sehir[] | undefined, { plaka,
   return p;
 }
 
-/** `ilkSekme` (#898 KK1): ekran bu sekmeyle açılır (alttaki açık profil değişmez). */
-export function ProfilV12({ kisi, ilkSekme }: { kisi: string; ilkSekme?: ProfilSekmesi | null }) {
+/**
+ * `ilkSekme` (#898 KK1): ekran bu sekmeyle açılır (alttaki açık profil değişmez). `itilen` (#957 KK2): ekran yığına itilen
+ * `/kisi/[id]`; kendi profiliyse son sekme kaydını okumaz, yazmaz.
+ */
+export function ProfilV12({ kisi, ilkSekme, itilen = false }: { kisi: string; ilkSekme?: ProfilSekmesi | null; itilen?: boolean }) {
   const ozet = useProfilOzeti(kisi);
   const kenar = useSafeAreaInsets();
   // Hata ya da çevrimdışıyken de kendi profilinde "Düzenle" (Ayarlar, Çıkış, Hesabı sil) kalır.
@@ -116,7 +119,7 @@ export function ProfilV12({ kisi, ilkSekme }: { kisi: string; ilkSekme?: ProfilS
       </View>
     );
   }
-  return <ProfilIcerigi o={ozet.data} ilkSekme={ilkSekme} />;
+  return <ProfilIcerigi o={ozet.data} ilkSekme={ilkSekme} itilen={itilen} />;
 }
 
 // #624 KK4: yığında önceki ekran varsa ona; yoksa (bağlantıyla ya da yeniden başlatmayla doğrudan profilde açılış) Keşfet'e.
@@ -160,7 +163,7 @@ function SekmeCubugu({ sekmeler, secili, onSec, baslik }: { sekmeler: readonly P
   );
 }
 
-function ProfilIcerigi({ o, ilkSekme }: { o: ProfilOzeti; ilkSekme?: ProfilSekmesi | null }) {
+function ProfilIcerigi({ o, ilkSekme, itilen }: { o: ProfilOzeti; ilkSekme?: ProfilSekmesi | null; itilen: boolean }) {
   const kenar = useSafeAreaInsets();
   const sehirler = useSehirler();
   const istekDegistir = useIstekDegistir(o.id);
@@ -168,7 +171,7 @@ function ProfilIcerigi({ o, ilkSekme }: { o: ProfilOzeti; ilkSekme?: ProfilSekme
   const cevrimdisi = useCevrimdisi();
   // KK1: Çantam (N) yalnız kendi profilinde; sayı eşya listesinden (Çantam sekmesiyle aynı önbellek).
   const esyalar = useEsyalar(o.kendi);
-  const sekmeDurumu = useProfilSekmesi(o.kendi ? o.id : null, o.kendi ? ilkSekme : null);
+  const sekmeDurumu = useProfilSekmesi(o.kendi ? o.id : null, o.kendi ? ilkSekme : null, o.kendi && itilen);
   // #869 madde 2 (kanvas `Profil_v41_BosHaller` B): gezi yokken de Geziler sekmesi görünür (boş hal `GezilerSekmesi`nde). Arkadaş
   // haritasını kapattıysa (`me`) sunucu gezileri boş döner: sekme gizli kalır, tek sekmeyle v12'deki gibi yalnız başlık (ve
   // "{Ad} ile gezi planla") görünür, sekme satırı ve gövde yok.
