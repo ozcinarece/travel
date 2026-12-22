@@ -8614,19 +8614,21 @@ begin
   yeni := public.canta_ortaga_gec((select id from public.canta_maddeleri where ad = 'Termos'));
   assert not exists (select 1 from public.canta_maddeleri where kapsam = 'kisisel' and ad = 'Termos'), '#869 KK8: kişisel satır silinir';
   assert (select kapsam from public.canta_maddeleri where id = yeni) = 'ortak', '#869 KK8: ortak satır';
-  assert (select getiren_id from public.canta_maddeleri where id = yeni) = auth.uid(), '#869 KK8: getiren = ben';
-  assert (select cantada from public.canta_maddeleri where id = yeni), '#869 KK8: çantada işareti korunur (getiren aynı kişi)';
+  -- #1614 KK5: ortak listeye BOŞTA taşınır (getiren yok); "bavulda" işareti taşınmaz.
+  assert (select getiren_id from public.canta_maddeleri where id = yeni) is null, '#1614 KK5: getiren boş (boşta)';
+  assert not (select cantada from public.canta_maddeleri where id = yeni), '#1614 KK5: boşta eşya bavulda sayılmaz';
   assert (select kategori from public.canta_maddeleri where id = yeni) = 'kamp_ekipmani', '#869 KK8: öntanımlı kategori korunur';
   yeni := public.canta_ortaga_gec((select id from public.canta_maddeleri where ad = 'Tripod'));
   assert (select kategori = 'diger' and kategori_id is null and not cantada from public.canta_maddeleri where id = yeni), '#869 KK8: özel kategori ortakta Diğer olur (adı görünmez)';
 end $$;
--- Üye ortak maddeyi görür, getireni benim; "çantada"yı yalnız ben değiştiririm.
+-- Üye ortak maddeyi boşta görür ve "Ben getiririm" diyebilir (#1614 KK5).
 select pg_temp.as_user(:V2);
 do $$ begin
-  assert (select getiren_id from public.canta_maddeleri where ad = 'Termos') = '86900000-0000-4000-8000-000000000001', '#869 KK8: üye ortağa geçeni görür';
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Termos') is null, '#1614 KK5: üye ortağa geçeni boşta görür';
   assert (select count(*) from public.canta_maddeleri where trip_id = current_setting('test.v_trip')::uuid and kapsam = 'kisisel') = 0, '#869: üye kişisel maddeyi görmez';
 end $$;
-select pg_temp.hata_bekle($$update public.canta_maddeleri set cantada = false where ad = 'Termos'$$, '42501');
+-- Boşta eşyayı getiren olmadan kimse "bavulda" işaretleyemez.
+select pg_temp.hata_bekle($$update public.canta_maddeleri set cantada = true where ad = 'Termos'$$, '42501');
 -- Silinmiş (geçirilmiş) madde ikinci kez geçirilmez.
 select pg_temp.as_user(:V1);
 select pg_temp.hata_bekle(format($$select public.canta_ortaga_gec(%L)$$, :'v_tripod'), 'P0002');

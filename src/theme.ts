@@ -492,6 +492,37 @@ export const yolV15 = {
 } as const;
 
 /** #800 (UX önerileri kanvası `Canta_v20_Listem` · `Canta_v20_EsyaEkle` · `Canta_v20_Aktar` · `Canta_v20_Benim`): Çanta. */
+/**
+ * #1614 Bavul v55 (UX önerileri kanvası r58 `Bavul_v55_*`): bavul ekranı, "+ Eşya ekle" sayfası ve satır menüsünün renkleri
+ * (kanvastan birebir).
+ */
+export const bavulV55 = {
+  /** İkincil metin: alt satır, grup başlığı ve sayısı, bavuldaki eşyanın üstü çizili adı. */
+  ikincil: '#5B6178',
+  /** Soluk: "Eşya ekle" girişinin ve arama kutusunun yazısı, ⋯ simgesi. */
+  soluk: '#8A91A3',
+  /** Satır ve kutu çizgisi, tutamaç. */
+  cizgi: '#E4E7EE',
+  /** Boş yuvarlak ve boş seçim kutusunun kenarı. */
+  bosKenar: '#C9CEDA',
+  /** İki bölümlü seçicinin ve menü simgesi dairesinin zemini. */
+  seciciZemin: '#F6F7FA',
+  /** Az önce taşınan ya da menüsü açık satırın krem vurgusu. */
+  krem: '#FFF4EB',
+  /** "“X” yeni eşya" kutusunun zemini. */
+  yeniZemin: '#FFFAF5',
+  /** "Ben getiririm" yazısı (Mandalina çerçeve içinde). */
+  benGetiririm: '#8A3D00',
+  /** Getirilenlerde "bavulunda" onayı. */
+  yesil: '#1F7A4A',
+  /** "Bu geziden çıkar". */
+  tehlike: '#B42318',
+  /** Bildirimdeki "Geri al". */
+  bildirimEylem: '#FFB27A',
+  /** Sayfa perdesi (Lacivert %35). */
+  perde: 'rgba(14,20,48,0.35)',
+} as const;
+
 export const cantaV20 = {
   /** İkincil metin: sayılar, grup başlığı, "Her gezi", etiket hapının yazısı, işaretli maddenin üstü çizili adı. */
   ikincil: '#5B6178',

@@ -21,6 +21,7 @@ jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/features/seyahatler/baglam', () => ({ useSeyahatId: () => 's1' }));
 jest.mock('@/features/sohbet/sorgular', () => ({ useOkunmamis: () => ({ data: 0 }) }));
+jest.mock('@/features/canta/sorgular', () => ({ useUstlenilmediSayisi: () => ({ data: 0 }) }));
 jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: jest.fn() }));
 const yer = (no: number, ad: string, lat: number, lng: number, ilce: string, kategori: string): HaritaListeYeri =>
   ({ place_id: `p${no}`, ad, no, lat, lng, ilce, kategori, kategoriAdi: kategori }) as HaritaListeYeri;

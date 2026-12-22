@@ -13,7 +13,7 @@ import type { Seyahat } from '@/lib/tipler';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), dismissTo: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() } }));
 
 const SEYAHAT = { id: 't1', name: 'Bolu hafta sonu', city_label: 'Bolu', tz: 'Europe/Istanbul', start_date: null, end_date: null } as unknown as Seyahat;
 
@@ -57,20 +57,20 @@ describe('#1037 GeziMenusu', () => {
       jest.advanceTimersByTime(5_000);
     });
     expect(commit).toBe(oturdu);
-    expect(screen.getByRole('button', { name: 'Çanta' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bavul' })).toBeTruthy();
   });
 
-  it('"Çanta" dokunuşu önce menüyü kapatır, sonra Çanta sayfasını açar (tek kez)', () => {
+  it('#1614 "Bavul" dokunuşu önce menüyü kapatır, sonra Bavul sekmesine geçer (tek kez)', () => {
     const sira: string[] = [];
     const onKapat = jest.fn(() => sira.push('kapat'));
-    jest.mocked(router.push).mockImplementation(() => {
-      sira.push('push');
+    jest.mocked(router.navigate).mockImplementation(() => {
+      sira.push('navigate');
     });
     ciz(onKapat);
-    fireEvent.press(screen.getByRole('button', { name: 'Çanta' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Bavul' }));
     expect(onKapat).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/canta', params: { id: 't1' } });
-    expect(sira).toEqual(['kapat', 'push']);
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/bavul', params: { id: 't1' } });
+    expect(sira).toEqual(['kapat', 'navigate']);
   });
 });
