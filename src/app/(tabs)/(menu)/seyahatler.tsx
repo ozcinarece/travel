@@ -97,10 +97,14 @@ export default function GezilerimEkrani() {
   const bos = !!liste && bosMu(bolumler);
   // #1000 KK2: davetler ve geziler birlikte beklenir; davet kartı sonradan gelip içeriği itmez. Kapaklar (`sehirler`) beklenmez:
   // fotoğraf kendi bloğunun üstünde solarak gelir (inceleme 2 · 1). Gezi listesi gelmeden (hata da yokken) ekran çizilemez:
-  // çevrimdışı bekletilen sorgu `isLoading` değildir ama bu sürede de iskelet (boş ekran değil). Hesapsız oturumda liste boş.
-  const iskelet = useIskelet(veriBekleniyor({ data: liste, isError: seyahatler.isError }) || sorgularBekleniyor(seyahatler, davet.yukleniyor));
+  // iskelet. Hesapsız oturumda liste boş.
+  // #1018 KK1: soğuk açılışta ağ yoksa sorgu bekletilir (`fetchStatus: 'paused'`) ve liste hiç gelmez: sonsuz iskelet yerine
+  // hata satırının yerinde çevrimdışı metni ("Bağlantı yok. Bağlanınca tekrar dene.") + Tekrar dene; bağlantı gelince sorgu
+  // kendiliğinden sürer ve liste solarak gelir.
+  const cevrimdisiBos = !liste && !seyahatler.isError && seyahatler.fetchStatus === 'paused';
+  const iskelet = useIskelet(!cevrimdisiBos && (veriBekleniyor({ data: liste, isError: seyahatler.isError }) || sorgularBekleniyor(seyahatler, davet.yukleniyor)));
   // İçerikten sonra liste yeniden boşalırsa (ör. sorgu anahtarı sıfırlandı) çizilen iskelet de beklemedir: nabız ve `aria-busy`.
-  const yenidenBekliyor = iskelet.evre === 'icerik' && !liste && !seyahatler.isError;
+  const yenidenBekliyor = iskelet.evre === 'icerik' && !liste && !seyahatler.isError && !cevrimdisiBos;
   const davetler = davetleriBol(davet.davetler);
 
   const yeni = () => router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
@@ -150,10 +154,11 @@ export default function GezilerimEkrani() {
               {davetler.fazla ? <TumDavetlerBag onPress={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'davetler' } })} /> : null}
 
               {!liste ? (
-                seyahatler.isError ? (
+                seyahatler.isError || cevrimdisiBos ? (
                   // #405 inceleme 2: veri yokken boş başlık "seyahatlerim silindi" sanılmasın; #388 kalıbı, ham hata gösterilmez.
-                  <View style={s.hata}>
-                    <Text style={s.hataMetin}>{t('seyahatlerim.hata')}</Text>
+                  // #1018 KK1: çevrimdışı bekletilen ilk yüklemede aynı satır, bağlantı metniyle.
+                  <View style={s.hata} testID={cevrimdisiBos ? 'gezilerim-cevrimdisi' : undefined}>
+                    <Text style={s.hataMetin}>{t(cevrimdisiBos ? 'seyahatlerim.cevrimdisi' : 'seyahatlerim.hata')}</Text>
                     <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
                   </View>
                 ) : (

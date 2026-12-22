@@ -236,7 +236,12 @@ export default function AnaSayfa() {
   const icerikte = iskelet.evre === 'icerik';
   const profilIskelette = useBolumIskelette(iskelet, profilBekliyor);
   const kartIskelette = useBolumIskelette(iskelet, kartBekliyor);
-  const rafIskelette = useBolumIskelette(iskelet, rafBekliyor);
+  // #1018 KK2: içerik çizildikten sonra akış ya da bölümler hâlâ ilk veriyi bekliyorsa raflar eski dönen gösterge yerine kendi
+  // iskeletinde kalır. Çevrimdışı bekletilen sorgu (`fetchStatus: 'paused'`, KK1 ile aynı kural) iskelette beklemez: akış verisi
+  // yoksa raf alanında mevcut ağ hatası satırı.
+  const yuklemede = (q: { isPending: boolean; fetchStatus?: string }) => q.isPending && q.fetchStatus !== 'paused';
+  const akisCevrimdisi = !akis.data && akis.isPending && akis.fetchStatus === 'paused';
+  const rafIskelette = useBolumIskelette(iskelet, rafBekliyor) || (icerikte && (yuklemede(akis) || yuklemede(bolumler)));
   // #1000 KK5: ekran beklemeyle açıldıysa (boş yer ya da iskelet çizildi) kart yeri içerikte de en az iskeletinki kadar
   // (`KESFET_KART_YERI`, 214): hata satırı kısa kalıp arama alanını yukarı çekmesin. Ürün cevabı 4: sayfa noktalarının yeri
   // tutulmaz (birden çok kartta içerik 16 pt uzun). Veriyle açılan ekranda (önbellek) kart yeri yalnız içerik kadar.
@@ -448,9 +453,7 @@ export default function AnaSayfa() {
                   <ArkadasRotalari paylasimlar={arkadasPaylasimlari} onTumu={() => router.navigate('/(tabs)/arkadaslar')} sehirKapaklari={sehirler.data} />
                 </View>
               ) : null}
-              {akis.isPending || bolumler.isPending ? (
-                <ActivityIndicator color={renk.ana} style={s.yukleniyor} accessibilityLabel={t('anasayfa.v5.yukleniyor')} />
-              ) : akis.isError && !akis.data ? (
+              {(akis.isError || akisCevrimdisi) && !akis.data ? (
                 <View style={[s.kenar, s.hata]}>
                   <Text accessibilityRole="header" style={s.hataBaslik}>
                     {t('kesfetAkisi.agBaslik')}
@@ -559,7 +562,6 @@ const s = StyleSheet.create({
   // KK8: ilk raf aramanın altından 18, sonrakiler 14.
   ilkRaf: { paddingTop: 18 },
   sonrakiRaf: { paddingTop: 14 },
-  yukleniyor: { marginTop: 24 },
   hata: { gap: 14, paddingTop: 20 },
   hataBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
   hataMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 20, color: anaV5.ikincil },

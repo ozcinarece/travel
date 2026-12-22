@@ -326,19 +326,24 @@ describe('ekran', () => {
     expect(mockYenile).toHaveBeenCalledTimes(1);
   });
 
-  it('#1000: çevrimdışı bekletilen sorgu (fetchStatus paused) — veri yok, hata yok: boş ekran değil iskelet (aria-busy); veri gelince içerik', async () => {
+  it('#1018 KK1 (#1000): çevrimdışı bekletilen sorgu (fetchStatus paused) — veri yok, hata yok: sonsuz iskelet değil bağlantı satırı + Tekrar dene; veri gelince içerik', async () => {
     mockSorgu = { data: undefined, isError: false, isFetching: false, isLoading: false, fetchStatus: 'paused' };
     const e = ciz();
-    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(true);
-    await waitFor(() => expect(e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeTruthy());
-    expect(e.queryByTestId('gezilerim-icerik')).toBeNull();
+    expect(e.getByTestId('gezilerim-cevrimdisi')).toBeTruthy();
+    expect(e.getByText('Bağlantı yok. Bağlanınca tekrar dene.')).toBeTruthy();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(false);
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    expect(e.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
+    const once = mockYenile.mock.calls.length;
+    fireEvent.press(e.getByRole('button', { name: 'Tekrar dene' }));
+    expect(mockYenile.mock.calls.length).toBe(once + 1);
     mockSorgu = { data: [seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08')] };
     e.rerender(
       <QueryClientProvider client={istemci!}>
         <GezilerimEkrani />
       </QueryClientProvider>,
     );
-    expect(e.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
+    expect(e.queryByTestId('gezilerim-cevrimdisi')).toBeNull();
     expect(e.getByText('Yaklaşan')).toBeTruthy();
   });
 

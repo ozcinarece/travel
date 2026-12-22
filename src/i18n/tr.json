@@ -85,6 +85,7 @@
     "bosSonra": " ile ilkini başlat.",
     "yukleniyor": "Seyahatler yükleniyor",
     "hata": "Seyahatler yüklenemedi.",
+    "cevrimdisi": "Bağlantı yok. Bağlanınca tekrar dene.",
     "tekrarDene": "Tekrar dene",
     "gezide": "Gezide · {n}. gün",
     "gun": "{n} gün",
@@ -823,6 +824,7 @@
     }
   },
   "gunMenusu": {
+    "eylem": "Gün menüsü",
     "durakSayisi": "{n} durak",
     "duraklariTasi": "Durakları başka güne taşı",
     "duraklariTasiIpucu": "Bu günde durak yok.",
@@ -830,10 +832,10 @@
     "kaldir": "Bu günü kaldır",
     "aciklama": "Kaldırınca {n} durak listene döner; gezi {m} güne iner. 5 saniye içinde geri alabilirsin.",
     "aciklamaBos": "Kaldırınca gezi {m} güne iner. 5 saniye içinde geri alabilirsin.",
-    "tekGun": "Gezide tek gün var; bu gün kaldırılamaz.",
     "kaldirildi": "{n}. gün kaldırıldı",
     "eklendi": "{n}. gün eklendi",
-    "hedefGun": "Hangi güne?"
+    "hedefGun": "Hangi güne?",
+    "geriAlinamaz": "Bu değişiklik artık geri alınamaz."
   },
   "gunler": {
     "baslik": "Günlere dağıt",
@@ -864,7 +866,7 @@
     "taksi": "{sure} araba",
     "durakYokKart": "durak yok",
     "bosKisa": "boş",
-    "gunuSil": "Günü kaldır",
+    "gunuKaldir": "Günü kaldır",
     "sonGun": "Tek gün kaldırılamaz."
   },
   "program": {
@@ -1326,7 +1328,6 @@
       },
       "bosBaslik": "Henüz hazır gezi yok",
       "bosMetin": "Kendi seyahatini kurabilirsin.",
-      "yukleniyor": "Geziler yükleniyor",
       "artiSeyahat": "+ Seyahat"
     },
     "v6": {

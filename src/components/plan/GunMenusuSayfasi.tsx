@@ -77,7 +77,7 @@ export function GunMenusuSayfasi(p: Props) {
               ipucu={tasiIpucu(p)}
               onPress={p.onTasi}
             />
-            <Satir ikon="cop" metin={t('gunMenusu.kaldir')} tehlike pasif={p.kaldirPasif} ipucu={p.kaldirPasif ? t('gunMenusu.tekGun') : undefined} onPress={p.onKaldir} />
+            <Satir ikon="cop" metin={t('gunMenusu.kaldir')} tehlike pasif={p.kaldirPasif} ipucu={p.kaldirPasif ? t('gunler.sonGun') : undefined} onPress={p.onKaldir} />
             <Text style={s.aciklama}>{p.aciklama}</Text>
           </CekilenSayfa>
         </View>
