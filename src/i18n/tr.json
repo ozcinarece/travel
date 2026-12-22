@@ -2638,7 +2638,8 @@
       "kimse": "Kimse getirmesin (üstlenilmedi)",
       "verildi": "{kisiye} verildi",
       "sanaVerildi": "Sana verildi",
-      "birakildi": "{ad} artık üstlenilmedi"
+      "birakildi": "{ad} artık üstlenilmedi",
+      "ayrilanBosaldi": "Getiren gezide değil, {ad} artık kimsede değil"
     }
   },
   "ada": {
