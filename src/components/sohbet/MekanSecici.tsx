@@ -74,7 +74,7 @@ function Icerik({ merkez, mekanlar, ad, foto, onSec, baslik, acik }: Omit<Props,
               </View>
             </Pressable>
           ))}
-          {oneriler.isFetching ? <Text style={s.alt}>{t('genel.yukleniyor')}</Text> : null}
+          {(oneriler.isFetching && !oneriler.isPlaceholderData) ? <Text style={s.alt}>{t('genel.yukleniyor')}</Text> : null}
         </View>
       ) : (
         <View style={{ gap: 4 }}>

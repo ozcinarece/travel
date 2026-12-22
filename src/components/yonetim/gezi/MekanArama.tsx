@@ -158,7 +158,7 @@ export function MekanArama({
           accessibilityLabel={etiket}
           style={s.girdi}
         />
-        {mesgul || oneriler.isFetching || cozum.isFetching ? <ActivityIndicator size="small" color={yRenk.ikincil} /> : null}
+        {mesgul || (oneriler.isFetching && !oneriler.isPlaceholderData) || cozum.isFetching ? <ActivityIndicator size="small" color={yRenk.ikincil} /> : null}
       </View>
       {hata ? <Text style={s.hata}>{ty('gezi.araHata')}</Text> : null}
       {seciliSatir ? (

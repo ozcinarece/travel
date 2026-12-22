@@ -236,7 +236,7 @@ const DUZENLE = { gun: '1', duzenle: '1' };
 const bekle = () => act(async () => new Promise<void>((r) => setTimeout(r, 0)));
 
 describe('#1206: otomatik sıra yazımı ekranda', () => {
-  it('KK2: RPC hata verir → bant görünür, sıra eski, aynı sıra ikinci kez gitmez; başarılı yazım → bant kalkar, "neden bu gün" görünür', async () => {
+  it('KK2: RPC hata verir → bant görünür, sıra eski, aynı sıra ikinci kez gitmez; sıra hedefteyse bant kalkar; sonraki yazım başarılı, "neden bu gün" görünür', async () => {
     sahteSifirla(fikstur(false), {});
     gerekceYaz();
     mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
@@ -254,21 +254,27 @@ describe('#1206: otomatik sıra yazımı ekranda', () => {
     await bekle();
     expect(mockSira.cagrilar).toHaveLength(1);
 
-    // Sonraki değişiklik (park atlanır, sonra geri alınır) aynı ekranda yeniden dener; bu kez başarılı: bant kalkar, sıra yeni.
+    // Sonraki değişiklik (park atlanır, sonra geri alınır) aynı ekranda yeniden dener; bu kez başarılı, sıra yeni.
     const parkAtlandi = (v: boolean) =>
       act(async () => {
         sahte.tablolar.stops = (sahte.tablolar.stops as { id: string; skipped: boolean }[]).map((d) => (d.id === 'd2' ? { ...d, skipped: v } : d));
         await r.qc.invalidateQueries({ queryKey: ['duraklar', 't1'] });
       });
     await parkAtlandi(true);
-    await bekle();
+    // #1557 KK3: tek `setTimeout(0)` beklemesi yerine sorgular durulana kadar beklenir (#1555'in CI'ında bu adım bir kez düştü).
+    // Eski iddia ("bant görünür") yalnız durak sorgusu yenilenmeden önce doğruydu ve yarışa bağlıydı: park atlanınca kalan iki
+    // durağın sırası (müze → kafe) zaten hedefte, bant açıkken çalışan efekt bandı kaldırır (#1241 KK1, #1246 KK1). Sıra yine
+    // ikinci kez gönderilmez.
+    await waitFor(() => expect(r.qc.isFetching()).toBe(0));
+    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0));
     expect(mockSira.cagrilar).toHaveLength(1);
-    expect(r.getAllByText(t('program.siraHata')).length).toBeGreaterThan(0);
     mockSira.hata = null;
     await parkAtlandi(false);
     await waitFor(() => expect(mockSira.cagrilar).toHaveLength(2));
     expect(mockSira.cagrilar[1].map((u) => u.id)).toEqual(['d1', 'd3', 'd2']);
-    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0));
+    // Başarılı yazımın bandı kaldırması #1227 KK2 testinde; burada yazımın sırayı değiştirdiği sınanır.
+    await waitFor(() => expect(siraAnahtarlari()).not.toEqual(['d1:a0', 'd2:a1', 'd3:a2']));
+    expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0);
     expect(siraAnahtarlari()).not.toEqual(['d1:a0', 'd2:a1', 'd3:a2']);
     // Gün listesinde kafenin "neden bu gün" satırı (imza yeni sıraya taşındı); sıra yeniden gönderilmez.
     r.unmount();

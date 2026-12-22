@@ -93,7 +93,7 @@ export function AdimNereye({ sehir, onSehir, ad, onerilenAd, onAd, sehirler, ilk
             style={s.girdi}
           />
         )}
-        {listeAcik && oneriler.isFetching ? <ActivityIndicator color={renk.ikincil} /> : null}
+        {listeAcik && (oneriler.isFetching && !oneriler.isPlaceholderData) ? <ActivityIndicator color={renk.ikincil} /> : null}
       </View>
       {listeAcik ? (
         <View style={s.liste}>

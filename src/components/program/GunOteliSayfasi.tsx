@@ -197,7 +197,7 @@ export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, 
                     onSubmitEditing={linkMi ? linkiCoz : undefined}
                     style={s.girdi}
                   />
-                  {mesgul || (listeAcik && oneriler.isFetching) ? <ActivityIndicator color={renk.ikincil} /> : null}
+                  {mesgul || (listeAcik && (oneriler.isFetching && !oneriler.isPlaceholderData)) ? <ActivityIndicator color={renk.ikincil} /> : null}
                   {linkMi && !mesgul ? (
                     <Pressable accessibilityRole="button" onPress={linkiCoz} hitSlop={10}>
                       <Text style={s.linkDugme}>{t('otel.linkCoz')}</Text>

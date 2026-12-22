@@ -143,12 +143,26 @@ function fikstur(degisir: boolean): Tablolar {
   };
 }
 
-/** Gerçek yürüyüş (sn): A–B 5 dk, A–C 55 dk, B–C 50 dk. */
-const YURUYUS: Record<string, number> = { [`${A}|${B}`]: 300, [`${A}|${C}`]: 3300, [`${B}|${C}`]: 3000 };
+/** #1557 KK4: 1. günün başlangıç oteli (bitiş yok). Anahtarı `konaklamaAnahtari`; A'ya 3 dk, B'ye 7 dk, C'ye 53 dk yürüyüş. */
+const H = 'stay:h1';
+const otelli = (f: Tablolar): Tablolar => ({
+  ...f,
+  stays: [{ id: 'h1', trip_id: 't1', place_id: 'ChIJ-H', lat: 39.769, lng: 30.52, label: null, takma_ad: null }],
+  days: (f.days as { index: number }[]).map((g) => (g.index === 1 ? { ...g, start_stay_id: 'h1' } : g)),
+});
+/** Gerçek yürüyüş (sn): A–B 5 dk, A–C 55 dk, B–C 50 dk; otel (H) A'ya 3, B'ye 7, C'ye 53 dk. */
+const YURUYUS: Record<string, number> = {
+  [`${A}|${B}`]: 300,
+  [`${A}|${C}`]: 3300,
+  [`${B}|${C}`]: 3000,
+  [`${H}|${A}`]: 180,
+  [`${H}|${B}`]: 420,
+  [`${H}|${C}`]: 3180,
+};
 const yuruSn = (a: string, b: string) => YURUYUS[`${a}|${b}`] ?? YURUYUS[`${b}|${a}`];
 const matrisCevabi = () => {
   const bacaklar = [];
-  for (const a of [A, B, C]) for (const b of [A, B, C]) if (a !== b) bacaklar.push({ from_key: a, to_key: b, seconds: yuruSn(a, b), meters: yuruSn(a, b) });
+  for (const a of [H, A, B, C]) for (const b of [H, A, B, C]) if (a !== b) bacaklar.push({ from_key: a, to_key: b, seconds: yuruSn(a, b), meters: yuruSn(a, b) });
   return { data: { bacaklar }, error: null };
 };
 /** route-legs cevabı: 40 dk üstü bacak DRIVE (araba 10 dk). */
@@ -346,6 +360,76 @@ describe('#1542: rota isteği sıra kararını bekler', () => {
     await waitFor(() => expect(mockAg.rota).toHaveLength(1));
     await act(async () => mockAg.rota[0].coz(rotaCevabi(mockAg.rota[0].bacaklar)));
     await waitFor(() => expect(hesaplaniyor(r)).toBe(false));
+    expect(sayi('route-legs')).toBe(1);
+  });
+
+  // #1557 KK4: eksik vakalar. Her vakada route-legs sayısı ve "hesaplanıyor…"un bitmesi sınanır.
+  it('#1557 KK4 · otelli gün: sıra değişir, tek route-legs otelden başlar, hedef sırayla', async () => {
+    sahteSifirla(otelli(fikstur(true)), {});
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockAg.matris).toHaveLength(1));
+    await birkacTur();
+    expect(mockAg.rota).toHaveLength(0);
+    await hepsiniCevapla();
+    await waitFor(() => expect(hesaplaniyor(r)).toBe(false));
+    expect(mockAg.sira).toHaveLength(1);
+    expect(sayi('route-matrix')).toBe(1);
+    expect(sayi('route-legs')).toBe(1);
+    expect(mockAg.rota.map((x) => x.bacaklar)).toEqual([[`${H}>${A}`, ...HEDEF]]);
+  });
+
+  it('#1557 KK4 · elle sıralı gün (order_manual): rota matrisi beklemez, sıra yazılmaz, tek route-legs mevcut sırayla', async () => {
+    const f = fikstur(true);
+    f.days = (f.days as { order_manual: boolean; index: number }[]).map((g) => (g.index === 1 ? { ...g, order_manual: true } : g));
+    sahteSifirla(f, {});
+    const r = ciz();
+    await waitFor(() => olc(r));
+    // Seyahatin tek yürüyüş matrisi (bütün günler) istenir; rota onu beklemeden, matris cevaplanmadan gider.
+    await waitFor(() => expect(mockAg.matris).toHaveLength(1));
+    await waitFor(() => expect(mockAg.rota).toHaveLength(1));
+    expect(mockAg.rota[0].bacaklar).toEqual(ESKI);
+    await hepsiniCevapla();
+    await waitFor(() => expect(hesaplaniyor(r)).toBe(false));
+    expect(sayi('route-matrix')).toBe(1);
+    expect(mockAg.sira).toHaveLength(0);
+    expect(sayi('route-legs')).toBe(1);
+  });
+
+  it('#1557 KK4 · tek duraklı gün: bacak yok, Google isteği yok, "hesaplanıyor…" görünmez', async () => {
+    const f = fikstur(false);
+    f.stops = [durak('dA', 'mA', 'a0')];
+    sahteSifirla(f, {});
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(r.getAllByText(t('gunOteli.baslangicYok')).length).toBeGreaterThan(0));
+    await birkacTur();
+    expect(hesaplaniyor(r)).toBe(false);
+    expect(sayi('route-matrix')).toBe(0);
+    expect(sayi('route-legs')).toBe(0);
+    expect(mockAg.sira).toHaveLength(0);
+  });
+
+  it('#1557 KK4 · sıra değişen günde matris hatası: kestirimle tek route-legs, takılmaz', async () => {
+    sahteSifirla(fikstur(true), {});
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockAg.matris).toHaveLength(1));
+    // Sunucu hatası (502): sorgu kuralı (`birKezDene`) gecikmeyle bir kez yeniden dener; ikisi de düşer.
+    const dus = (i: number) => act(async () => mockAg.matris[i].coz({ data: null, error: { message: 'matris yok', context: { status: 502 } } }));
+    await dus(0);
+    await waitFor(() => expect(mockAg.matris).toHaveLength(2), { timeout: 4000 });
+    expect(mockAg.rota).toHaveLength(0);
+    await dus(1);
+    // Matris yokken sıra kuş uçuşu kestirimle karar verir (A → B → C); rota beklemede takılmaz, tek istek hedef sırayla.
+    await waitFor(() => expect(mockAg.rota).toHaveLength(1));
+    expect(mockAg.rota[0].bacaklar).toEqual(HEDEF);
+    await hepsiniCevapla();
+    await waitFor(() => expect(hesaplaniyor(r)).toBe(false));
+    await birkacTur();
+    expect(hesaplaniyor(r)).toBe(false);
+    expect(mockAg.sira).toHaveLength(1);
+    expect(sayi('route-matrix')).toBe(2);
     expect(sayi('route-legs')).toBe(1);
   });
 
