@@ -46,12 +46,19 @@ export const gecerliSekme = (ham: string | null | undefined): ProfilSekmesi | nu
 /**
  * Seçili sekme ve değiştirici. `kullanici` kendi profilinde oturumdaki kullanıcı, arkadaşın profilinde `null` (kayıt okunmaz ve
  * yazılmaz). `hazir` false iken cihazdaki kayıt okunuyor (gövde çizilmez; önce Özet görünüp sekme atlamasın).
+ * Kaydı yalnız `/(tabs)/profil` (Profil sekmesi) okur ve yazar. Yığına itilen kendi profili (`/kisi/<kendi id>`, `itilenEkran`)
+ * `ilk` sekmeyle, yoksa Özet'le açılır; kaydı okumaz, yazmaz, dışarıdan seçimle de değişmez (#898, #934 KK1, #957 KK2).
  */
-export function useProfilSekmesi(kullanici: string | null, ilk?: ProfilSekmesi | null): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
+export function useProfilSekmesi(
+  kullanici: string | null,
+  ilk?: ProfilSekmesi | null,
+  itilenEkran = false,
+): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
   // #898: dışarıdan belli bir sekmeyle açılan ekran (çantadan "Eşya listeme git") o sekmeyle başlar; kayıt okunmaz, yazılmaz.
   // #934 KK1: o ekranda sekme değiştirmek de kaydı yazmaz (alttaki Profil sekmesi önceki sekmesinde kalır); dışarıdan seçim de onu değiştirmez.
-  const [itilen] = useState(ilk != null);
-  const onceki = ilk ?? (kullanici ? bellekte.get(kullanici) : undefined);
+  // #957 KK2: `sekme` parametresi olmadan ya da geçersiz parametreyle itilen kendi profili de böyle (Özet'le başlar).
+  const [itilen] = useState(itilenEkran || ilk != null);
+  const onceki = ilk ?? (itilen ? 'ozet' : kullanici ? bellekte.get(kullanici) : undefined);
   const [sekme, setSekme] = useState<ProfilSekmesi>(onceki ?? 'ozet');
   const [hazir, setHazir] = useState(!kullanici || onceki !== undefined);
   useEffect(() => {
