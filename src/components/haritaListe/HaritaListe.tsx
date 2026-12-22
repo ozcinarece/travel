@@ -1026,28 +1026,31 @@ export function HaritaListe(p: Props) {
           satirDegistir(kartYer);
           // #909 KK5 ile aynı: "+ Ekle" sonrası kart kapanır, yer tikli pin olur ("Hangi güne koyalım?" bildirimi görünür kalır).
           if (ekleniyor) kartiKapat();
-        }} onAyrinti={() => satirAc(kartYer)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => satirAc(kartYer), tahmin: tahmin(kartYer) }
+        }} onAyrinti={() => satirAc(kartYer)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => satirAc(kartYer), tahmin: tahmin(kartYer), kimlik: kartYer.place_id }
         : googleYer && googleVeri && haritadan
           ? // #909 KK3–KK5: Google yerinin kartı — v33 kartıyla aynı bileşen; listedeyse "✓ Eklendi" (KK4); "+ Ekle" sonrası kapanır.
             // #985 KK-ek2: cevabın geldiği karede bekleyen eylem henüz yapılmadı (efektte yapılır) — o karede de Ekle / Ayrıntı meşgul.
-            { icerik: <YerKarti33 yer={googleYer} kategori={googleYer.kategoriAdi} uzaklik={satirAltMetni(null, googleYer, otel, merkez)} yolReferansi={otel ?? merkez} onGrubaSor={grubaSor ? () => grubaSor(googleYer.place_id) : null} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri), tahmin: tahmin(googleYer) }
+            { icerik: <YerKarti33 yer={googleYer} kategori={googleYer.kategoriAdi} uzaklik={satirAltMetni(null, googleYer, otel, merkez)} yolReferansi={otel ?? merkez} onGrubaSor={grubaSor ? () => grubaSor(googleYer.place_id) : null} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri), tahmin: tahmin(googleYer), kimlik: googleDokunus?.id ?? googleYer.place_id }
           : googleBekleyen && haritadan
             ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
               // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
-              { icerik: <YerKarti33 yer={googleBekleyen} kategori="" uzaklik="" tz={tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || googleMesgul} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti'), tahmin: tahmin(googleBekleyen) }
+              { icerik: <YerKarti33 yer={googleBekleyen} kategori="" uzaklik="" tz={tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || googleMesgul} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti'), tahmin: tahmin(googleBekleyen), kimlik: googleBekleyen.place_id }
             : null,
-    [kartYer, kartAcik, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, enSevilenIdleri, grubaSor, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleBekleyenEylem, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste, tahmin],
+    [kartYer, kartAcik, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, enSevilenIdleri, grubaSor, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleBekleyenEylem, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste, tahmin, googleDokunus],
   );
   // #1077 KK1: kart açılınca harita alt dolgusu da bu kartın tahmininden başlar (önceki kartın ölçüsünden değil); ölçü gelince o.
+  // #1129 KK5–KK6: kart açıkken başka bir pine geçilince de (kısa karttan fotoğraflı karta) dolgu ve pine kaydırmanın görünür alanı
+  // yeni kartın tahmininden. Google yerinin bekleyen kartı cevap gelince aynı kart kalır, ölçü korunur.
   // (Kartın yeri `sayfaKarti` ile aynı sırayla seçilir.)
   const dolguKartYeri = kartYer && kartAcik ? kartYer : googleYer && googleVeri && haritadan ? googleYer : googleBekleyen && haritadan ? googleBekleyen : null;
-  const [dolguKartAcik, setDolguKartAcik] = useState(false);
-  if (!!dolguKartYeri !== dolguKartAcik) {
-    setDolguKartAcik(!!dolguKartYeri);
+  // Google'ın bekleyen kartı ile cevabın kartı dokunuşun kimliğiyle aynı kart sayılır (#1006 KK3: cevabın `place_id`'si farklı olabilir).
+  const dolguKartId = dolguKartYeri ? (dolguKartYeri === googleYer ? (googleDokunus?.id ?? googleYer.place_id) : dolguKartYeri.place_id) : null;
+  const [oncekiDolguKartId, setOncekiDolguKartId] = useState<string | null>(null);
+  if (dolguKartId !== oncekiDolguKartId) {
+    setOncekiDolguKartId(dolguKartId);
     if (dolguKartYeri) setKartH(tahmin(dolguKartYeri));
   }
   // #1376 KK6: kart başka bir yere geçti (Google yeri, satır): önceki kartın bekleyen sığdırması yeni kartın ölçüsüyle yapılmaz.
-  const dolguKartId = dolguKartYeri?.place_id ?? null;
   useLayoutEffect(() => {
     if (kartSigdirmasi.current && kartSigdirmasi.current.id !== dolguKartId) kartSigdirmasi.current = null;
   }, [dolguKartId]);
