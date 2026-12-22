@@ -15,7 +15,7 @@ import type { HaritaOdagi, HaritaSigdirma, Konum, YerDokunusu } from '@/componen
 import { GoogleYerKarti } from '@/components/haritaListe/HaritaListe';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
-import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KONUMUM_PANEL_ARASI, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
+import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KONUMUM_BOYUT, KONUMUM_PANEL_ARASI, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
 import { GunBasligi, gunOzetAdaylari } from '@/components/program/GunBasligi';
 import { GunKartlari, gunEtiketKisa, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
@@ -917,7 +917,11 @@ function ProgramSekmesi({
     const z = setTimeout(() => setGunBandi(null), GUN_GERI_AL_MS);
     return () => clearTimeout(z);
   }, [gunBandi]);
-  const gunBandiGoster = (metin: string, geriAl: () => Promise<unknown>) => setGunBandi((o) => ({ metin, geriAl, sayac: (o?.sayac ?? 0) + 1 }));
+  const gunBandiGoster = (metin: string, geriAl: () => Promise<unknown>) => {
+    // #1597 öz-inceleme 1: aynı anda iki bant yok.
+    setGoogleEklendi(null);
+    setGunBandi((o) => ({ metin, geriAl, sayac: (o?.sayac ?? 0) + 1 }));
+  };
   const gunBandiniGeriAl = () => {
     const b = gunBandi;
     setGunBandi(null);
@@ -1045,7 +1049,9 @@ function ProgramSekmesi({
   const [googleHata, setGoogleHata] = useState<string | null>(null);
   const guneEkleKanca = useGuneEkle(seyahat.id);
   const googleEkleniyor = useRef(false);
-  const [googleKartH, setGoogleKartH] = useState(0);
+  // #1597 öz-inceleme 2: kartın yüksekliği yer kimliğiyle saklanır; yeni yerin kartı ölçülmeden eski yükseklik kullanılmaz.
+  const [googleKartOlcu, setGoogleKartOlcu] = useState<{ id: string; h: number } | null>(null);
+  const googleKartH = googleSecim && !googleSecim.panel && googleKartOlcu?.id === googleSecim.id ? googleKartOlcu.h : 0;
   // #1597 Ürün (b): haritadan eklenince Gezi sayfasındaki (#579 / #539) bildirim — "{ad} bugüne eklendi · Geri al" ya da
   // "{ad} Cuma'ya eklendi · Geri al"; 4 sn. Geri al bu eklemenin durağını çıkarır, mekan yalnız bu ekleme listeye soktuysa silinir.
   const [googleEklendi, setGoogleEklendi] = useState<{ metin: string; ad: string; ekleme: GunEklemesi; sayac: number } | null>(null);
@@ -1065,7 +1071,6 @@ function ProgramSekmesi({
     // #955 KK3 ile aynı: boş ya da eksik kimlik — hiçbir şey yapılmaz.
     if (typeof placeId !== 'string' || placeId.trim() === '') return;
     setGoogleHata(null);
-    setGoogleEklendi(null);
     setKartDurakId(null);
     setAcikBacak(null);
     setGunHapiMekanId(null);
@@ -1094,6 +1099,10 @@ function ProgramSekmesi({
     googleEkleniyor.current = true;
     setGoogleHata(null);
     setGoogleEklendi(null);
+    // #1597 öz-inceleme 1 (Gezi #539 inceleme 1, Yer ekle #599 KK2 gibi): açık "Günden çıkar" ve gün bandı eklemeyle kapanır
+    // (bekleyen çıkarma kesinleşir); aynı anda iki bant yok, ekleme bildirimi görünür.
+    if (geriAlinabilir.simdikiBant()) geriAlinabilir.kapat();
+    setGunBandi(null);
     const hedefGun = gun;
     guneEkleKanca.mutate(
       { yer: { place_id: veri.place_id, yerId: null, primary_type: veri.primary_type, lat: veri.lat, lng: veri.lng, dakika: googleSecim?.dakika ?? undefined }, gunId: gun.id, gunDuraklari: gunDurak },
@@ -1154,7 +1163,12 @@ function ProgramSekmesi({
   const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
   // Çıkar'ın ve günün (#905) Geri al bantları: haritada gezi kartı açıkken kartın üstünde, yoksa sekme çubuğunun üstünde.
-  const geriAlBandiAlt = harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
+  // #1597 öz-inceleme 3: Google yerinin kartı açıkken bant kartın üstünde (Ekle düğmesini ve Konumum'u örtmez).
+  // Gezi gününde kartın üstünde Konumum da var: bant onun da üstünde.
+  const googleKartUstu = googleKartH + KONUMUM_PANEL_ARASI + (geziModu ? KONUMUM_BOYUT + KONUMUM_PANEL_ARASI : 0);
+  const geriAlBandiAlt = harita && googleKartH > 0 ? googleKartUstu : harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
+  // #1597 öz-inceleme 6: plan haritasında Çıkar bandı çizilmez; görünmeyen bant öbür bantları gizlemez.
+  const cikarBandiGorunur = (!harita || geziModu) && !!geriAlinabilir.bekleyen;
   // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
   const [geziKartH, setGeziKartH] = useState(0);
   const kartAc = (durakId: string) => {
@@ -2010,6 +2024,8 @@ function ProgramSekmesi({
   const cekmeceCikar = () => {
     if (!cekmeceKart) return;
     cekmeceyiKapat();
+    // #1597 öz-inceleme 1: aynı anda iki bant yok (Gezi sayfasındaki `cikar` gibi).
+    setGoogleEklendi(null);
     geriAlinabilir.cikar(cekmeceKart.durakId, cekmeceAd);
   };
   const cekmeceYolTarifi = () => {
@@ -2260,7 +2276,7 @@ function ProgramSekmesi({
                   onAyrinti={() => setGoogleSecim((g) => (g ? { ...g, panel: true } : g))}
                   onKapat={googleKapat}
                   onHata={googleHataYaz}
-                  onYukseklik={setGoogleKartH}
+                  onYukseklik={(h) => setGoogleKartOlcu({ id: googleSecim.id, h })}
                 />
               </View>
             ) : geziKartiGorunur && siradakiKart ? (
@@ -2497,11 +2513,11 @@ function ProgramSekmesi({
       ) : null}
       {/* #667 KK5: bugünün gün detayında durak çekmecesi ve Çıkar'ın Geri al bandı (Gezi sayfasındakiyle aynı). #310: gezi günü
           haritasında da (diğer durağın pini çekmeceyi açar). */}
-      {(!harita || geziModu) && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={geriAlBandiAlt} /> : null}
+      {cikarBandiGorunur && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={geriAlBandiAlt} /> : null}
       {/* #905 KK3 · KK4: gün kaldırıldı / eklendi — Plan'daki Çıkar'ın Geri al bandıyla aynı (kanvas 21). */}
-      {gunBandi && !geriAlinabilir.bekleyen ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={geriAlBandiAlt} /> : null}
+      {gunBandi && !cikarBandiGorunur ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={geriAlBandiAlt} /> : null}
       {/* #1597 Ürün (b): haritadan Google yeri eklendi — Gezi sayfasındaki bildirimle aynı (kanvas `Dalga1_BuguneEkle`, yalnız ad kesilir). */}
-      {googleEklendi && !geriAlinabilir.bekleyen && !gunBandi ? (
+      {googleEklendi && !cikarBandiGorunur && !gunBandi ? (
         <GeriAlBandi metin={googleEklendi.metin} kesilen={googleEklendi.ad} olay={googleEklendi.sayac} onGeriAl={googleEklemeyiGeriAl} alt={geriAlBandiAlt} yazili />
       ) : null}
       <DurakCekmecesi

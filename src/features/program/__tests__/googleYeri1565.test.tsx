@@ -58,7 +58,7 @@ jest.mock('@/components/mekan/MekanPaneli', () => {
   };
 });
 // Güne ekleme: sahte Supabase yazmaz; ekranın verdiği istek kaydedilir.
-const mockEkle: { istekler: Record<string, unknown>[]; hata: unknown; geriAlinan: unknown[] } = { istekler: [], hata: null, geriAlinan: [] };
+const mockEkle: { istekler: Record<string, unknown>[]; hata: unknown; geriAlinan: unknown[]; geriAlHata: boolean } = { istekler: [], hata: null, geriAlinan: [], geriAlHata: false };
 const EKLEME = { mekanId: 'mx', gunId: 'g1', orderKey: 'a9', yeniMekan: true };
 jest.mock('@/features/gezi/bugunEkle', () => {
   const gercek = jest.requireActual<Record<string, unknown>>('@/features/gezi/bugunEkle');
@@ -78,6 +78,7 @@ jest.mock('@/features/gezi/bugunEkle', () => {
     useGunEklemesiniGeriAl: () => ({
       isPending: false,
       mutateAsync: async (e: unknown) => {
+        if (mockEkle.geriAlHata) throw new Error('x');
         mockEkle.geriAlinan.push(e);
       },
     }),
@@ -179,6 +180,7 @@ beforeEach(() => {
   mockEkle.istekler = [];
   mockEkle.hata = null;
   mockEkle.geriAlinan = [];
+  mockEkle.geriAlHata = false;
 });
 afterEach(async () => {
   while (acik.length) {
@@ -349,6 +351,8 @@ describe('#1597 Ürün: Konumum ve eklendi bildirimi', () => {
     fireEvent.press(await r.findByTestId('v33-kart-ekle'));
     const baslangic = tarihEkle(yerelTarih(new Date(), IST), 10);
     const metin = gunEklendiMetni('Yeni Kafe', { index: 1, date: baslangic }, null);
+    // Gezi sayfasındaki biçim: "{ad} Cuma'ya eklendi" (gün adı tarihten).
+    expect(metin).toMatch(/^Yeni Kafe \S+ eklendi$/);
     expect(metin).not.toBe(t('kesfet.bugunEklendi', { ad: 'Yeni Kafe' }));
     const bant = await r.findByTestId('geri-al-bandi');
     expect(r.getByLabelText(metin)).toBeTruthy();
@@ -365,10 +369,40 @@ describe('#1597 Ürün: Konumum ve eklendi bildirimi', () => {
     fireEvent.press(await r.findByTestId('v33-kart-ekle'));
     await r.findByTestId('geri-al-bandi');
     expect(r.getByLabelText(t('kesfet.bugunEklendi', { ad: 'Yeni Kafe' }))).toBeTruthy();
-    mockEkle.hata = new Error('x');
+    // Başka yere dokunmak bandı silmez (Gezi ve Yer ekle gibi); bant açık kartın üstünde (Konumum'un da üstünde).
     yeniyeDokun();
+    const kart = await r.findByTestId('plan-google-kart');
+    expect(r.getByTestId('geri-al-bandi')).toBeTruthy();
+    fireEvent(kart.findAll((n) => typeof n.props.onLayout === 'function')[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 210 } } });
+    await waitFor(() => expect(r.getByTestId('geri-al-bandi').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ bottom: 210 + 12 + 52 + 12 })])));
+    // Eklenemezse eski bildirim kapanır, yenisi çıkmaz; hata haritanın üstünde.
+    mockEkle.hata = new Error('x');
+    fireEvent.press(r.getByTestId('v33-kart-ekle'));
     expect(r.queryByTestId('geri-al-bandi')).toBeNull();
+    expect(r.getByText(t('kesfet.ekleHata'))).toBeTruthy();
+  });
+
+  it('(b) Geri al olmazsa "Geri alınamadı" haritanın üstünde', async () => {
+    mockEkle.geriAlHata = true;
+    const r = plan();
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
     fireEvent.press(await r.findByTestId('v33-kart-ekle'));
+    const bant = await r.findByTestId('geri-al-bandi');
+    fireEvent.press(within(bant).getByText(t('listem.geriAl')));
+    expect(await r.findByText(t('kesfet.geriAlinamadi'))).toBeTruthy();
     expect(r.queryByTestId('geri-al-bandi')).toBeNull();
+  });
+
+  it('(a) ikinci yerin kartı ölçülmeden önceki kartın yüksekliği kullanılmaz', async () => {
+    const r = geziGunu();
+    await r.findByTestId('gezi-karti');
+    await waitFor(() => expect(harita()?.onYerBas).toBeDefined());
+    yeniyeDokun();
+    const kart = await r.findByTestId('plan-google-kart');
+    fireEvent(kart.findAll((n) => typeof n.props.onLayout === 'function')[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 210 } } });
+    await r.findByTestId('google-kart-ustu-konumum');
+    act(() => harita().onYerBas!('ChIJ-baska', { ad: 'Başka Yer', konum: { lat: 39.78, lng: 30.53 } }));
+    expect(r.queryByTestId('google-kart-ustu-konumum')).toBeNull();
   });
 });
