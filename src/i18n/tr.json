@@ -1139,6 +1139,7 @@
       "bos": "Bu kategoride öneri bulunamadı",
       "hata": "Öneriler alınamadı. Haritadan devam edebilirsin.",
       "ekleHata": "Eklenemedi. Tekrar dene.",
+      "acHata": "Açılamadı. Tekrar dene.",
       "ozetMekan": "{n} mekan",
       "ozetAlt": "{bolge} bölge · ~{saat} saat",
       "ozetBos": "Beğendiklerini ekle",

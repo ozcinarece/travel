@@ -13,7 +13,6 @@ import path from 'node:path';
 
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 
-import boluIl from '../../icerik/iller/bolu.json';
 import tr from '../../src/i18n/tr.json';
 import { Atla, Kayit, varsaDokun } from './kayit';
 import { TELEFON } from './cihaz';
@@ -26,11 +25,6 @@ const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
 const SEHIR_GIRDI = (process.env.TK_SEHIR ?? 'bolu').trim() || 'bolu';
 // ozet.json'daki hata ve not metinlerinde tırnak kullanılmaz: tırnaklı değer yer adı sayılır ve gizlenir (#1021 KK3).
 const SEHIR = SEHIR_GIRDI.charAt(0).toLocaleUpperCase('tr') + SEHIR_GIRDI.slice(1).toLocaleLowerCase('tr');
-
-// #1056 KK4: Bolu il listesinin (kendi içeriğimiz) kimlik → ilçe tablosu; sihirbaz haritasının ilçe sayısı bundan.
-const BOLU_ILCELERI = new Map<string, string | null>(
-  (boluIl as { oneriler: { place_id?: string | null; ilce?: string | null }[] }).oneriler.flatMap((o) => (o.place_id ? [[o.place_id, o.ilce ?? null] as const] : [])),
-);
 
 const SENARYOLAR = { harita: '3', plan: '4', canta: '5', harcama: '6', paylas: '7' } as const;
 const secilen = (process.env.TK_SENARYO ?? 'hepsi').toLocaleLowerCase('tr');
@@ -68,6 +62,44 @@ function listeKimlikleri(liste: Locator, onek = 'satir-'): Promise<string[]> {
     await new Promise((r) => setTimeout(r, 250));
     return [...ids];
   }, onek);
+}
+
+/**
+ * #1605: Tripmate önerileri listesinin satır kimliği → ilçe (alt satır "Kategori · İlçe · N km"nin ikinci parçası; km parçası
+ * ilçe sayılmaz). Sanal liste sonuna kadar kaydırılıp başa dönülür (yalnız okuma). `satir` listedeki herhangi bir satır.
+ */
+function tmIlceleri(satir: Locator): Promise<Map<string, string | null>> {
+  return satir
+    .evaluate(async (ilk) => {
+      let kap: Element | null = ilk.parentElement;
+      while (kap && !(kap.scrollHeight > kap.clientHeight + 4)) kap = kap.parentElement;
+      const kok = kap ?? document.body;
+      const sonuc: [string, string | null][] = [];
+      const gorulen = new Set<string>();
+      const oku = () =>
+        kok.querySelectorAll('[data-testid^="tm-satir-"]').forEach((e) => {
+          const id = e.getAttribute('data-testid')!.slice('tm-satir-'.length);
+          if (gorulen.has(id)) return;
+          gorulen.add(id);
+          const etiket = e.querySelector('[data-testid^="tm-ac-"]')?.getAttribute('aria-label') ?? '';
+          const alt = etiket.includes(', ') ? etiket.slice(etiket.lastIndexOf(', ') + 2) : '';
+          const ilce = alt.split(' · ')[1];
+          sonuc.push([id, ilce && !/\bkm$/.test(ilce) ? ilce : null]);
+        });
+      oku();
+      if (kap) {
+        for (let i = 0, onceki = -1; i < 60 && kap.scrollTop !== onceki; i += 1) {
+          onceki = kap.scrollTop;
+          kap.scrollTop += Math.max(200, kap.clientHeight);
+          await new Promise((r) => setTimeout(r, 250));
+          oku();
+        }
+        kap.scrollTop = 0;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return sonuc;
+    })
+    .then((x) => new Map(x));
 }
 
 /** İstanbul'a göre bugünden `gun` sonra, `YYYY-MM-DD`. */
@@ -275,55 +307,19 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     );
     await k.zeminBekle(zeminOnce);
   });
-  // #1056 KK4 · KK5 (kapanış kanıtı): sihirbazın "Neleri görmek istersin?" haritası. "Tüm Bolu"da ≥ 20 yer ve en az 4 ilçeden
-  // yer; ilçeler listede okunan satırların kimliğinden, il listesi dosyasıyla (kendi içeriğimiz; yer adı ya da kimlik nota
-  // yazılmaz). İki adımın ekran görüntüsü (Tüm Bolu ve Merkez) KK5'in web görüntüsüdür; yalnız şifreli arşivde.
-  let merkezSecildi = false;
-  const sihirbazHapi = (id: string) => page.getByTestId(`bolge-${id}`).filter({ visible: true }).first();
-  await k.adim('2-kur', 'Sihirbaz haritası: Tüm Bolu ≥ 20 yer, ≥ 4 ilçe', async () => {
+  // #1056 KK4 (kapanış kanıtı) → #1605: Kur v52'den (#1571) beri Bolu'da adım haritasız "Tripmate önerileri" listesi (`tm-*`);
+  // bölge hapı ve haritalı liste (`bolge-*`, `v33-liste`) yok, o yüzden eski "Merkez hapı" ve "Tüm Bolu hapına dön" adımları
+  // kalktı. "Hepsi N" ≥ 20 yer ve en az 4 ilçeden yer; ilçe satırın alt satırından ("Doğa · Mengen · 45 km"; kendi içeriğimiz,
+  // yer adı ya da kimlik nota yazılmaz). Görüntü listenin başıyla alınır; yalnız şifreli arşivde.
+  await k.adim('2-kur', 'Tripmate önerileri: Hepsi ≥ 20 yer, ≥ 4 ilçe', async () => {
     if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde (#1056 KK4)');
-    const tum = sihirbazHapi('tum');
-    await tum.waitFor({ timeout: 30_000 });
-    await page.locator('[data-testid^="satir-"]').filter({ visible: true }).first().waitFor({ timeout: 30_000 });
-    // Sanal liste: kaydırılabilir kap sonuna kadar kaydırılarak bütün satırların kimliği okunur, sonra başa dönülür
-    // (yalnız okuma; görüntü listenin başıyla alınır).
-    const satirlar = await listeKimlikleri(page.getByTestId('v33-liste').filter({ visible: true }).first());
-    const s = tumIlKaniti({ hapMetni: await tum.innerText(), sablon: tr.kesfet.v24.tumIl, il: 'Bolu', satirlar, ilceler: BOLU_ILCELERI });
+    const hepsi = page.getByTestId('tm-sekme-hepsi').filter({ visible: true }).first();
+    await hepsi.waitFor({ timeout: 30_000 });
+    await page.locator('[data-testid^="tm-satir-"]').filter({ visible: true }).first().waitFor({ timeout: 30_000 });
+    const ilceler = await tmIlceleri(page.locator('[data-testid^="tm-satir-"]').filter({ visible: true }).first());
+    const s = tumIlKaniti({ hapMetni: await hepsi.innerText(), sablon: `${tr.sihirbaz.tm.hepsi} {n}`, il: 'Bolu', satirlar: [...ilceler.keys()], ilceler });
     if (!s.tamam) throw new Error(s.metin);
     return s.metin;
-  });
-  await k.adim('2-kur', 'Sihirbaz haritası: Merkez hapı', async () => {
-    if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde (#1056 KK5)');
-    const merkez = page
-      .getByRole('button', { name: new RegExp(`^${sablonDeseni(tr.kesfet.v24.bolge, { ad: sablonDeseni(tr.kesfet.v24.merkez), n: '\\d+' })}$`) })
-      .filter({ visible: true })
-      .first();
-    // #1056 KK5 (koşu 11–12): "Merkez hapı yok" iki kez geldi, ekranda hangi hapların olduğu okunamıyordu. Hata metni görünen
-    // hapları sayar. Bölge hapı bir yerin kısa adını da taşıyabilir (Google adı olabilir, test-kullanicisi.md): yalnız "Tüm …",
-    // "Merkez" ve Bolu ilçe adları yazılır, diğerleri "<yer>". Bölge hapı yalnız konumlu yerlerden çıkar: yalnız "Tüm Bolu" varsa
-    // il listesinin konumları dolmamıştır (#966), seçici değil.
-    if (!(await merkez.waitFor({ timeout: 5_000 }).then(() => true, () => false))) {
-      const bilinen = new Set<string>([tr.kesfet.v24.merkez, ...[...BOLU_ILCELERI.values()].filter((x): x is string => !!x)]);
-      const haplar = (
-        await page.locator('[data-testid^="bolge-"]:not([data-testid="bolge-kume"])').filter({ visible: true }).allInnerTexts()
-      ).map((h) => {
-        const m = /^(.*?) · (\d+)$/.exec(h.trim());
-        if (!m) return '<yer>';
-        const ad = m[1].startsWith('Tüm ') || bilinen.has(m[1]) ? m[1] : '<yer>';
-        return `${ad} · ${m[2]}`;
-      });
-      throw new Error(`Merkez hapı yok; görünen haplar (${haplar.length}): ${haplar.join(' | ') || '—'}`);
-    }
-    // Seçim web'de `aria-selected` olarak yazılmaz (#1021 koşu 8); görüntü harita o bölgeye sığdıktan sonra alınır.
-    await k.olc(() => merkez.tap(), () => bekle(1_500));
-    merkezSecildi = true;
-  });
-  await k.adim('2-kur', 'Sihirbaz haritası: Tüm Bolu hapına dön', async () => {
-    if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde');
-    // Merkez seçiliyken "Tüm Bolu" hapı yoksa ürün hatası (sonraki adımlar Merkez listesiyle sürerdi); seçilmediyse dönüş gerekmez.
-    if (!merkezSecildi) throw new Atla('Merkez hapı seçilmedi; dönüş gerekmez');
-    if (!(await varsaDokun(sihirbazHapi('tum')))) throw new Error('Merkez seçiliyken Tüm Bolu hapı bulunamadı');
-    await bekle(1_000);
   });
   // #1021 (koşu 6): not, denenen satır sayısını yazıyordu ("3 yer eklendi"); gezide 1 yer vardı. Sayı artık alt çubuğun
   // "N yer"inden (gezideki gerçek yer sayısı); her dokunuştan sonra artması beklenir. Alt sayfa kısayken satırlar alt çubuğun

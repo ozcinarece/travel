@@ -883,7 +883,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
           kaydirmasiz
           altIcerik={<SecimCubugu secilen={havuz.length} il={tmIl} gun={gunler.data.length} onPlaniKur={planiKur} yukleniyor={planUygula.isPending} />}>
           {ilListesi ? (
-            <AdimTripmateOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} onHata={setHata} onAc={setPanel} listeHazir={mekanlar.data !== undefined} kilitli={planUygula.isPending} />
+            <AdimTripmateOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} onHata={setHata} onAc={setPanel} panelAcik={!!panel} listeHazir={mekanlar.data !== undefined} kilitli={planUygula.isPending} />
           ) : (
             <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
           )}
