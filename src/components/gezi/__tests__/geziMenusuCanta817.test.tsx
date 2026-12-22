@@ -28,14 +28,14 @@ describe('#817 KK7 GeziMenusu', () => {
   it('v7p çekmecesi (başlık header rolünde); boşta 2 eşya: "Çanta" + rozet 2, okunuşu "Çanta, 2 eşya boşta"', () => {
     ciz(2);
     expect(screen.getByRole('header', { name: 'Kazdağları hafta sonu' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Çanta, 2 eşya boşta' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bavul, 2 eşya boşta' })).toBeTruthy();
     expect(screen.getByText('2', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText(/üstlenilmedi/)).toBeNull();
   });
 
   it('boşta eşya yoksa rozet yok', () => {
     ciz(0);
-    expect(screen.getByText('Çanta')).toBeTruthy();
+    expect(screen.getByText('Bavul')).toBeTruthy();
     expect(screen.queryByText('0', { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByRole('button', { name: /eşya boşta/ })).toBeNull();
   });

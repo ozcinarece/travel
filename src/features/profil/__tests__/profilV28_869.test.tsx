@@ -102,7 +102,7 @@ describe('#869 KK1 sekmeler', () => {
     const sekmeler = e.getAllByRole('tab');
     expect(sekmeler.map((s) => s.props.testID)).toEqual(['profil-sekme-ozet', 'profil-sekme-cantam', 'profil-sekme-geziler']);
     expect(e.getByText('Özet')).toBeTruthy();
-    expect(e.getByText('Çantam (3)')).toBeTruthy();
+    expect(e.getByText('Bavulum (3)')).toBeTruthy();
     expect(e.getByText('Geziler (2)')).toBeTruthy();
     expect(e.getByLabelText('Profil bölümleri').props.accessibilityRole).toBe('tablist');
     expect(e.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
@@ -118,7 +118,7 @@ describe('#869 KK1 sekmeler', () => {
     const e = ciz(arkadas);
     await waitFor(() => expect(e.getByText('Deniz Kaya')).toBeTruthy());
     expect(e.getAllByRole('tab').map((s) => s.props.testID)).toEqual(['profil-sekme-ozet', 'profil-sekme-geziler']);
-    expect(e.queryByText(/Çantam/)).toBeNull();
+    expect(e.queryByText(/Bavulum/)).toBeNull();
     expect(mockEsyaCagrilari.every((x) => x === false)).toBe(true);
   });
 

@@ -226,8 +226,9 @@ describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok
     expect(getByText('Günler')).toBeTruthy();
     expect(queryAllByText(/Odunpazarı Evleri/).length).toBeGreaterThan(0);
     expect(getByText('1 yer günsüz')).toBeTruthy();
-    // #869 KK10: gezi öncesi modunda görünür çanta girişi (çanta boşken yalnız "Çanta ›").
-    expect(getAllByRole('button', { name: 'Çanta' })).toHaveLength(1);
+    // #1614 KK2: eski çanta girişi kalktı (Bavul alt menüde); sağ üstte sohbet simgesi.
+    expect(queryByText('Çanta')).toBeNull();
+    expect(getAllByRole('button', { name: 'Sohbet' })).toHaveLength(1);
     // KK6: kalkan kartlar yok.
     expect(queryByText('Eskişehir rehberi')).toBeNull();
     expect(queryByText("Eskişehir'de bir hafta sonu")).toBeNull();

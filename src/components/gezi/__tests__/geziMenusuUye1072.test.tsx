@@ -47,7 +47,7 @@ describe('#1072 gezi menüsü ve grup penceresi terimi', () => {
     ciz(false);
     expect(screen.getByText('Geziden ayrıl')).toBeTruthy();
     expect(screen.queryByText('Geziyi sil')).toBeNull();
-    expect(gorunenler()).toEqual(expect.arrayContaining(['Geziden ayrıl', 'Çanta']));
+    expect(gorunenler()).toEqual(expect.arrayContaining(['Geziden ayrıl', 'Bavul']));
     const seyahatli = gorunenler().filter((m) => /seyahat/i.test(m));
     expect(seyahatli).toEqual([]);
   });

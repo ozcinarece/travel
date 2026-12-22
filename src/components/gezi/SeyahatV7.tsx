@@ -27,6 +27,9 @@ export function UstHarita(p: {
   /** #454 çekmecesi; hesapsız oturumda yok. */
   onPaylas?: () => void;
   onMenu: () => void;
+  /** #1614 KK2: sohbet alt menüden çıktı; sağ üstte simge. `sohbetNoktasi`: okunmamış mesaj var. */
+  onSohbet?: () => void;
+  sohbetNoktasi?: boolean;
 }) {
   const ust = useSafeAreaInsets().top;
   const noktalar = p.sigdir;
@@ -40,6 +43,18 @@ export function UstHarita(p: {
           <Ikon ad="geri" boyut={20} renk={renk.metin} kalinlik={2.4} />
         </Pressable>
         <View style={s.sagDugmeler}>
+          {p.onSohbet ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={p.sohbetNoktasi ? t('seyahatV7.sohbetOkunmamis') : t('seyahatV7.sohbet')}
+              onPress={p.onSohbet}
+              style={s.yuvarlak}
+              hitSlop={2}
+              testID="gezi-sohbet">
+              <Ikon ad="sohbet" boyut={18} renk={renk.metin} kalinlik={2.2} />
+              {p.sohbetNoktasi ? <View style={s.sohbetNoktasi} testID="gezi-sohbet-noktasi" /> : null}
+            </Pressable>
+          ) : null}
           {p.onPaylas ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.paylas')} onPress={p.onPaylas} style={s.yuvarlak} hitSlop={2}>
               <Ikon ad="paylasV7" boyut={18} renk={renk.metin} kalinlik={2.2} />
@@ -459,6 +474,8 @@ const s = StyleSheet.create({
   harita: { height: UST_HARITA_BOY, backgroundColor: seyahatV7.haritaZemin, overflow: 'hidden' },
   haritaUst: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between' },
   sagDugmeler: { flexDirection: 'row', gap: 10 },
+  // #1614 KK2 (not `nBavul55`): okunmamış noktası — Mandalina 8 pt iç, 2 pt beyaz halka (toplam 12), düğmenin sağ üstünde.
+  sohbetNoktasi: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: renk.zemin, backgroundColor: renk.vurgu },
   yuvarlak: {
     width: UST_DUGME_BOY,
     height: UST_DUGME_BOY,
