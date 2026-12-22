@@ -133,8 +133,9 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         .map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? onbellekAdlari.get(m.place_id) ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })),
     [havuz, adlar, onbellekAdlari, cip],
   );
-  // #883 KK1: merkez yokken boş liste sebebi konumun olmaması; "Bu kategoride öneri bulunamadı" yalnız merkez varken.
-  const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length > 0 ? null : merkezVar ? t('sihirbaz.onerilenler.bos') : t('sihirbaz.onerilenler.konumYok');
+  // #883 KK1: merkez yokken boş liste sebebi konumun olmaması; "Bu kategoride öneri bulunamadı" merkez varken (ve konuma bağlı
+  // olmayan "Rehberden" çipinde).
+  const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length > 0 ? null : merkezVar || cip === 'rehber' ? t('sihirbaz.onerilenler.bos') : t('sihirbaz.onerilenler.konumYok');
 
   return (
     <View style={s.kap}>
