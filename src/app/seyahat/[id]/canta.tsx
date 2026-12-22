@@ -148,6 +148,8 @@ type Bekleyen =
 type Hata = { metin: string; tekrar?: () => void; olay: number; sureli?: boolean };
 
 const YUZ_RENKLERI = { ben: cantaV20.ben, palet: cantaV20.yuzler };
+/** #1053 KK5: boşaltmadan sonra "Ben getiririm"in kapalı kaldığı süre. */
+export const CIFT_DOKUNUS_MS = 600;
 
 function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, benId, turler, ozelKategoriler, doldurmaGosterildi }: Props) {
   const esyalar = useEsyalar();
@@ -189,6 +191,13 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // #968 KK4: "Kim getirecek?" açık olan madde.
   const [kimGetirecek, setKimGetirecek] = useState<CantaMaddesi | null>(null);
   const gonderiliyor = useRef(false);
+  // #1053 KK5: az önce boşaltılan ortak eşya; "Ben getiririm"i `CIFT_DOKUNUS_MS` boyunca kapalı.
+  const [yeniBosalan, setYeniBosalan] = useState<string | null>(null);
+  useEffect(() => {
+    if (!yeniBosalan) return;
+    const z = setTimeout(() => setYeniBosalan(null), CIFT_DOKUNUS_MS);
+    return () => clearTimeout(z);
+  }, [yeniBosalan]);
 
   const hataGoster = (tekrar?: () => void, metin = t('canta.bant.kaydedilemedi'), sureli?: boolean) => setHataDurumu({ metin, tekrar, olay: Date.now(), sureli });
   const hataKapat = () => setHataDurumu(null);
@@ -503,9 +512,13 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // yerine eşya doğrudan "Üstlenilmedi"ye döner; kısa bilgi bandı "{eşya} artık üstlenilmedi" (5 sn). Geri al yok: RLS bu üyeye
   // yalnız boşaltma izni veriyor, eski kişiyi geri yazmak 42501 ile düşer. Yetkiden düşerse (üye listesi bayat: getiren aslında
   // gezide) tekrar denenmez: bilgi bandı kalkar (yanlış söylemesin), satır eski getirenine döner, liste ve üyeler yenilenir.
+  // #1053 KK1: bildirim, kendi "bırak" akışındaki "{eşya} artık üstlenilmedi"den ayrı: getirenin gezide olmadığını söyler.
+  // #1053 KK4: yetkiden düşünce üyeler yenilenir; yenilenen listede getiren gezideyse o eşya için bugünkü "{kişi} getiriyor"
+  // bandı (`kimGetiriyorGoster` ile aynı metin) çıkar. Hâlâ gezide değilse hiçbir şey gösterilmez.
+  // #1053 KK5: boşaltmadan sonraki 600 ms o satırın "Ben getiririm"i kapalı (aynı köşeye hızlı ikinci dokunuş üstlendirmesin).
   const getireniBosalt = (m: CantaMaddesi) => {
     islem.kapat();
-    const bilgi = t('canta.v37.birakildi', { ad: m.ad });
+    const bilgi = t('canta.v37.ayrilanBosaldi', { ad: m.ad });
     const yaz = () =>
       ortakGuncelle.mutate(
         { id: m.id, getiren_id: null },
@@ -513,11 +526,18 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onError: (e) => {
             if ((e as { code?: string } | null)?.code !== '42501') return hataGoster(yaz);
             setHataDurumu((h) => (h?.metin === bilgi ? null : h));
-            void qc.invalidateQueries({ queryKey: ['uyeler', seyahat.id] });
+            const anahtar = ['uyeler', seyahat.id];
+            void qc.invalidateQueries({ queryKey: anahtar }).then(() => {
+              const getiren = cantaKisileri(qc.getQueryData<Uye[]>(anahtar) ?? [], benId, YUZ_RENKLERI).find((k) => k.id === m.getiren_id);
+              if (!getiren) return;
+              islem.kapat();
+              hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: getiren.ad }), true);
+            });
           },
         },
       );
     hataGoster(undefined, bilgi, true);
+    setYeniBosalan(m.id);
     yaz();
   };
   const kimGetiriyorDokun = (m: CantaMaddesi) => (getirenAyrildi(m, benId, yonetici, kisiler) ? getireniBosalt(m) : kimGetiriyorGoster(m));
@@ -622,6 +642,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           ust={ust}
           bant={bant}
           onUstlen={ustlen}
+          ustlenKapali={yeniBosalan}
           onIsaretle={isaretle}
           onAc={(m) => {
             setOrtakHata(null);

@@ -52,6 +52,8 @@ type Props = {
   /** Alttaki koyu bant (hata ya da Geri al; `CantaBandi`). */
   bant?: ReactNode;
   onUstlen: (m: CantaMaddesi) => void;
+  /** #1053 KK5: az önce boşaltılan eşya; satırındaki "Ben getiririm" kısa süre dokunuşa kapalı. */
+  ustlenKapali?: string | null;
   onIsaretle: (m: CantaMaddesi) => void;
   /** "Ortak eşya" (ad ve getiren) sayfası. */
   onAc: (m: CantaMaddesi) => void;
@@ -65,7 +67,7 @@ type Props = {
   ekleme?: ReturnType<typeof useKategoriyeEkle>;
 };
 
-export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant, onUstlen, onIsaretle, onAc, onKimGetirecek, onKimGetiriyor, onSil, onEkle, ekleme }: Props) {
+export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant, onUstlen, ustlenKapali = null, onIsaretle, onAc, onKimGetirecek, onKimGetiriyor, onSil, onEkle, ekleme }: Props) {
   const ozet = ortakOzeti(ortak);
   const [benimkiler, setBenimkiler] = useState(false);
   const gorunen = sadeceBenimkiler(ortak, benId, benimkiler);
@@ -182,8 +184,10 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                 const vurgu = ekleme?.vurgular[vurguAnahtari(m)];
                 const benim = !!benId && m.getiren_id === benId;
                 const k2 = kisi(m.getiren_id);
-                const kimAdi = benim ? t('canta.ortak.sen') : m.getiren_id ? (k2?.ad ?? t('canta.ortak.birUye')) : t('canta.ortak.ustlenilmedi');
                 const degisir = getireniDegistirebilir(m, benId, yonetici);
+                const ayrildi = getirenAyrildi(m, benId, yonetici, kisiler);
+                // #1053 KK2: getiren gezide değilse hap uygulamanın her yerdeki terimiyle "Ayrılan üye" (`harcama.ayrilan`).
+                const kimAdi = benim ? t('canta.ortak.sen') : ayrildi ? t('harcama.ayrilan') : m.getiren_id ? (k2?.ad ?? t('canta.ortak.birUye')) : t('canta.ortak.ustlenilmedi');
                 return (
                   <View key={m.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(m))}>
                     <Satir
@@ -199,6 +203,8 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                       // #1032 KK1: yöneticide kutu bir eylem (düğme, hapla aynı ipucu ve basma tepkisi); diğer üyede yalnız gösterge.
                       // Etiket hapınkinden ayrı ("Kim getirecek? · Çadır"): ekran okuyucu aynı adlı iki düğme duymasın.
                       kutuEylem={m.getiren_id && !benim && degisir ? t('canta.ortak.kutuEtiketi', { ad: m.ad }) : undefined}
+                      // #1053 KK3: getiren gezide değilse kutu dokunuşu da boşaltır; hap gibi basılı hal gösterir.
+                      kutuTepki={ayrildi}
                       sag={
                         !m.getiren_id ? (
                           <>
@@ -211,6 +217,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                               accessibilityRole="button"
                               accessibilityLabel={`${t('canta.ortak.benGetiririm')} · ${m.ad}`}
                               onPress={() => onUstlen(m)}
+                              disabled={ustlenKapali === m.id}
                               hitSlop={{ top: 8, bottom: 8 }}
                               style={({ pressed }) => [s.benGetiririm, pressed && { opacity: 0.7 }]}>
                               <Text style={s.benGetiririmMetin} numberOfLines={1}>
@@ -225,7 +232,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                             benim={benim}
                             ad={kimAdi}
                             degisir={degisir}
-                            ayrildi={getirenAyrildi(m, benId, yonetici, kisiler)}
+                            ayrildi={ayrildi}
                             onPress={() => (degisir ? onKimGetirecek(m) : onKimGetiriyor(m))}
                           />
                         )
@@ -298,6 +305,7 @@ function Satir({
   onSil,
   onKutu,
   kutuEylem,
+  kutuTepki = false,
 }: {
   m: CantaMaddesi;
   /** Getirenin adı ("Sen") ya da "Üstlenilmedi": ekran okuyucu etiketine girer. */
@@ -320,6 +328,8 @@ function Satir({
    * `button` rolü, bu etiket, "Değiştirmek için iki kez dokun" ipucu ve basma tepkisi. Yoksa #993 KK5 göstergesi aynen.
    */
   kutuEylem?: string;
+  /** #1053 KK3: gösterge kutusu bir eylem yapıyorsa (getiren gezide değil, boşaltır) basılı hal; ekran okuyucu düzeni aynı. */
+  kutuTepki?: boolean;
 }) {
   const kutu = <KareOnay isaretli={m.cantada} v37 />;
   // #1032 KK1: eylem olan kutu satır düğmesinin kardeşi (içinde olsa iOS'ta satır düğmesi onu yutar, ekran okuyucu ulaşamaz).
@@ -327,7 +337,7 @@ function Satir({
   const sol = (
     <>
       {kutuDugme ? null : onKutu ? (
-        <Pressable onPress={onKutu} style={s.kutuAlani} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
+        <Pressable onPress={onKutu} style={({ pressed }) => [s.kutuAlani, kutuTepki && pressed && { opacity: 0.7 }]} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
           {kutu}
         </Pressable>
       ) : (
