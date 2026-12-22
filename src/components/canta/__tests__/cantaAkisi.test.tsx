@@ -1946,7 +1946,7 @@ describe('#800 Parça 2 · ortak liste', () => {
     unmount();
   });
 
-  it('#1053 KK1–KK3: getiren gezide değilken hap "Ayrılan üye", kutu basılı hal gösterir; boşaltma bildirimi ayrı metin, "bırak" metni aynı', async () => {
+  it('#1053 KK1–KK3: getiren gezide değilken hap "Ayrılan üye", kutu basılı hal gösterir; boşaltma bildirimi ayrı metin', async () => {
     mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
     mockDb.tablolar.canta_maddeleri = [...mockDb.tablolar.canta_maddeleri, madde({ id: 'o4', ad: 'Kamp ocağı', getiren_id: 'zeynep', created_at: '2026-11-30T10:00:04Z' })];
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
@@ -1990,6 +1990,23 @@ describe('#800 Parça 2 · ortak liste', () => {
     expect(screen.getByTestId('kisi-hapi-o4').props.accessibilityLabel).toBe('Kamp ocağı, Zeynep getiriyor');
   });
 
+  it('#1053 KK4: geç gelen "getiriyor" bandı açık "Geri al"ı kesinleştirmez; Geri al bandı önde kalır', async () => {
+    mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
+    mockDb.tablolar.canta_maddeleri = [...mockDb.tablolar.canta_maddeleri, madde({ id: 'o4', ad: 'Kamp ocağı', getiren_id: 'zeynep', created_at: '2026-11-30T10:00:04Z' })];
+    mockDb.guncellemeHatasi = { canta_maddeleri: '42501' };
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (4)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (4)' }));
+    mockDb.tablolar.members = [...mockDb.tablolar.members, { trip_id: 't1', user_id: 'zeynep', display_name: 'Zeynep', role: 'member', guest: false, joined_at: '2026-11-04T10:00:00Z' }];
+    fireEvent.press(screen.getByTestId('kisi-hapi-o4'));
+    // Yenileme sürerken üstlenilmemiş bir eşyayı silerim: "Geri al" bandı açılır.
+    fireEvent.press(screen.getByLabelText('Sil · JBL hoparlör'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Geri al' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('kisi-hapi-o4').props.accessibilityLabel).toBe('Kamp ocağı, Zeynep getiriyor'));
+    expect(screen.getByRole('button', { name: 'Geri al' })).toBeTruthy();
+    expect(mockDb.yazilan.some((y) => y.tur === 'delete')).toBe(false);
+  });
+
   it('#1053 KK5: boşaltmadan sonraki 600 ms içinde o satırın "Ben getiririm"i dokunuşa kapalı, sonra açılır', async () => {
     mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
     mockDb.tablolar.canta_maddeleri = [...mockDb.tablolar.canta_maddeleri, madde({ id: 'o4', ad: 'Kamp ocağı', getiren_id: 'zeynep', created_at: '2026-11-30T10:00:04Z' })];
@@ -2013,6 +2030,9 @@ describe('#800 Parça 2 · ortak liste', () => {
     const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (4)' })).toBeTruthy());
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (4)' }));
+    // #1053 KK2: yönetici de ayrılan getireni "Ayrılan üye" görür.
+    expect(within(screen.getByTestId('kisi-hapi-o4')).getByText('Ayrılan üye')).toBeTruthy();
+    expect(screen.getByTestId('kisi-hapi-o4').props.accessibilityLabel).toBe('Kamp ocağı, Ayrılan üye getiriyor');
     fireEvent.press(screen.getByTestId('kisi-hapi-o4'));
     expect(screen.getByText('Kim getirecek?')).toBeTruthy();
     expect(mockDb.yazilan.some((y) => y.tur === 'update')).toBe(false);

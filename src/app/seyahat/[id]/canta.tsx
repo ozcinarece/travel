@@ -37,6 +37,7 @@ import {
   adaGoreTekil,
   cantaAltSatiri,
   cantaKisileri,
+  CIFT_DOKUNUS_MS,
   ETIKETLER,
   GECICI_ONEK,
   getirenAyrildi,
@@ -148,8 +149,6 @@ type Bekleyen =
 type Hata = { metin: string; tekrar?: () => void; olay: number; sureli?: boolean };
 
 const YUZ_RENKLERI = { ben: cantaV20.ben, palet: cantaV20.yuzler };
-/** #1053 KK5: boşaltmadan sonra "Ben getiririm"in kapalı kaldığı süre. */
-export const CIFT_DOKUNUS_MS = 600;
 
 function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, benId, turler, ozelKategoriler, doldurmaGosterildi }: Props) {
   const esyalar = useEsyalar();
@@ -530,8 +529,8 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
             void qc.invalidateQueries({ queryKey: anahtar }).then(() => {
               const getiren = cantaKisileri(qc.getQueryData<Uye[]>(anahtar) ?? [], benId, YUZ_RENKLERI).find((k) => k.id === m.getiren_id);
               if (!getiren) return;
-              islem.kapat();
-              hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: getiren.ad }), true);
+              // Geç gelir: açık "Geri al" kesinleştirilmez (bant onu bitince görünür), başka bir bandın üstüne yazılmaz.
+              setHataDurumu((h) => h ?? { metin: t('canta.v37.kimGetiriyor', { kisi: getiren.ad }), olay: Date.now(), sureli: true });
             });
           },
         },

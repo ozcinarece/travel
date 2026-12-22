@@ -481,6 +481,9 @@ export function ortakSilinebilir(m: { getiren_id: string | null }, benId: string
   return getireniDegistirebilir(m, benId, yonetici) || !kisiler.some((k) => k.id === m.getiren_id);
 }
 
+/** #1053 KK5: getiren boşaltıldıktan sonra o satırın "Ben getiririm"inin kapalı kaldığı süre (ms). */
+export const CIFT_DOKUNUS_MS = 600;
+
 /**
  * #1032 KK2 (Ürün kararı B): getiren artık gezide değilse yönetici olmayan üye getireni yalnız boşaltabilir (RLS
  * `canta_maddeleri_ustlenen_yetkisi`, #968 istisnası). Bu durumda hapa ya da kutuya dokununca bant ve sayfa yok; eşya doğrudan

@@ -186,8 +186,9 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                 const k2 = kisi(m.getiren_id);
                 const degisir = getireniDegistirebilir(m, benId, yonetici);
                 const ayrildi = getirenAyrildi(m, benId, yonetici, kisiler);
-                // #1053 KK2: getiren gezide değilse hap uygulamanın her yerdeki terimiyle "Ayrılan üye" (`harcama.ayrilan`).
-                const kimAdi = benim ? t('canta.ortak.sen') : ayrildi ? t('harcama.ayrilan') : m.getiren_id ? (k2?.ad ?? t('canta.ortak.birUye')) : t('canta.ortak.ustlenilmedi');
+                // #1053 KK2: getiren gezide değilse hap uygulamanın her yerdeki terimiyle "Ayrılan üye" (`harcama.ayrilan`); rolden
+                // bağımsız (yönetici de aynı adı görür, yalnız dokunuş farklı).
+                const kimAdi = benim ? t('canta.ortak.sen') : m.getiren_id ? (k2?.ad ?? t('harcama.ayrilan')) : t('canta.ortak.ustlenilmedi');
                 return (
                   <View key={m.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(m))}>
                     <Satir
