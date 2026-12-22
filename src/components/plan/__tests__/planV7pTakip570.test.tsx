@@ -73,18 +73,18 @@ describe('Plan v7p takip (#570)', () => {
     expect(durakEtiketi({ ...satir('1'), vurgulu: true, buradasin: true })).toMatch(/, şu an buradasın$/);
   });
 
-  it('KK4: son günde "Günü sil" pasif (0.4), dokunulmaz, devre dışı okunur ve sebebi ipucunda', () => {
+  it('KK4: son günde "Günü kaldır" pasif (0.4), dokunulmaz, devre dışı okunur ve sebebi ipucunda', () => {
     const sil = jest.fn();
     const { getByText } = render(
       <SecimMenusu
         acik
         gorunus="v7p"
         baslik="Cuma · 27 Kasım"
-        secenekler={[{ etiket: t('gunler.gunuSil'), onPress: sil, tehlike: true, ayrac: true, pasif: true, ipucu: t('gunler.sonGun') }]}
+        secenekler={[{ etiket: t('gunler.gunuKaldir'), onPress: sil, tehlike: true, ayrac: true, pasif: true, ipucu: t('gunler.sonGun') }]}
         onKapat={() => undefined}
       />,
     );
-    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    const satirEl = getByText(t('gunler.gunuKaldir')).parent!.parent!;
     expect(satirEl.props.accessibilityState).toMatchObject({ disabled: true });
     expect(t('gunler.sonGun')).toBe('Tek gün kaldırılamaz.');
     expect(satirEl.props.accessibilityHint).toBe('Tek gün kaldırılamaz.');

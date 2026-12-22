@@ -6,7 +6,7 @@ import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
 
-/** `ayrac`: satırın üstünde ince çizgi (#554 KK4: ⋯ menüsünde "Günü sil"). `ipucu`: ekran okuyucu ipucu (#570: pasif satırın sebebi). */
+/** `ayrac`: satırın üstünde ince çizgi (#554 KK4: ⋯ menüsünde "Günü kaldır"). `ipucu`: ekran okuyucu ipucu (#570: pasif satırın sebebi). */
 /** `rozet` (#817 KK7, kanvas r40 `Canta_v21_Ver` 7): etiketin 8 px sağında Mandalina sayı rozeti; `rozet.etiket` ekran okuyucu etiketi. */
 /** `secili` (#898 KK7): şu anki seçim; ekran okuyucu "seçili" okur (görsel işaret kanvasta yok, eklenmez). */
 export type SecimSecenegi = {

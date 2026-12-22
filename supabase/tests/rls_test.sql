@@ -11315,4 +11315,63 @@ select pg_temp.hata_bekle($$select public.icerik_il_arastirma_yaz((select id fro
   '{"tanitim": {"bolge": {"deger": "x", "kaynaklar": ["http://kopya.example"]}}}')$$, '23514');
 delete from public.il_listeleri where il_slug = 'kuyruk-1574' or il_slug like 'tavan-1574-%';
 
+-- #1018 KK5 · KK6: gün ekleme 60 günde durur (22023, `seyahat_tarihleri` ile aynı ileti); eklemenin Geri al'ı bitişi yalnız
+-- eklenen gün hâlâ son günken eski haline döndürür, değilse bitişe dokunmaz.
+reset role;
+\set GU '''aaaaaaaa-1018-0000-0000-000000000001'''
+insert into auth.users (id, is_anonymous) values (:GU, false);
+insert into public.profiles (id, name, username) values (:GU, 'Gün Sahibi', 'gunsahibi1018');
+-- s1: 1 Mart–29 Nisan 2027, 60 gün. s2: 7–8 Ocak 2027, 2 gün.
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz, start_date, end_date) values
+  ('10180000-0000-4000-8000-0000000000f1', :GU, 'ChIJ-gun-1018', 'Uzun', 39.77, 30.52, 'Europe/Istanbul', '2027-03-01', '2027-04-29'),
+  ('10180000-0000-4000-8000-0000000000f2', :GU, 'ChIJ-gun-1018', 'Kısa', 39.77, 30.52, 'Europe/Istanbul', '2027-01-07', '2027-01-08');
+do $$ begin
+  assert (select count(*) from public.days where trip_id = '10180000-0000-4000-8000-0000000000f1') = 60, '#1018: 60 günlük gezi kuruldu';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:GU);
+-- KK5: 61. gün eklenmez; gün sayısı ve bitiş yerinde.
+select pg_temp.hata_bekle($$select public.gun_ekle('10180000-0000-4000-8000-0000000000f1')$$, '22023');
+do $$ begin
+  assert (select count(*) from public.days where trip_id = '10180000-0000-4000-8000-0000000000f1') = 60, '#1018 KK5: 61. gün eklenmedi';
+  assert (select end_date from public.trips where id = '10180000-0000-4000-8000-0000000000f1') = date '2027-04-29', '#1018 KK5: bitiş yerinde';
+end $$;
+-- KK5: 59 günlük gezide 60. gün eklenir (sınır dahil).
+select public.gunu_kaldir(id) from public.days where trip_id = '10180000-0000-4000-8000-0000000000f1' and index = 60;
+do $$
+declare e jsonb := public.gun_ekle('10180000-0000-4000-8000-0000000000f1');
+begin
+  assert e ->> 'index' = '60', '#1018 KK5: 60. gün eklenir: ' || e::text;
+end $$;
+-- KK6: 3. gün eklenir (bitiş 8 → 9 Ocak), sonra 4. gün de (bitiş 10 Ocak). Önce 3. günün eklemesi geri alınır: 3. gün artık son
+-- gün değil; gün kaldırılır (4. gün 3. olur, 9 Ocak) ama bitişe dokunulmaz (10 Ocak kalır, eklemeden önceki 8 Ocak'a dönmez).
+create temp table gun1018 (ad text primary key, e jsonb);
+grant all on gun1018 to authenticated;
+insert into gun1018 values ('e3', public.gun_ekle('10180000-0000-4000-8000-0000000000f2'));
+insert into gun1018 values ('e4', public.gun_ekle('10180000-0000-4000-8000-0000000000f2'));
+select public.gun_eklemeyi_geri_al((e ->> 'id')::uuid, (e ->> 'bitis')::date) from gun1018 where ad = 'e3';
+do $$
+declare t uuid := '10180000-0000-4000-8000-0000000000f2';
+begin
+  assert (select count(*) from public.days where trip_id = t) = 3, '#1018 KK6: eklenen gün kaldırıldı';
+  assert (select end_date from public.trips where id = t) = date '2027-01-10', '#1018 KK6: son gün olmayan eklemenin Geri al''ı bitişe dokunmadı';
+end $$;
+-- Son gün olan eklemede Geri al bitişi eski haline döndürür: yeni gezi 7–8 Ocak, ekleme bitişi 9'a uzatır, Geri al 8'e çeker.
+reset role;
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz, start_date, end_date) values
+  ('10180000-0000-4000-8000-0000000000f3', :GU, 'ChIJ-gun-1018', 'Kısa 2', 39.77, 30.52, 'Europe/Istanbul', '2027-01-07', '2027-01-08');
+set role authenticated;
+select pg_temp.as_user(:GU);
+insert into gun1018 values ('e5', public.gun_ekle('10180000-0000-4000-8000-0000000000f3'));
+do $$ begin
+  assert (select end_date from public.trips where id = '10180000-0000-4000-8000-0000000000f3') = date '2027-01-09', '#1018 KK6: ekleme bitişi uzattı';
+end $$;
+select public.gun_eklemeyi_geri_al((e ->> 'id')::uuid, (e ->> 'bitis')::date) from gun1018 where ad = 'e5';
+do $$ begin
+  assert (select count(*) from public.days where trip_id = '10180000-0000-4000-8000-0000000000f3') = 2, '#1018 KK6: son gün kaldırıldı';
+  assert (select end_date from public.trips where id = '10180000-0000-4000-8000-0000000000f3') = date '2027-01-08', '#1018 KK6: son günde bitiş eski haline';
+end $$;
+reset role;
+delete from public.trips where id in ('10180000-0000-4000-8000-0000000000f1', '10180000-0000-4000-8000-0000000000f2', '10180000-0000-4000-8000-0000000000f3');
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

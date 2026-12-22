@@ -829,7 +829,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       return `${kutular.length} işaretçi sayfanın üstünde (en alt ${enAlt} < sayfa üstü ${Math.round(sayfaUst)}); saatler geldi; rota çizgisi ekran görüntüsünde`;
     });
     // #1021 (koşu 9): #1060'tan beri bugün olmayan günün kartı gün detayını değil, gün haritasını açar; "Gün seçenekleri"
-    // (Düzenle) yalnız bugünün gün detayında. Gün haritasında gün menüsü ⋯ (`program.diger`) → "Günü kaldır" (`gunler.gunuSil`)
+    // (Düzenle) yalnız bugünün gün detayında. Gün haritasında gün menüsü ⋯ (`program.diger`) → "Günü kaldır" (`gunler.gunuKaldir`)
     // ile açılır (program.tsx). İkisi de olmazsa adım hata verir. Gün haritasında kaldırınca harita açık kalır: sonuç "2. gün
     // kaldırıldı" bandıdır (`gunMenusu.kaldirildi`; sunucu kaldırınca çıkar); gün detayından kaldırınca genel bakış da denetlenir.
     await k.adim('4-plan', 'Günü kaldır (2. gün, gün menüsü → Bu günü kaldır)', async () => {
@@ -848,7 +848,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       if (detaydan) await secenekler.tap();
       else {
         await diger.tap();
-        const gunuSil = page.getByRole('button', { name: tr.gunler.gunuSil, exact: true }).filter({ visible: true }).last();
+        const gunuSil = page.getByRole('button', { name: tr.gunler.gunuKaldir, exact: true }).filter({ visible: true }).last();
         await gunuSil.waitFor({ timeout: 5_000 });
         await gunuSil.tap();
       }

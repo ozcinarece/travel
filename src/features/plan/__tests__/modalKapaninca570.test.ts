@@ -1,4 +1,4 @@
-// #570 KK8: iOS'ta ⋯ Modal'ının `onDismiss`'i gelmezse "Günü sil" onayı 500 ms sonra yine açılır; ikisi birden açmaz.
+// #570 KK8: iOS'ta ⋯ Modal'ının `onDismiss`'i gelmezse "Günü kaldır" onayı 500 ms sonra yine açılır; ikisi birden açmaz.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
 

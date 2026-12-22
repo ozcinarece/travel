@@ -57,7 +57,7 @@ import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/feature
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
-import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
+import { GUN_GERI_AL_MS, gunGeriAlMetni, gunHataMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
@@ -797,12 +797,13 @@ function ProgramSekmesi({
   // ---------------------------------------------------------------- eylemler
   // #1227 KK1: eylem yalnız kendi bandını temizler; kaydedilmemiş sıranın bandı (`siraHataGunleri`) yalnız o günün başarılı
   // sıra yazımıyla ya da sürükle-bırakıyla kalkar.
-  const guvenli = async (is: () => Promise<unknown>) => {
+  // #1018 KK4 · KK5: `hataMetni` verilirse hata türüne göre metin (gün sınırı, artık geri alınamaz); yoksa genel metin.
+  const guvenli = async (is: () => Promise<unknown>, hataMetni?: (e: unknown) => string) => {
     setEylemHata(null);
     try {
       await is();
-    } catch {
-      eylemHatasi(t('program.hata'));
+    } catch (e) {
+      eylemHatasi(hataMetni ? hataMetni(e) : t('program.hata'));
     }
   };
   const tamamla = (d: Durak, geriAl = false) =>
@@ -925,7 +926,7 @@ function ProgramSekmesi({
   const gunBandiniGeriAl = () => {
     const b = gunBandi;
     setGunBandi(null);
-    if (b) guvenli(b.geriAl);
+    if (b) guvenli(b.geriAl, (e) => gunHataMetni(e, 'geriAl'));
   };
   // KK2: gün sunucuda kaldırılır (durakları Listem'e, sonrakiler bir öne, bitiş bir gün geri); KK3: Geri al eski yerine koyar.
   const gunuKaldir = (g: Gun) => {
@@ -945,7 +946,7 @@ function ProgramSekmesi({
     guvenli(async () => {
       const yeni = await gunEkle.mutateAsync();
       gunBandiGoster(gunGeriAlMetni('eklendi', yeni.index), () => gunEklemeyiGeriAlMut.mutateAsync(yeni));
-    });
+    }, (e) => gunHataMetni(e, 'ekle'));
   // KK1: "Durakları başka güne taşı" — gün seçimi (diğer günler), duraklar aynı sırayla hedef günün sonuna.
   const duraklariTasi = (g: Gun) => {
     setMenuGun(null);
@@ -2452,7 +2453,7 @@ function ProgramSekmesi({
                 { etiket: t('gunOteli.menu'), onPress: otelAc },
                 // #554 KK4: en altta çizgiyle ayrık, kırmızı satır → #905 KK1: gün menüsü. #1005 KK1: adı "Günü kaldır" (açtığı
                 // sayfadaki eylemle aynı fiil). #570 KK4: tek günlük gezide pasif, ipucu "Tek gün kaldırılamaz.".
-                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
+                { etiket: t('gunler.gunuKaldir'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
               ]
             : []
         }

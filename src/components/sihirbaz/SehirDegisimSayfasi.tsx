@@ -1,4 +1,4 @@
-// #581 KK3b: taslak seyahatin şehri değişince ve 3. adımda yer seçildiyse onay çekmecesi. Günü sil onayıyla aynı çekmece
+// #581 KK3b: taslak seyahatin şehri değişince ve 3. adımda yer seçildiyse onay çekmecesi. Günü kaldır onayıyla aynı çekmece
 // (`GunSilSayfasi`, `v7pCekmece`): soru başlığı "Şehir {şehir} olsun mu?", altında "Seçtiğin {n} yer listeden çıkar.", kırmızı
 // "Devam et", altta büyük "Vazgeç".
 import { Pressable, StyleSheet, Text, View } from 'react-native';

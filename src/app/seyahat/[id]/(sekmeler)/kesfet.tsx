@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -1187,7 +1187,8 @@ function Kesfet({
   };
   // #997 KK1: HaritaListe'ye giden olay işleyicilerinin son hali (dokunuşta okunur): prop'lar her çizimde yeni işlev taşımasın.
   const isleyiciler = useRef({ sekmeSec, listeyeEkle, cekmecedenCikar });
-  useEffect(() => {
+  // #1018 KK-ek1: boyamadan önce yenilenir; bir çocuk effect'i (aynı commit'te) bayat işleyici çağırmaz.
+  useLayoutEffect(() => {
     isleyiciler.current = { sekmeSec, listeyeEkle, cekmecedenCikar };
   });
   const rehberSekmesiVar = !!rehberSehir;
