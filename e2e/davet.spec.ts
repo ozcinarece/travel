@@ -316,9 +316,9 @@ test.describe('katıldıktan sonra sohbet ve fotoğraf (#657)', () => {
     await page.goto(`/r/${DAVET_TOKENI}`);
     await page.waitForURL(new RegExp(`/seyahat/${SEYAHAT}/gezi\\?katildin=1`), { timeout: 30_000 });
     expect(cagrilar.filter((c) => c.yol === '/rest/v1/rpc/davetle_katil')).toHaveLength(1);
-    // Katılım penceresi kapanır, Sohbet sekmesine geçilir.
+    // Katılım penceresi kapanır; #1614 KK2: sohbet Gezi sayfasının sağ üstündeki simgeden açılır.
     await page.getByRole('button', { name: tr.davet.katildin.program }).first().click();
-    await page.getByText(tr.seyahatMenusu.sohbet, { exact: true }).click();
+    await page.getByRole('button', { name: new RegExp(`^(${tr.seyahatV7.sohbet}|${tr.seyahatV7.sohbetOkunmamis})$`) }).first().click();
     await expect(page.getByText(tr.sohbet.bos)).toBeVisible({ timeout: 30_000 });
     // Seyahat kanalı mesajları dinliyor (realtime yuvası açıldı, katılım yanıtlandı).
     await expect.poll(() => sohbet.kanallar.some((k) => k.topic === `realtime:seyahat:${SEYAHAT}` && k.tablolar.some((t) => t.table === 'mesajlar')), { timeout: 30_000 }).toBe(true);

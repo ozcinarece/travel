@@ -890,136 +890,45 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     });
   }
 
-  // ---------------------------------------------------------------- 5. Çanta
+  // ---------------------------------------------------------------- 5. Bavul
   if (calissin('canta')) {
-    // #1021 (koşu 9): çanta bu gezide ilk açılışta "Listemden doldur"la açılır (`ListedenDoldur`, #806 KK3). Eşya listesi yüklenirken
-    // altta "Boş başla" görünür; liste boşsa (test hesabı) yerini "Çantaya geç" alır, tür seçilmeden pasiftir (#817 KK8). "Boş
-    // başla"ya tam o arada dokunulunca dokunuş boşa gidebiliyor, çanta açılmıyordu (koşu 9, adım 30). Sekmeler görünene kadar:
-    // "Boş başla", ya da "Çantaya geç" (pasifse önce ilk tür hapı). Geçilemezse adım hata verir.
-    const benimSekmesi = () => page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).filter({ visible: true });
-    const bosBaslaDugmesi = page.getByRole('button', { name: tr.canta.doldur.bosBasla, exact: true }).filter({ visible: true }).first();
-    const cantayaGecDugmesi = page.getByRole('button', { name: tr.canta.doldur.cantayaGec, exact: true }).filter({ visible: true }).first();
-    const cantayaGec = async () => {
-      const yollar: string[] = [];
-      for (let i = 0; i < 4; i += 1) {
-        if (await benimSekmesi().first().waitFor({ timeout: 2_500 }).then(() => true, () => false)) return yollar;
-        if (await bosBaslaDugmesi.isVisible().catch(() => false)) {
-          await bosBaslaDugmesi.tap({ timeout: 3_000 }).catch(() => undefined);
-          yollar.push('Boş başla');
-        } else if (await cantayaGecDugmesi.isVisible().catch(() => false)) {
-          if (!(await cantayaGecDugmesi.isEnabled().catch(() => false))) {
-            // Pasifken listede eşya satırı yok: görünen onay kutuları yalnız tür haplarıdır.
-            const tur = page.getByRole('checkbox').filter({ visible: true }).first();
-            if (await varsaDokun(tur)) yollar.push('ilk tür seçildi');
-          }
-          await cantayaGecDugmesi.tap({ timeout: 3_000 }).catch(() => undefined);
-          yollar.push('Çantaya geç');
-        }
-      }
-      if (!(await benimSekmesi().first().isVisible().catch(() => false))) {
-        throw new Error(`Listemden doldur ekranından çantaya geçilemedi (${yollar.join(', ') || 'Boş başla ve Çantaya geç yok'})`);
-      }
-      return yollar;
-    };
-    await k.adim('5-canta', 'Çanta (Gezi › Diğer seçenekler › Çanta)', async () => {
-      await geziSekmesi();
-      await dugme(tr.seyahatV7.menu).tap();
-      // #1037: satır açık menünün içinde aranır (web'de Modal `role="dialog"`). Plan modunda gövdedeki "Çanta" girişi (#869 KK10)
-      // DOM'da menüden önce gelir; `.first()` onu seçince perde dokunuşu keser, Playwright her denemede arkadaki listeyi başka
-      // hizayla kaydırır (ekran "zıplar") ve dokunuş 20 sn'de düşer.
-      const menu = page.getByRole('dialog').last();
-      const oge = menu.getByRole('button', { name: new RegExp(`^${tr.canta.menu}`) }).or(menu.getByText(tr.canta.menu, { exact: true })).first();
-      try {
-        await k.olc(() => oge.tap(), () => expect(benimSekmesi().or(bosBaslaDugmesi).or(cantayaGecDugmesi).first()).toBeVisible({ timeout: 20_000 }));
-      } catch (e) {
-        // Açık kalan menü sonraki adımları (Harcama, Paylaş) kapatmasın: önce Escape, kapanmadıysa menüdeki "Vazgeç".
-        if (await menu.isVisible().catch(() => false)) {
-          await page.keyboard.press('Escape').catch(() => undefined);
-          if (await menu.isVisible().catch(() => false)) await varsaDokun(menu.getByRole('button', { name: tr.genel.vazgec, exact: true }).last());
-        }
-        throw e;
-      }
-      const yollar = await cantayaGec();
+    // #1614 Bavul v55: Bavul alt menüde bir sekme (rozetli adı "Bavul, n eşya boşta"); iki bölüm "Benim bavulum · n" | "Ortak · n";
+    // tek ekleme yolu "+ Eşya ekle" sayfası (`EsyaEkleSayfasi`): ara kutusuna yazılan ad listede yoksa "“ad” yeni eşya" ve alttaki
+    // düğme ("…’ı bavuluma ekle"). "Listeme de kaydet" kapatılır; eşya test hesabının profil listesine girmez.
+    const bavulBolumleri = () =>
+      page.getByRole('tab', { name: new RegExp(`^(${[tr.bavul.sekmeBenim, tr.bavul.sekmeOrtak].map((m) => kalip(m).source.slice(1, -1)).join('|')})`) }).filter({ visible: true });
+    await k.adim('5-canta', 'Bavul (alt menü)', async () => {
+      const bavul = page.getByRole('tab', { name: new RegExp(`^${tr.seyahatMenusu.bavul}`) }).filter({ visible: true }).first();
+      await k.olc(() => bavul.tap(), () => expect(bavulBolumleri().first()).toBeVisible({ timeout: 20_000 }));
       await engeller();
-      if (yollar.length > 0) return `Listemden doldur açıldı; ${yollar.join(', ')}`;
     });
-    const kategoriArtisi = () =>
-      page.getByRole('button', { name: new RegExp(`^(${[...Object.values(tr.canta.v36.kategoriyeEkle), tr.canta.v36.kategoriyeEkleOzel].map((m) => kalip(m).source.slice(1, -1)).join('|')})$`) });
-    const bantlaEkle = async (ad: string) => {
-      const arti = kategoriArtisi();
-      if ((await arti.count()) === 0) throw new Error('kategori bandında artı yok');
-      await arti.first().tap();
-      const yazi = page.getByTestId('satir-ici-yazi');
-      await yazi.waitFor({ timeout: 5_000 });
-      await yazi.fill(ad);
-      await k.olc(() => page.getByTestId('satir-ici-ekle').tap(), () => expect(page.getByText(ad, { exact: true }).first()).toBeVisible({ timeout: 10_000 }));
-    };
-    // #1021 (koşu 8): boş çantada kategori bandı (ve bant artısı) yok; boş durumda "Listemden doldur" ve altta "+ Eşya ekle"
-    // (`BenimCantam`), boş Ortak listede ortada "+ Ortak eşya ekle" (`OrtakListe`). Bant varsa bant artısıyla satır içi eklenir;
-    // yoksa düğme Hızlı ekle'yi açar (`HizliEkle`): yaz, "“ad” ekle" (`hizli-yeni-ekle`), "Az önce eklendi"de görünür, geri,
-    // listede görünür. Hiçbiri yoksa ya da eşya listede görünmezse adım hata verir.
-    // #1159 KK3: Hızlı ekle'de "Profilime de kaydet" işaretliyse kaldırılır (uygulamada Benim çantam'da varsayılan işaretli,
-    // `HizliEkle.tsx` `profilime`); eşya test hesabının profil listesine girmez, "Listemden doldur"un boş hali her koşuda denenir.
-    // İşaret `aria-checked`tan okunur (#1159 KK5); öznitelik yoksa (eski yayın) varsayılan işaretli sayılıp bir kez dokunulur.
-    const profilimeKaydetmeyi = async (varsayilanIsaretli: boolean) => {
-      const kutu = page.getByRole('checkbox', { name: tr.canta.hizli.profilime, exact: true }).filter({ visible: true }).first();
-      if (!(await kutu.isVisible().catch(() => false))) return 'kutu yok';
-      const once = await kutu.getAttribute('aria-checked');
-      if (once === 'false' || (once === null && !varsayilanIsaretli)) return 'zaten işaretsiz';
-      await kutu.tap();
-      if (once === null) return 'işaret kaldırıldı (öznitelik yok)';
-      await expect(kutu).toHaveAttribute('aria-checked', 'false', { timeout: 3_000 });
-      return 'işaret kaldırıldı';
-    };
-    const esyaEkle = async (ad: string, dugmeler: string[], profilimeVarsayilan = false) => {
-      if ((await kategoriArtisi().count()) > 0) {
-        await bantlaEkle(ad);
-        return 'bant artısıyla';
-      }
-      const ac = page
-        .getByRole('button', { name: new RegExp(`^(${dugmeler.map((d) => kalip(d).source.slice(1, -1)).join('|')})$`) })
-        .filter({ visible: true })
-        .last();
-      if (!(await ac.waitFor({ timeout: 5_000 }).then(() => true, () => false))) throw new Error('kategori bandında artı da eşya ekle düğmesi de yok');
-      await ac.tap();
-      const kutu = page.getByLabel(tr.canta.hizli.yerTutucu, { exact: true }).filter({ visible: true });
-      await kutu.waitFor({ timeout: 10_000 });
-      await kutu.fill(ad);
-      const profilime = await profilimeKaydetmeyi(profilimeVarsayilan);
+    const esyaEkle = async (ad: string, giris: string) => {
+      await page.getByRole('button', { name: giris, exact: true }).filter({ visible: true }).first().tap();
+      const ara = page.getByTestId('bavul-ekle-ara').filter({ visible: true });
+      await ara.waitFor({ timeout: 10_000 });
+      await ara.fill(ad);
+      const kaydet = page.getByRole('switch', { name: tr.bavul.ekle.listemeKaydet }).filter({ visible: true }).first();
+      if ((await kaydet.isVisible().catch(() => false)) && (await kaydet.getAttribute('aria-checked')) !== 'false') await kaydet.tap().catch(() => undefined);
       const satir = () => page.getByText(ad, { exact: true }).filter({ visible: true }).first();
-      await k.olc(() => page.getByTestId('hizli-yeni-ekle').filter({ visible: true }).tap(), () => expect(satir()).toBeVisible({ timeout: 10_000 }));
-      await page.getByRole('button', { name: tr.canta.geri, exact: true }).filter({ visible: true }).first().tap();
-      await expect(satir()).toBeVisible({ timeout: 10_000 });
-      return `Hızlı ekle ile (boş liste; Profilime de kaydet: ${profilime})`;
+      await k.olc(() => page.getByTestId('bavul-ekle-dugme').filter({ visible: true }).tap(), () => expect(satir()).toBeVisible({ timeout: 10_000 }));
     };
-    // Sıra `CantaSekmeleri`: Benim çantam, Ortak liste. Adlar sayıdan bağımsız ("Ortak liste (0)" de "(3)" de eşleşir).
-    const cantaSekmeleri = () =>
-      page
-        .getByRole('tab', { name: new RegExp(`^(${[tr.canta.v28.sekmeBenim, tr.canta.v28.sekmeOrtak].map((m) => kalip(m).source.slice(1, -1)).join('|')})$`) })
-        .filter({ visible: true });
-    await k.adim('5-canta', 'Benim çantam: eşya ekle', async () => {
-      await cantayaGec();
-      await benimSekmesi().tap();
-      return `Test şarj kablosu eklendi (${await esyaEkle('Test şarj kablosu', [tr.canta.esyaEkle], true)})`;
+    await k.adim('5-canta', 'Benim bavulum: eşya ekle', async () => {
+      const durum = await sekmeDurumlari(bavulBolumleri());
+      if (durum.length !== 2) throw new Error(`Bavul bölümleri bulunamadı (${durum.length})`);
+      await sekmeyiSec(bavulBolumleri(), 0, seciliSekme(durum) ?? 0);
+      await esyaEkle('Test şarj kablosu', tr.bavul.esyaEkle);
+      return 'Test şarj kablosu eklendi (Eşya ekle sayfası)';
     });
     await k.adim('5-canta', 'Ortak liste', async () => {
-      const sekmeler = cantaSekmeleri();
-      const durum = await sekmeDurumlari(sekmeler);
-      if (durum.length !== 2) throw new Error(`Çanta sekmeleri bulunamadı (${durum.length} sekme)`);
-      // İki sekmede seçili olan görünümden ayrılamaz: önceki adım Benim çantam'a (ilk sekme) dokundu.
-      const neden = await sekmeyiSec(sekmeler, 1, seciliSekme(durum) ?? 0);
-      const yol = await esyaEkle('Test çadır', [tr.canta.ortak.bosEkle, tr.canta.ortak.ekle]);
-      return `Ortak liste seçildi (${neden}); Test çadır eklendi (${yol})`;
+      const durum = await sekmeDurumlari(bavulBolumleri());
+      const neden = await sekmeyiSec(bavulBolumleri(), 1, seciliSekme(durum) ?? 0);
+      await esyaEkle('Test çadır', tr.bavul.ortakEsyaEkle);
+      return `Ortak seçildi (${neden}); Test çadır boşta eklendi`;
     });
     await k.adim('5-canta', 'Ben getiririm', async () => {
-      const ben = page.getByRole('button', { name: new RegExp(`^${tr.canta.ortak.benGetiririm}`) }).first();
+      const ben = page.getByRole('button', { name: new RegExp(`^${tr.canta.ortak.benGetiririm}`) }).filter({ visible: true }).first();
       if (!(await ben.waitFor({ timeout: 3_000 }).then(() => true, () => false))) throw new Error('Ben getiririm düğmesi yok');
       await k.olc(() => ben.tap(), () => bekle(1_500));
-    });
-    await k.adim('5-canta', 'Başkasına ata (varsa)', async () => {
-      const ver = page.getByTestId('ver-cekmecesi-dugme');
-      if (!(await ver.isVisible().catch(() => false))) throw new Atla('gezide başka üye yok; atanacak kimse yok');
-      await k.olc(() => ver.getByRole('button').first().tap());
     });
   }
 
