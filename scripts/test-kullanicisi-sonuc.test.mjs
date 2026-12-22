@@ -281,3 +281,11 @@ test('iş akışı: Özet adımı Artifact adımından önce aynı ozet.json üz
   assert.match(yml, /TK_CIKTI: test-kullanicisi-cikti\n/);
   assert.match(a.metin, /path: test-kullanicisi-cikti\/\n/);
 });
+
+test('#1066: ek görüntü adı (kesfet-yukleniyor) ve Keşfet uyarı notu denetimden geçer; bozuk ad reddedilir', () => {
+  const not = '#1039: Keşfet 20 sn içinde yüklenmedi; görüntü yükleniyor halinde';
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ no: 1, senaryo: '1-giris', not, ek_goruntu: '01-1-giris-ek-kesfet-yukleniyor.png' })] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ ek_goruntu: null })] })), []);
+  assert.ok(ozetDenetle(ozet({ adimlar: [adim({ ek_goruntu: '../ekran/x.png' })] })).some((s) => s.endsWith('.ek_goruntu: ad')));
+  assert.ok(ozetDenetle(ozet({ adimlar: [adim({ ek_goruntu: 3 })] })).some((s) => s.endsWith('.ek_goruntu: tür')));
+});

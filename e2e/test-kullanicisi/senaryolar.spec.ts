@@ -157,10 +157,20 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       45_000,
     );
     if (/\/giris\b/.test(new URL(page.url()).pathname)) throw new Error('giriş ekranı göründü: oturum alınmadı');
+    // #1066 KK2: içerik gelmeden önceki an (iskelet) de görülsün; ölçüme girmez. İskelet 300 ms eşikten sonra çizilir (`Iskelet.tsx`),
+    // bu yüzden önce iskelet bloğu ya da içerik beklenir (en çok 3 sn). İçerik iskeletten önce geldiyse görüntü alınmaz.
+    const kesfet = page.getByTestId('kesfet-kapsayici');
+    await expect(kesfet.getByTestId(/^iskelet-/).filter({ visible: true }).first().or(page.locator('[data-testid="kesfet-kapsayici"][aria-busy="false"]')))
+      .toBeVisible({ timeout: 3_000 })
+      .catch(() => undefined);
+    if ((await kesfet.getAttribute('aria-busy', { timeout: 1_000 }).catch(() => null)) === 'true') await k.ekGoruntu('kesfet-yukleniyor');
     // #1039 KK1: arama alanı beklerken de gerçek; göründüğü an ekran ilk 300 ms'de olabilir (iskelet kasıtlı olarak yok) ve
-    // görüntü boş çıkıyordu (koşu 6). Görüntü içerik gelince alınır (ölçüme girmez).
-    await expect(page.getByTestId('kesfet-kapsayici')).toHaveAttribute('aria-busy', 'false', { timeout: 20_000 })
-      .catch(() => console.warn('#1039: Keşfet 20 sn içinde yüklenmedi; görüntü yükleniyor halinde'));
+    // görüntü boş çıkıyordu (koşu 6). Adımın görüntüsü içerik gelince alınır (ölçüme girmez).
+    // #1066 KK1: 20 sn'de gelmezse uyarı adımın notu olur (ozet.json), yalnız konsola yazılmaz; adım yine geçer.
+    return expect(kesfet).toHaveAttribute('aria-busy', 'false', { timeout: 20_000 }).then(
+      () => undefined,
+      () => '#1039: Keşfet 20 sn içinde yüklenmedi; görüntü yükleniyor halinde',
+    );
   });
   if (!girisTamam) {
     k.yaz();

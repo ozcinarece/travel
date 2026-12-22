@@ -50,6 +50,8 @@ export type Adim = {
   not: string | null;
   konsol_hatalari: string[];
   ekran_goruntusu: string | null;
+  /** #1066 KK2: adımın ölçüme girmeyen ek görüntüsü (ör. 1. adımda içerik gelmeden önceki an); yalnız alındığı adımda. */
+  ek_goruntu?: string | null;
 };
 
 /** Adımı "varsa" koşulu sağlanmadığı için atlamak (hata değil). */
@@ -216,6 +218,22 @@ export class Kayit {
     this.gecerli = null;
     this.yaz();
     return a.durum === 'tamam';
+  }
+
+  /**
+   * #1066 KK2: geçerli adımda ölçüme girmeyen ek görüntü (`ekran/<no>-<senaryo>-<ad>.png`, adımın görüntüsüyle aynı arşive girer).
+   * Alınamazsa adım düşmez, alan boş kalır.
+   */
+  async ekGoruntu(ad: string): Promise<void> {
+    const a = this.gecerli;
+    if (!a) return;
+    const dosya = `${String(a.no).padStart(2, '0')}-${a.senaryo}-ek-${slug(ad)}.png`;
+    try {
+      await this.page.screenshot({ path: path.join(this.klasor, 'ekran', dosya), animations: 'allow', timeout: 5_000 });
+      a.ek_goruntu = dosya;
+    } catch {
+      a.ek_goruntu = null;
+    }
   }
 
   /**

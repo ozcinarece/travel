@@ -57,6 +57,8 @@ const ADIM_ALANLARI = {
   not: 'metin?',
   konsol_hatalari: 'dizi',
   ekran_goruntusu: 'metin?',
+  // #1066 KK2: ölçüme girmeyen ek görüntünün adı (ör. 1. adımda `kesfet-yukleniyor`); görüntünün kendisi şifreli arşivde.
+  ek_goruntu: 'metin?',
 };
 const SONUC_ALANLARI = ['tamam', 'hata', 'atlandi'];
 const GOOGLE_ALANLARI = ['maps_js', 'places', 'rota', 'otomatik_tamamlama', 'diger_fonksiyon'];
@@ -138,7 +140,9 @@ export function ozetDenetle(ozet) {
     }
     if (a.durum !== undefined && !['tamam', 'hata', 'atlandi'].includes(a.durum)) sorunlar.push(`${yer}.durum: değer`);
     if (a.zemin !== undefined && !['zamaninda', 'gec'].includes(a.zemin)) sorunlar.push(`${yer}.zemin: değer`);
-    if (typeof a.ekran_goruntusu === 'string' && !/^[\w.-]+\.png$/.test(a.ekran_goruntusu)) sorunlar.push(`${yer}.ekran_goruntusu: ad`);
+    for (const alan of ['ekran_goruntusu', 'ek_goruntu']) {
+      if (typeof a[alan] === 'string' && !/^[\w.-]+\.png$/.test(a[alan])) sorunlar.push(`${yer}.${alan}: ad`);
+    }
     (Array.isArray(a.konsol_hatalari) ? a.konsol_hatalari : []).forEach((m, j) => {
       if (typeof m !== 'string') sorunlar.push(`${yer}.konsol_hatalari[${j}]: tür`);
       else metinDenetle(m, `${yer}.konsol_hatalari[${j}]`, sorunlar, { tirnak: true });
