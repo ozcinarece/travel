@@ -420,6 +420,19 @@ describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
     expect(duz(within(kutu).getByText('Nereye gitmek istersin?').props.style)).toMatchObject({ fontSize: 16, fontFamily: 'Figtree_700Bold', color: '#0e1430' });
   });
 
+  it('#948 KK4: basılı hal (0.85) bütün alanda: başlığa basınca da alan solar, iç kutuda ayrıca solma yok', async () => {
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('ana-arama-alani'));
+    // Başlık ve kutu aynı düğmenin (alanın) içinde: basılı stil alanın kendi stilinden gelir.
+    const [dugme] = e.UNSAFE_root.findAll((d) => d.props.testID === 'ana-arama-alani' && typeof d.props.style === 'function');
+    const stil = dugme.props.style as (d: { pressed: boolean }) => unknown;
+    expect(duz(stil({ pressed: true }))).toMatchObject({ opacity: 0.85, backgroundColor: '#EEF1FA' });
+    expect(duz(stil({ pressed: false })).opacity).toBeUndefined();
+    expect(within(e.getByTestId('ana-arama-alani')).getByText('Yeni bir gezi mi?')).toBeTruthy();
+    expect(duz(e.getByTestId('ana-arama-kutu').props.style).opacity).toBeUndefined();
+  });
+
   it('#901 KK2: gezi sırasında da başlıklı; gezisi olmayan halde yalnız alan ve kutu', async () => {
     mockSeyahatler = [sy('Bir', gun(-1), gun(1))];
     const e = render(<AnaSayfa />);

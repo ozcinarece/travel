@@ -215,6 +215,11 @@ type Props = {
    */
   geriRef?: { current: (() => boolean) | null };
   /**
+   * #948 KK1: ekran odakta mı (verilmezse odakta sayılır). Sekmeler arkada kurulu kaldığı için (#79) başka sekmede açılan klavye,
+   * arkadaki bu ekranda kartı kapatmasın ve sayfayı kısaya indirmesin.
+   */
+  ekranOdakta?: boolean;
+  /**
    * #909: haritadan ekle — verilirse Google'ın yer ikonları soluk açılır ve dokunulabilir (KK1). Dokunulan yer listede bir satırsa
    * ya da listemizdeyse o pinin yolu (KK4); değilse alt sayfa yer kartına döner. `onEkle` "+ Ekle" (kart kapanır, KK5), `onCikar`
    * "✓ Eklendi" (listeden çıkarır, #945 inceleme 4), `onAc` "Ayrıntı", `onHata` yer açılamadı. `yer` yalnız bellekte (PRD §7).
@@ -323,10 +328,17 @@ export function HaritaListe(p: Props) {
   const [googleEylem, setGoogleEylem] = useState<{ id: string; tur: 'ekle' | 'ayrinti' } | null>(null);
   const googleVeri = googleGuncel?.veri ?? (googleId && !googleGuncel?.hata && !googleDokunus ? (oncekiGoogle ?? undefined) : undefined);
 
-  // KK8: klavye açılınca (arama) sayfa kısaya iner.
+  // KK8: klavye açılınca (arama) sayfa kısaya iner. #948 KK1: yalnız ekran odaktayken; kapanış her zaman dinlenir (odaktan çıkarken
+  // açık kalan klavyenin kapanışı kaçmasın).
+  const ekranOdakta = p.ekranOdakta !== false;
+  const ekranOdaktaRef = useRef(ekranOdakta);
+  useLayoutEffect(() => {
+    ekranOdaktaRef.current = ekranOdakta;
+  }, [ekranOdakta]);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
     const ac = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      if (!ekranOdaktaRef.current) return;
       klavyeRef.current = true;
       setKlavye(true);
       setHal(klavyeAcilincaHal);

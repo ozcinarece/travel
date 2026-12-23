@@ -140,6 +140,14 @@ function Kesfet({
   // #920 KK5: Android geri yalnız bu sekme odaktayken alt sayfaya (kart kapanır / sayfa kısalır) gider; sekmeler pencereden
   // ayrılmadığı için (#79) düz dinleyici başka sekmede de geri tuşunu yutardı.
   const haritaGeri = useRef<(() => boolean) | null>(null);
+  // #948 KK1: sekme odakta mı (sekmeler arkada kurulu kalır, #79); harita-liste başka sekmenin klavyesine tepki vermesin.
+  const [ekranOdakta, setEkranOdakta] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setEkranOdakta(true);
+      return () => setEkranOdakta(false);
+    }, []),
+  );
   // #964 KK4: bu ekranda eklenenlerin oturumu — sekmeden çıkınca (aşağıdaki odak etkisinin temizliği) yenilenir; dönüşte bu
   // ekranda eklenen yerler de önerilerden düşer.
   const [eklemeOturumu, setEklemeOturumu] = useState(0);
@@ -1417,6 +1425,8 @@ function Kesfet({
         oturum={eklemeOturumu}
         tz={seyahat.tz}
         geriRef={haritaGeri}
+        // #948 KK1: arkadaki sekmede başka ekranın klavyesi kartı kapatmasın.
+        ekranOdakta={ekranOdakta}
         // #909: haritadan ekle (yukarıdaki `haritadan`).
         haritadan={haritadan}
         odak={odak}

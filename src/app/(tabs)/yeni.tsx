@@ -303,6 +303,14 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
 
   // #581 KK4: Android geri tuşu sihirbazda bir önceki adıma döner (1. adımda sistem davranışı).
   const haritaGeri = useRef<(() => boolean) | null>(null);
+  // #948 KK1: sekme odakta mı (sekmeler arkada kurulu kalır, #79); harita-liste başka sekmenin klavyesine tepki vermesin.
+  const [ekranOdakta, setEkranOdakta] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setEkranOdakta(true);
+      return () => setEkranOdakta(false);
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       const abonelik = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -923,7 +931,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         {ilBekliyor ? (
           <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
         ) : (
-          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} geriRef={haritaGeri} listeHazir={mekanlar.data !== undefined} />
+          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} geriRef={haritaGeri} ekranOdakta={ekranOdakta} listeHazir={mekanlar.data !== undefined} />
         )}
       </AdimKabugu>
       {mekanPaneli}
