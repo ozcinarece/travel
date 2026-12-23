@@ -921,6 +921,7 @@
     "gezidenEklendi": "{durak} durak eklendi · {mekan} mekan listende",
     "gezidenEklendiListe": "{mekan} mekan listene eklendi",
     "konumIzni": "Konum izni kapalı. Vardığın duraklar kendiliğinden işaretlenmiyor.",
+    "konumIzniSorulmadi": "Vardığın duraklar kendiliğinden işaretlensin",
     "diger": "Diğer",
     "haritadaGor": "Haritada gör",
     "paneliAc": "Çizelgeyi aç",

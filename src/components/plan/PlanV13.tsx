@@ -21,6 +21,7 @@ import { t } from '@/i18n';
 import { webCanliBolge } from '@/lib/duyuru';
 import { anaV5, planV13, renk, yazi } from '@/theme';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
+import type { KonumIzni } from '@/features/konum/useKonum';
 
 /** Kanvas: genel bakış haritası 230 pt, gün detayı haritası 190 pt. */
 export const GENEL_HARITA_BOY = 230;
@@ -210,8 +211,8 @@ export function PlanGunDetayi(p: {
   aksam: { yerler: BosGunYeri[]; eklenenler: Set<string>; onEkle: (id: string) => void; pasif?: boolean; onTumu: () => void } | null;
   onDurakEkle: () => void;
   uyari: string | null;
-  /** #242 KK4 (kanvas 23d-C): bugünde konum izni reddedildiyse uyarı satırı ve "Ayarları aç"; değilse null. */
-  onKonumAyarlari?: (() => void) | null;
+  /** Bugünde konum izni satırı: #242 KK4 (kanvas 23d-C) reddedildiyse "Ayarları aç", #746 (23d-D) sorulmadıysa "Konuma izin ver"; değilse null. */
+  konumIzni?: { izin: Exclude<KonumIzni, 'bekliyor' | 'verildi'>; onAyarlar: () => void; onIzinVer: () => void } | null;
 }) {
   const ust = useSafeAreaInsets().top;
   return (
@@ -235,9 +236,9 @@ export function PlanGunDetayi(p: {
         {p.harita}
         <View style={s.gunGovde}>
           {p.ozet ? <Text style={s.ozet}>{p.ozet}</Text> : null}
-          {p.onKonumAyarlari ? (
+          {p.konumIzni ? (
             <View style={s.konumUyari}>
-              <KonumIzniUyarisi onAyarlar={p.onKonumAyarlari} />
+              <KonumIzniUyarisi izin={p.konumIzni.izin} onAyarlar={p.konumIzni.onAyarlar} onIzinVer={p.konumIzni.onIzinVer} />
             </View>
           ) : null}
           {p.uyari ? (
