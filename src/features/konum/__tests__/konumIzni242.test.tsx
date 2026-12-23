@@ -1,7 +1,7 @@
 // #242: konum izni sayfa açılınca istenmez; üç izin hali (sorulmadı · reddedildi · verildi) ve Plan uyarısı.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
-import { AppState, Linking } from 'react-native';
+import { AppState, Linking, StyleSheet } from 'react-native';
 
 import { KonumIzniSatiri, KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { t } from '@/i18n';
@@ -115,11 +115,26 @@ describe('#242 KonumIzniSatiri (kanvas 23d)', () => {
 
   it('KK4 · Plan uyarısı: yeni metin ve "Ayarları aç"', () => {
     const ayarlar = jest.fn();
-    render(<KonumIzniUyarisi onAyarlar={ayarlar} />);
+    render(<KonumIzniUyarisi izin="reddedildi" onAyarlar={ayarlar} />);
     expect(screen.getByText('Konum izni kapalı. Vardığın duraklar kendiliğinden işaretlenmiyor.')).toBeTruthy();
     expect(t('program.konumIzni')).toBe('Konum izni kapalı. Vardığın duraklar kendiliğinden işaretlenmiyor.');
     fireEvent.press(screen.getByRole('button', { name: 'Ayarları aç' }));
     expect(ayarlar).toHaveBeenCalledTimes(1);
+  });
+
+  it('#746 D · Plan, sorulmadı: Buz zemin, mavi iğne, metin ve "Konuma izin ver" iste()yi çağırır', () => {
+    const izinVer = jest.fn();
+    const ayarlar = jest.fn();
+    render(<KonumIzniUyarisi izin="sorulmadi" onAyarlar={ayarlar} onIzinVer={izinVer} />);
+    expect(screen.getByText('Vardığın duraklar kendiliğinden işaretlensin')).toBeTruthy();
+    const satir = StyleSheet.flatten(screen.getByTestId('konumIzniSorulmadi').props.style) as { backgroundColor?: string };
+    expect(satir.backgroundColor?.toLowerCase()).toBe('#eef2ff');
+    const dugme = screen.getByRole('button', { name: 'Konuma izin ver' });
+    const dugmeStil = StyleSheet.flatten(typeof dugme.props.style === 'function' ? dugme.props.style({ pressed: false }) : dugme.props.style) as { height?: number; minHeight?: number };
+    expect(Math.max(dugmeStil.height ?? 0, dugmeStil.minHeight ?? 0)).toBeGreaterThanOrEqual(44);
+    fireEvent.press(dugme);
+    expect(izinVer).toHaveBeenCalledTimes(1);
+    expect(ayarlar).not.toHaveBeenCalled();
   });
 
   it('ayarlariAc → Linking.openSettings', async () => {

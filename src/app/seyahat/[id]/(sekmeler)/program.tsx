@@ -1618,7 +1618,8 @@ function ProgramSekmesi({
   // #926 KK4: yürüyüş süreleri ve yol çizgisi birlikte alınamadıysa (429'da ikisi de) tek satır.
   const haritaUyarisiK = haritaUyarisiAnahtari({ matrisHata: verisi.matrisHata, matrisSiniri: verisi.matrisSiniri, yolCizgisiHata: !!yolCizgisiNotu });
   const haritaUyarisi = haritaUyarisiK ? t(haritaUyarisiK) : null;
-  const izinUyarisiGorunur = bugun && izin === 'reddedildi';
+  // #746 (kanvas 23d-D): seyahat gününde izin henüz sorulmadıysa da satır ("Konuma izin ver"); reddedildiyse 23d-C.
+  const izinUyarisiGorunur = bugun && (izin === 'reddedildi' || izin === 'sorulmadi');
   // #1025 KK4 / #1032 KK11: üst satırların ölçülen yükseklikleri (büyük yazıda birden çok satır); satır kaybolunca en küçüğe döner.
   // Panel katlıyken gövde çizilmez; ölçümler de sıfırlanır.
   const govdeAcik = !(panel === 'katli' || !gun || !prog);
@@ -1643,10 +1644,14 @@ function ProgramSekmesi({
           // #1511 KK1: panel üstündeki satırlar listeyle aynı yatay 16'da (kanvas `Plan_v13_Gun`).
           <HaritaUyariSatiri metin={haritaUyarisi} onLayout={uyariSatiriOlc} style={s.ustSatir} />
         ) : null}
-        {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
+        {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". #746 (23d-D): sorulmadıysa "Konuma izin ver". */}
         {izinUyarisiGorunur ? (
           <View testID="konumIzniSatiri" style={[s.ustSatir, { paddingTop: 6 }]} onLayout={izinUyarisiOlc}>
-            <KonumIzniUyarisi onAyarlar={konumAyarlari} />
+            {izin === 'sorulmadi' ? (
+              <KonumIzniUyarisi izin="sorulmadi" onAyarlar={konumAyarlari} onIzinVer={konumIste} />
+            ) : (
+              <KonumIzniUyarisi izin="reddedildi" onAyarlar={konumAyarlari} />
+            )}
           </View>
         ) : null}
         {hata ? (
@@ -2153,8 +2158,8 @@ function ProgramSekmesi({
       aksam={prog?.bugun && aksamSatirlari.length > 0 ? { yerler: aksamSatirlari, eklenenler: aksamEklenenler, onEkle: aksamEkle, pasif: cevrimdisi, onTumu: yerEkleAc } : null}
       onDurakEkle={yerEkleAc}
       uyari={gunDetayiUyarisi}
-      // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç".
-      onKonumAyarlari={bugun && izin === 'reddedildi' ? konumAyarlari : null}
+      // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç". #746 (23d-D): sorulmadıysa "Konuma izin ver".
+      konumIzni={bugun && (izin === 'reddedildi' || izin === 'sorulmadi') ? { izin, onAyarlar: konumAyarlari, onIzinVer: konumIste } : null}
     />
   ) : (
     <PlanGenel
