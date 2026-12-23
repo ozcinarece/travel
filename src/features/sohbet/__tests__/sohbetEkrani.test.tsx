@@ -381,6 +381,16 @@ describe('#780 Sohbette yol kartı', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/yol', params: { id: 't1' } });
   }, 15000);
 
+  it('#797 KK2 · KK3: kendi yol kartında "Sen" okunur; ipucu yol ve silme ipucunu birlikte söyler', async () => {
+    mockTablolar.mesajlar = [mesaj('y2', 'ben', an(bugun, 9, 30), { tur: 'yol', metin: 'Nasıl gidelim?' }), ...mockTablolar.mesajlar];
+    mockTablolar.yol_oylari = [];
+    const { getByText, getByLabelText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('YOL OYLAMASI'));
+    await sakinles(qc);
+    const kart = getByLabelText('Sen: Nasıl gidelim? Henüz oy yok, 09:30');
+    expect(kart.props.accessibilityHint).toBe('Yol seçeneklerini açar. Uzun basınca mesajı silebilirsin');
+  });
+
   it('KK5b: silinmiş yol mesajı "silindi" balonu; kart yok, oylar sorulmaz', async () => {
     mockTablolar.mesajlar = [yolMesaji({ silindi_at: an(bugun, 9, 40) }), ...mockTablolar.mesajlar];
     mockTablolar.yol_oylari = [{ user_id: 'ayse', secenek: 'araba', updated_at: '2026-11-30T08:01:00Z' }];

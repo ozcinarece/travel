@@ -72,7 +72,8 @@ describe('#797 KK3: kendi yol kartında birleşik ipucu', () => {
   it('başkasının kartında yalnız yol ipucu; ipucu verilmeyen kendi mesajında yalnız silme ipucu', () => {
     expect(render(balon(false)).getByRole('button').props.accessibilityHint).toBe(t('yol.sohbetKartiIpucu'));
     const duz = render(<MesajBalonu benim ad="Ece" avatarRenk="#000" foto={null} ust metin="Selam" silindi={false} saat="12:00" okundu={false} onUzunBas={() => {}} />);
-    expect(duz.getByText('Selam')).toBeTruthy();
-    expect(duz.UNSAFE_root.findAll((n) => n.props.accessibilityHint === t('sohbet.uzunBas')).length).toBeGreaterThan(0);
+    const dugum = duz.UNSAFE_root.findAll((n) => n.props.accessibilityHint !== undefined && typeof n.props.onLongPress === 'function');
+    expect(dugum.map((n) => n.props.accessibilityHint)).toContain(t('sohbet.uzunBas'));
+    expect(dugum.map((n) => n.props.accessibilityHint)).not.toContain(t('yol.sohbetKartiIpucu'));
   });
 });
