@@ -64,16 +64,18 @@ function Cop() {
 }
 
 /**
- * #763 KK4: iOS'ta "N seçildi" duyurulur (Android'de `accessibilityLiveRegion` var). İlk açılış duyurulmaz.
- * #794 KK3: yalnız toplu değişiklikte (Tümünü seç); tek satıra dokununca VoiceOver checkbox durumunu zaten okuyor. Hata
+ * #763 KK4: "N seçildi" duyurulur. İlk açılış duyurulmaz.
+ * #794 KK3: yalnız toplu değişiklikte (Tümünü seç); tek satıra dokununca ekran okuyucu checkbox durumunu zaten okuyor. Hata
  * sonrası duyuru sonuç metniyle birlikte `useTopluSecim`'de yapılır.
+ * #840 KK6: Android'de de aynı kural: sayaç artık canlı bölge değil (her tek satır değişikliğini okuyordu); duyuru iki
+ * platformda da buradan. Web'de (duyuru API'si yok) canlı bölge kalır.
  */
 function useSayiDuyurusu(n: number, topluSurum: number) {
   const onceki = useRef(topluSurum);
   useEffect(() => {
     if (onceki.current === topluSurum) return;
     onceki.current = topluSurum;
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('gezilerimV17.secildi', { n }));
+    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(t('gezilerimV17.secildi', { n }));
     // n bilerek bağımlılıkta yok: tek satır değişikliği duyurulmaz.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topluSurum]);
@@ -98,7 +100,7 @@ function SecimUstu({ secim }: { secim: TopluSecim }) {
           <Path d="M6 6l12 12M18 6L6 18" />
         </Svg>
       </Pressable>
-      <Text style={s.sayac} accessibilityRole="header" accessibilityLiveRegion="polite">
+      <Text style={s.sayac} accessibilityRole="header" accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : undefined}>
         {t('gezilerimV17.secildi', { n: secim.secilen.length })}
       </Text>
       <Pressable

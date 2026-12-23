@@ -126,6 +126,8 @@
   },
   "gezilerimV17": {
     "secildi": "{n} seçildi",
+    "duyuru": "{sonuc}. {n} seçildi",
+    "duyuruCumle": "{sonuc} {n} seçildi",
     "cik": "Seçimden çık",
     "tumunuSec": "Tümünü seç",
     "secimiKaldir": "Seçimi kaldır",
