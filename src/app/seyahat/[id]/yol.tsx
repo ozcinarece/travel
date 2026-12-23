@@ -227,6 +227,7 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
                 benimOyum={oz.benimOyum === k.tur}
                 cerceve={oz.lider === k.tur}
                 secili={onde === k.tur}
+                secilebilir={!oz.lider}
                 pasif={cevrimdisi || oyVer.isPending}
                 onSec={() => setSecili(k.tur)}
                 onOy={() => oyla(k.tur)}
@@ -256,7 +257,7 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
         </BildirimKatmani>
       ) : null}
 
-      <KalkisSecici acik={hazir && seciciGorunur} onKapat={seciciKapat} onSec={kalkisSec} uyari={kalkisUyari} />
+      <KalkisSecici acik={hazir && seciciGorunur} onKapat={seciciKapat} onSec={kalkisSec} uyari={kalkisUyari} onUyariSil={() => setKalkisUyari(null)} />
       <TaslakSayfasi
         key={taslakSayaci}
         acik={taslakAcik}

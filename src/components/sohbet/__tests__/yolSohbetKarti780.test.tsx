@@ -38,7 +38,7 @@ describe('#780 KK6 Uçak ikonu', () => {
   it('ucakV15 kanvastaki yolu çizer; Nasıl gidelim? kartında Uçak dairesi dolu (22 pt, kalınlık 2, Gece)', () => {
     const ikon = render(<Ikon ad="ucakV15" boyut={22} renk="#152A6B" kalinlik={2} />);
     expect(ikon.UNSAFE_getByType(Path).props.d).toBe('M12 3c1 0 1.5 1 1.5 2.5V19M10.5 19V5.5C10.5 4 11 3 12 3M4 14l6.5-3.5M20 14l-6.5-3.5M9 21l1.5-2h3L15 21');
-    const kart = render(<SecenekKarti tur="ucak" sure="3 sa 10 dk" fiyat="1.900–2.600 ₺" alt={null} oylar={[]} benimOyum={false} cerceve={false} secili={false} onSec={() => undefined} onOy={() => undefined} />);
+    const kart = render(<SecenekKarti tur="ucak" sure="3 sa 10 dk" fiyat="1.900–2.600 ₺" alt={null} oylar={[]} benimOyum={false} cerceve={false} secili={false} secilebilir onSec={() => undefined} onOy={() => undefined} />);
     const ucak = kart.UNSAFE_getAllByType(Ikon).find((i) => i.props.ad === 'ucakV15');
     expect(ucak?.props).toMatchObject({ boyut: 22, renk: '#152a6b', kalinlik: 2 });
   });

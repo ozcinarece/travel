@@ -8,6 +8,8 @@ export type KaydetEngeli =
   | { tur: 'kalan'; kurus: number }
   | { tur: 'fazla'; kurus: number }
   | { tur: 'kisi' }
+  /** #771 KK1: pay modunda kişi seçili ama bütün paylar 0. */
+  | { tur: 'pay' }
   | null;
 
 export function kaydetEngeli(g: {
@@ -29,6 +31,6 @@ export function kaydetEngeli(g: {
   if (g.seciliKisi === 0) return { tur: 'kisi' };
   if (g.mod === 'tutar' && g.kalan > 0) return { tur: 'kalan', kurus: g.kalan };
   if (g.mod === 'tutar' && g.kalan < 0) return { tur: 'fazla', kurus: -g.kalan };
-  if (g.payliKisi === 0) return { tur: 'kisi' };
+  if (g.payliKisi === 0) return g.mod === 'pay' ? { tur: 'pay' } : { tur: 'kisi' };
   return null;
 }

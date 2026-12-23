@@ -80,7 +80,8 @@ const NEDEN = '#b4531a';
 
 /** Klavye açık mı (alt çubuk klavyenin üstündeyken ev çubuğu payı eklenmez). */
 function useKlavyeAcik() {
-  const [acik, setAcik] = useState(false);
+  // #771 KK3: form klavye açıkken açılırsa (ör. tutar alanından sohbetten gelinince) ilk karede de doğru.
+  const [acik, setAcik] = useState(() => Keyboard.isVisible());
   useEffect(() => {
     const goster = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setAcik(true));
     const gizle = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setAcik(false));
@@ -104,6 +105,8 @@ function engelMetni(e: NonNullable<KaydetEngeli>, para: string) {
       return t('harcama.form.fazla', { tutar: paraMetni(e.kurus, para) });
     case 'kisi':
       return t('harcama.form.nedenKisi');
+    case 'pay':
+      return t('harcama.form.nedenPay');
   }
 }
 
