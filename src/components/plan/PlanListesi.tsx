@@ -30,7 +30,7 @@ export type PlanSatirGorunumu = {
   /** Varış saati ("09:00"); atlananda null. */
   saat: string | null;
   ad: string;
-  /** "tür · süre" (gezildiyse "· gezildi"). */
+  /** "tür · süre" (gezildiyse "· gezildi"; #862 KK2: konumsuz satırda yok). */
   alt: string;
   /** #582: `alt`'ın başındaki tür parçası (yoksa null) — uyarılı satırda sığmazsa önce bu "…" ile kısalır. */
   altTur?: string | null;
@@ -444,12 +444,16 @@ export function durakEtiketi(r: {
   kapali?: string | null;
   kapaliUzun?: string | null;
   neden?: string | null;
+  gecildi?: boolean;
+  konumsuz?: KonumsuzHal | null;
 }): string {
   const durum = r.vurgulu ? t(r.buradasin ? 'plan.buradasinDurak' : 'plan.siradakiDurak') : r.atlandi ? t('plan.atlandi') : null;
+  // #862 KK2: konumsuz satırın alt satırında "· gezildi" yok (✓ rozeti taşıyor); ekran okuyucu yine okur.
+  const gezildi = r.konumsuz && r.gecildi ? t('plan.gezildi') : null;
   // #582: ekran okuyucu gün adını tam okur ("Pazartesi kapalı").
   // #1071: "neden bu gün" satırı da okunur (alt satırdan sonra); #1184 KK1: atlanan durakta okunmaz.
   const neden = r.atlandi ? null : r.neden;
-  return okunurAyrac([r.saat, r.ad, r.alt, r.kapaliUzun ?? r.kapali, neden, durum].filter(Boolean).join(', '));
+  return okunurAyrac([r.saat, r.ad, r.alt, gezildi, r.kapaliUzun ?? r.kapali, neden, durum].filter(Boolean).join(', '));
 }
 
 /** #570 KK6: gün özetinin durak parçası — bütün duraklar atlandıysa (atlanan numarasız) "Hepsi atlandı", yoksa numaralı durak sayısı. */

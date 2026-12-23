@@ -54,7 +54,7 @@ import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle
 import { olayYaz, sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
-import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
+import { aksamBoslugu, kapaliGunKisa, kmMetni, konumsuzAlt, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunHataMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
@@ -1795,9 +1795,9 @@ function ProgramSekmesi({
       numaraRengi: r.yemek ? YEMEK_RENGI : gunRengi(gun?.index ?? 1),
       saat: r.varisDk !== null ? dakikaSaat(r.varisDk) : null,
       ad: adGoster(r.mekan),
-      // #329 inceleme 6: konumsuz satırda da ziyaret süresi ve "· gezildi" kalır (tür yerine konum durumu).
+      // #329 inceleme 6: konumsuz satırda da ziyaret süresi kalır (tür yerine konum durumu); #862 KK2: "· gezildi" yok.
       alt: konumsuz
-        ? [t(konumsuz === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi'), sureMetni(r.durak.minutes), gecildi ? t('plan.gezildi') : null].filter(Boolean).join(' · ')
+        ? konumsuzAlt(konumsuz, r.durak.minutes)
         : alt,
       altTur: konumsuz ? null : altTur,
       konumsuz,

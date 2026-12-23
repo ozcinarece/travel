@@ -2,7 +2,9 @@
 // (Program'ın canlı hesabı), harita şeridi yalnız bu günün koordinatlarıyla çizilir (önbellekteki rota çizgisi varsa o, yoksa
 // noktalar düz bağlanır), "Akşam boş" önerisi listedeki atanmamış mekanlardan ve rehberden (DB). Google'a istek yok (KK7).
 import type { Konum } from '@/components/harita/tipler';
-import { konumu, konumVar } from '@/lib/konum';
+import { t } from '@/i18n';
+import { sureMetni } from '@/lib/kategori';
+import { konumu, konumVar, type KonumsuzHal } from '@/lib/konum';
 import { pinKategorisi } from '@/lib/pinIkonu';
 import { GUNLER_KISA, haftaGunu } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
@@ -51,6 +53,14 @@ export function planSatirlari(gunDurak: Durak[], mekanIle: Map<string, Mekan>, s
     });
   }
   return sonuc;
+}
+
+/**
+ * #329 KK1: konumsuz durağın alt satırı — "Konum güncellenemedi · haritada yok · 1 sa" (404'te "Konum bulunamadı · 1 sa").
+ * #862 KK2: "· gezildi" yazılmaz; yeşil ✓ rozeti taşıyor, ekran okuyucu `durakEtiketi`nden okur.
+ */
+export function konumsuzAlt(hal: KonumsuzHal, dakika: number): string {
+  return `${t(hal === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi')} · ${sureMetni(dakika)}`;
 }
 
 /** Şerit etiketindeki yürüme: yürünen bacakların (ve otele dönüşün) metresi toplamı. */
