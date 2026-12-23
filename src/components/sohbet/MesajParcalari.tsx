@@ -49,6 +49,13 @@ type BalonProps = {
   mesajId?: string;
 };
 
+/** #797 KK3: dokunma ipucu (yol kartı) uzun bas (silme) ipucunu silmez, ikisi birlikte okunur. */
+export function birlesikIpucu(ipucu: string | undefined, uzunBasilir: boolean): string | undefined {
+  const uzun = uzunBasilir ? t('sohbet.uzunBas') : undefined;
+  if (ipucu && uzun) return t('sohbet.ipucuBirlesik', { ipucu, uzun });
+  return ipucu ?? uzun;
+}
+
 export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, etiket, alt, onTekrarDene, mesajId }: BalonProps) {
   const metinVar = silindi || metin.trim().length > 0;
   const govde = (
@@ -73,7 +80,7 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
       disabled={!onUzunBas && !onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={etiket}
-      accessibilityHint={ipucu ?? (onUzunBas ? t('sohbet.uzunBas') : undefined)}>
+      accessibilityHint={birlesikIpucu(ipucu, !!onUzunBas)}>
       {benim ? (
         govde
       ) : (

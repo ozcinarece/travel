@@ -11,15 +11,26 @@ import type { SohbetYolOzeti } from '@/features/yol/hesap';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
-/** KK4: "Nasıl gidelim? Araba 2 oy, Hızlı tren 1 oy" ya da "Nasıl gidelim? Henüz oy yok". */
-export function yolKartiErisim(oz: SohbetYolOzeti | null): string {
-  if (!oz) return t('yol.baslik');
-  const ozet = oz.satirlar.length ? oz.satirlar.map((r) => t('yol.sohbetKarti.satirErisim', { ad: t(`yol.ad.${r.tur}`), n: r.verenler.length })).join(', ') : t('yol.oyYok');
-  return t('yol.sohbetKarti.erisim', { ozet });
+/**
+ * #780 KK4 · #797 KK2: diğer mesajlarla aynı kalıp, "{ad}: Nasıl gidelim? Araba 2 oy, Hızlı tren 1 oy, {saat}". Oy alan bütün
+ * seçenekler okunur (ekranda en çok 3 satır olsa da). #797 KK1: oylar okunamadıysa "Oylar yüklenemedi"; henüz okunmadıysa özet yok.
+ */
+export function yolKartiErisim(oz: SohbetYolOzeti | null, ad: string, saat: string, hata = false): string {
+  const ozet = oz
+    ? oz.tumu.length
+      ? oz.tumu.map((r) => t('yol.sohbetKarti.satirErisim', { ad: t(`yol.ad.${r.tur}`), n: r.verenler.length })).join(', ')
+      : t('yol.oyYok')
+    : hata
+      ? t('yol.sohbetKarti.oylarYuklenemedi')
+      : null;
+  return ozet ? t('yol.sohbetKarti.erisim', { ad, ozet, saat }) : t('yol.sohbetKarti.erisimOzetsiz', { ad, saat });
 }
 
-/** `ozet` null: oylar henüz okunmadı ya da okunamadı — satır ve "Henüz oy yok" çizilmez. */
-export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti | null; k: Pick<Kisiler, 'renk'> }) {
+/**
+ * `ozet` null: oylar henüz okunmadı ya da okunamadı — satır ve "Henüz oy yok" çizilmez. #797 KK1: `hata` (okunamadı) ise alt satırın
+ * solunda "Oylar yüklenemedi", "Henüz oy yok" ile aynı yer ve stil; kart yine dokununca yol ekranını açar (balonda).
+ */
+export function YolSohbetKarti({ ozet, k, hata = false }: { ozet: SohbetYolOzeti | null; k: Pick<Kisiler, 'renk'>; hata?: boolean }) {
   return (
     <View style={s.kart} testID="yol-sohbet-karti">
       <View style={s.ust}>
@@ -44,7 +55,9 @@ export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti | null; k: Pi
         </View>
       ))}
       <View style={s.alt}>
-        <Text style={s.altMetin}>{!ozet ? '' : ozet.oyVeren > 0 ? t('yol.sohbetKarti.oyVerdi', { n: ozet.oyVeren, m: ozet.uye }) : t('yol.oyYok')}</Text>
+        <Text style={s.altMetin} testID="yol-sohbet-alt">
+          {!ozet ? (hata ? t('yol.sohbetKarti.oylarYuklenemedi') : '') : ozet.oyVeren > 0 ? t('yol.sohbetKarti.oyVerdi', { n: ozet.oyVeren, m: ozet.uye }) : t('yol.oyYok')}
+        </Text>
         <Text style={s.bak}>{t('yol.sohbetKarti.bak')}</Text>
       </View>
     </View>

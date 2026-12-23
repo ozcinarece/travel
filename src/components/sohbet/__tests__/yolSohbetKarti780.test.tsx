@@ -30,7 +30,7 @@ describe('#780 sohbetYolOzeti', () => {
   });
 
   it('KK3: oy yoksa satır yok', () => {
-    expect(sohbetYolOzeti([], ['a', 'b'])).toEqual({ satirlar: [], oyVeren: 0, uye: 2 });
+    expect(sohbetYolOzeti([], ['a', 'b'])).toEqual({ satirlar: [], tumu: [], oyVeren: 0, uye: 2 });
   });
 });
 
