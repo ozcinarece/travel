@@ -126,12 +126,22 @@ export function DavetKartiV14({ baslik, alt, yuzler, etiket, ipucu, mesgul, onSi
 }
 
 /** Kartlarda ortak: dokunuş açar, uzun basış gizli eylem menüsü (KK8), ekran okuyucuya aynı eylemler. */
-type KartOrtak = { kimlik: string; kapak: Kapak | null; yuzler: Yuz[]; eylemler: Eylem[]; onAc: () => void; onUzunBas: () => void };
+type KartOrtak = {
+  kimlik: string;
+  kapak: Kapak | null;
+  yuzler: Yuz[];
+  eylemler: Eylem[];
+  onAc: () => void;
+  onUzunBas: () => void;
+  /** #840 KK4: seçim modundan çıkınca ekran okuyucu odağı bu karta dönebilsin diye. */
+  odakRef?: (v: View | null) => void;
+};
 
 /** KK3: süren gezi (168 pt). "Aç" görsel; kartın tamamı açar (iç içe düğme yok). */
-export function SimdiKarti({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, baslik }: KartOrtak & { baslik: string }) {
+export function SimdiKarti({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, odakRef, baslik }: KartOrtak & { baslik: string }) {
   return (
     <Pressable
+      ref={odakRef}
       accessibilityRole="button"
       accessibilityLabel={t('gezilerimV14.simdiEtiket', { baslik })}
       accessibilityActions={erisimEylemleri(eylemler)}
@@ -161,9 +171,10 @@ export function SimdiKarti({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, b
 }
 
 /** KK4: yaklaşan gezi kartı (176 pt, ızgarada yarım genişlik). */
-export function YaklasanKarti({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, ad, alt }: KartOrtak & { ad: string; alt: string }) {
+export function YaklasanKarti({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, odakRef, ad, alt }: KartOrtak & { ad: string; alt: string }) {
   return (
     <Pressable
+      ref={odakRef}
       accessibilityRole="button"
       accessibilityLabel={`${ad}, ${alt}`}
       accessibilityActions={erisimEylemleri(eylemler)}
@@ -206,10 +217,11 @@ export function Izgara({ children }: { children: ReactNode[] }) {
 }
 
 /** KK5: geçmiş satırı. Satır açar; sağdaki eylem ("Bu ekiple yine git" ya da "Paylaş") ayrı düğme. */
-export function GecmisSatiriV14({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, ad, alt, eylem }: KartOrtak & { ad: string; alt: string; eylem: { metin: string; ipucu: string; onPress: () => void } }) {
+export function GecmisSatiriV14({ kimlik, kapak, yuzler, eylemler, onAc, onUzunBas, odakRef, ad, alt, eylem }: KartOrtak & { ad: string; alt: string; eylem: { metin: string; ipucu: string; onPress: () => void } }) {
   return (
     <View style={s.gecmis} testID={`gezilerim-gecmis-${kimlik}`}>
       <Pressable
+        ref={odakRef}
         accessibilityRole="button"
         accessibilityLabel={`${ad}, ${alt}`}
         accessibilityActions={erisimEylemleri(eylemler)}

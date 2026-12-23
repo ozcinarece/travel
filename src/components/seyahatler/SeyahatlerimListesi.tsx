@@ -32,6 +32,7 @@ export function SeyahatlerimListesi({
   gecmisBasligi = true,
   bosMetin,
   onUzunBas,
+  odakRef,
 }: {
   yaklasan: SeyahatOzet[];
   gecmis: SeyahatOzet[];
@@ -42,6 +43,8 @@ export function SeyahatlerimListesi({
   bosMetin?: string;
   /** #754 KK1: basılı tutulan gezi (seçim modu); verilmezse uzun basma bir şey yapmaz. */
   onUzunBas?: (sy: SeyahatOzet) => void;
+  /** #840 KK4: seçim modundan çıkınca ekran okuyucu odağı modu açan karta dönsün diye kart başına ref. */
+  odakRef?: (id: string) => (v: View | null) => void;
 }) {
   const durumlar = useSeyahatDurumlari();
   // #895 KK2: seyahatin kapağı yoksa şehrin BO kapağı (taslak şehir dahil).
@@ -71,11 +74,11 @@ export function SeyahatlerimListesi({
       {enYakin ? (
         <>
           <Text style={s.baslikYaklasan}>{t('seyahatler.yaklasan')}</Text>
-          <BuyukKart seyahat={enYakin} kapak={kapak(enYakin)} eylemler={eylemler(enYakin, false)} onPress={() => ac(enYakin.id)} onUzunBas={() => uzunBas(enYakin)} />
+          <BuyukKart seyahat={enYakin} kapak={kapak(enYakin)} eylemler={eylemler(enYakin, false)} onPress={() => ac(enYakin.id)} onUzunBas={() => uzunBas(enYakin)} odakRef={odakRef?.(enYakin.id)} />
           {digerYaklasan.length > 0 ? (
             <View style={{ paddingTop: 14 }}>
               {digerYaklasan.map((sy) => (
-                <Satir key={sy.id} seyahat={sy} kapak={kapak(sy)} alt={yaklasanAlt(sy, durumlar.data?.get(sy.id))} eylemler={eylemler(sy, false)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
+                <Satir key={sy.id} seyahat={sy} kapak={kapak(sy)} alt={yaklasanAlt(sy, durumlar.data?.get(sy.id))} eylemler={eylemler(sy, false)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} odakRef={odakRef?.(sy.id)} />
               ))}
             </View>
           ) : null}
@@ -85,7 +88,7 @@ export function SeyahatlerimListesi({
         <>
           {gecmisBasligi ? <Text style={s.baslikGecmis}>{t('seyahatler.gecmis')}</Text> : null}
           {gecmis.map((sy) => (
-            <Satir key={sy.id} seyahat={sy} kapak={kapak(sy)} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
+            <Satir key={sy.id} seyahat={sy} kapak={kapak(sy)} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} odakRef={odakRef?.(sy.id)} />
           ))}
         </>
       ) : null}
@@ -133,7 +136,7 @@ export function kalanEtiketi(sy: Pick<SeyahatOzet, 'start_date' | 'tz'>, simdi =
   return kalan <= 0 ? t('seyahatlerim.gezide', { n: 1 - kalan }) : t('anasayfa.v5.kalan', { n: kalan });
 }
 
-function BuyukKart({ seyahat, kapak, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; kapak: Kapak | null; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
+function BuyukKart({ seyahat, kapak, eylemler, onPress, onUzunBas, odakRef }: { seyahat: SeyahatOzet; kapak: Kapak | null; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void; odakRef?: (v: View | null) => void }) {
   const adim = useSeritAdimi(seyahat);
   const adimMetni = adim ? seritAdimMetni(adim) : null;
   const kalan = kalanEtiketi(seyahat);
@@ -141,6 +144,7 @@ function BuyukKart({ seyahat, kapak, eylemler, onPress, onUzunBas }: { seyahat: 
   const uyeler = seyahat.members.slice(0, 3);
   return (
     <Pressable
+      ref={odakRef}
       testID="seyahatlerim-buyuk-kart"
       accessibilityRole="button"
       accessibilityLabel={[kalan, seyahatAdi(seyahat), alt, adimMetni].filter(Boolean).join(', ')}
@@ -183,9 +187,10 @@ function BuyukKart({ seyahat, kapak, eylemler, onPress, onUzunBas }: { seyahat: 
   );
 }
 
-function Satir({ seyahat, kapak, alt, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; kapak: Kapak | null; alt: string; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
+function Satir({ seyahat, kapak, alt, eylemler, onPress, onUzunBas, odakRef }: { seyahat: SeyahatOzet; kapak: Kapak | null; alt: string; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void; odakRef?: (v: View | null) => void }) {
   return (
     <Pressable
+      ref={odakRef}
       accessibilityRole="button"
       accessibilityLabel={`${seyahatAdi(seyahat)}, ${alt}`}
       accessibilityActions={erisimEylemleri(eylemler)}

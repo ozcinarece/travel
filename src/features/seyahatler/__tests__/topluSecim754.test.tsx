@@ -343,8 +343,9 @@ describe('ekran', () => {
     expect(secimBildirimAlti(34)).toBe(1 + 12 + 52 + 34 + 12);
   });
 
-  it('#794 KK2 · KK3: iOS\'ta tek satır dokunuşu duyurulmaz; Tümünü seç ve hata sonrası duyurulur', async () => {
+  it('#794 KK2 · KK3 · #840 KK5: iOS\'ta tek satır dokunuşu duyurulmaz; Tümünü seç ve hata sonrası (kuyrukta) duyurulur', async () => {
     const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const kuyruk = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
     const os = Platform.OS;
     Platform.OS = 'ios';
     try {
@@ -362,15 +363,16 @@ describe('ekran', () => {
       expect(duyur).toHaveBeenCalledTimes(1);
       fireEvent.press(e.getByTestId('secim-sil'));
       fireEvent.press(e.getByTestId('secim-onay-sil'));
-      await waitFor(() => expect(duyur).toHaveBeenLastCalledWith('2 gezi silindi, 1 silinemedi. 1 seçildi'));
-      expect(duyur).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(kuyruk).toHaveBeenLastCalledWith('2 gezi silindi, 1 silinemedi. 1 seçildi', { queue: true }));
+      expect(kuyruk).toHaveBeenCalledTimes(1);
+      expect(duyur).toHaveBeenCalledTimes(1);
     } finally {
       Platform.OS = os;
     }
   });
 
-  it('#794 KK2: iOS\'ta hepsi düşerse sonuç metni seçimle birlikte tek duyuruda okunur', async () => {
-    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  it('#794 KK2 · #840 KK3: iOS\'ta hepsi düşerse sonuç metni seçimle birlikte tek duyuruda okunur (çift nokta yok)', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
     const os = Platform.OS;
     Platform.OS = 'ios';
     try {
@@ -381,14 +383,14 @@ describe('ekran', () => {
       fireEvent.press(e.getByTestId('secim-satir-g1'));
       fireEvent.press(e.getByTestId('secim-sil'));
       fireEvent.press(e.getByTestId('secim-onay-sil'));
-      await waitFor(() => expect(duyur).toHaveBeenLastCalledWith('Silinemedi. Tekrar dene. 2 seçildi'));
+      await waitFor(() => expect(duyur).toHaveBeenLastCalledWith('Silinemedi. Tekrar dene. 2 seçildi', { queue: true }));
       expect(duyur).toHaveBeenCalledTimes(1);
     } finally {
       Platform.OS = os;
     }
   });
 
-  it('#794 KK2: Android\'de ek duyuru yok (bildirim canlı bölge)', async () => {
+  it('#794 KK2 · #840 KK6: Android\'de sonuç bildirimden (canlı bölge) okunur; yalnız kalan seçim duyurulur', async () => {
     const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const os = Platform.OS;
     Platform.OS = 'android';
@@ -400,8 +402,11 @@ describe('ekran', () => {
       fireEvent.press(e.getByText('Tümünü seç'));
       fireEvent.press(e.getByTestId('secim-sil'));
       fireEvent.press(e.getByTestId('secim-onay-sil'));
+      expect(duyur).toHaveBeenLastCalledWith('2 seçildi');
+      duyur.mockClear();
       await waitFor(() => expect(e.getByText('Silinemedi. Tekrar dene.')).toBeTruthy());
-      expect(duyur).not.toHaveBeenCalled();
+      expect(duyur).toHaveBeenCalledTimes(1);
+      expect(duyur).toHaveBeenLastCalledWith('2 seçildi');
     } finally {
       Platform.OS = os;
     }
