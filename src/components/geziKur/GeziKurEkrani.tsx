@@ -519,7 +519,8 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
       zIndex: 1,
       opacity: kutuSaydam.value,
       left: g > 0 ? solFark.value : 0,
-      // Bitince (ya da kesilince) 'auto': kaldırılan stil Reanimated'de silinmez, sabit genişlik kalmasın.
+      // Bitince 'auto' (`kurGenislik` yalnız `bitti === true` olunca 0'a döner; #948 KK5): kaldırılan stil Reanimated'de silinmez,
+      // sabit genişlik kalmasın. Kesilen animasyonda (bitti false) genişlik bir sonraki açılışın ölçüsüne kadar sabit kalır.
       width: g > 0 ? g - solFark.value - sagFark.value : 'auto',
       transform: [{ translateY: kutuKayma.value }],
     };

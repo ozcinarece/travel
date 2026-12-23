@@ -32,6 +32,8 @@ type Props = {
   altPay?: number;
   /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
   geriRef?: { current: (() => boolean) | null };
+  /** #948 KK1: sihirbaz sekmesi odakta mı (başka sekmenin klavyesi bu sayfayı kısaya indirmesin). */
+  ekranOdakta?: boolean;
   /**
    * #848 inceleme: öneriler alınamadı (hata ya da günlük sınır; liste "Öneriler alınamadı. Haritadan devam edebilirsin.") —
    * sihirbaz alt çubuğu o sırada "Haritaya geç"li eski çubuğa döner. Adım kapanınca false.
@@ -47,7 +49,7 @@ type Props = {
 /** KK10: `useOnerilenler` listedekileri süzmez (sabit boş küme); #964 KK4: listedekileri `HaritaListe` gizler. */
 const GIZLENEN_YOK: Set<string> = new Set();
 
-export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef, listeHazir }: Props) {
+export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef, ekranOdakta, listeHazir }: Props) {
   const [seciliCip, setCip] = useState<OnerilenCipi>('gormen');
   const merkezVar = !!konumu(seyahat);
   // #883 KK2: merkez yokken Google çipleri (Yemek · Kafe · Manzara) boş kalır, çizilmez. "Görmen gerekenler" rehberli şehirde rehber
@@ -171,6 +173,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         tz={seyahat.tz}
         listeAltPay={altPay}
         geriRef={geriRef}
+        ekranOdakta={ekranOdakta}
         // #909: haritadaki Google yerine dokunup ekleme / çıkarma (sihirbazda gün yok: "Hangi güne koyalım?" çıkmaz, #903 kapsamı).
         haritadan={{
           onEkle: (y) => void degistir(tamdanOnerilen(y), 'harita'),

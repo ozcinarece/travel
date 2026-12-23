@@ -36,7 +36,7 @@ const LISTEDE_P2 = [{ place_id: 'p2', ad: null, lat: 40.61, lng: 31.28, primary_
 function kur(ek: Partial<Parameters<typeof HaritaListe>[0]> = {}) {
   const onDegistir = jest.fn();
   const onAc = jest.fn();
-  const r = render(
+  const oge = (ek2: Partial<Parameters<typeof HaritaListe>[0]> = {}) => (
     <HaritaListe
       testID="kap"
       yerler={YERLER}
@@ -54,12 +54,14 @@ function kur(ek: Partial<Parameters<typeof HaritaListe>[0]> = {}) {
       onDegistir={onDegistir}
       onAc={onAc}
       {...ek}
-    />,
+      {...ek2}
+    />
   );
+  const r = render(oge());
   act(() => {
     r.getByTestId('kap').props.onLayout({ nativeEvent: { layout: { width: 390, height: 760, x: 0, y: 0 } } });
   });
-  return { ...r, onDegistir, onAc };
+  return { ...r, onDegistir, onAc, yeniden: (ek2: Partial<Parameters<typeof HaritaListe>[0]>) => r.rerender(oge(ek2)) };
 }
 
 const tutamak = () => screen.getByTestId('v33-tutamak');
@@ -286,6 +288,31 @@ describe('#920 Harita v33', () => {
     });
     const sayfa = StyleSheet.flatten(screen.getByTestId('v33-sayfa').props.style) as { transform: { translateY: number }[] };
     expect(sayfa.transform[0].translateY).toBe(760 - 96);
+  });
+
+  it('#948 KK1: ekran odakta değilken (arkadaki sekme) açılan klavye kartı kapatmaz, sayfayı kısaya indirmez', () => {
+    const dinleyiciler: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: () => void) => {
+      dinleyiciler[olay] = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    const klavyeAc = () => act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
+    const r = kur();
+    fireEvent.press(tutamak());
+    pinBas('o:p1');
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    r.yeniden({ ekranOdakta: false });
+    klavyeAc();
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    // Odakta değilken gelen kapanış da işlenir; dönüşte klavye hâlâ açıksa durum eşitlenir, kart kalır.
+    act(() => (dinleyiciler.keyboardWillHide ?? dinleyiciler.keyboardDidHide)());
+    const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    r.yeniden({ ekranOdakta: true });
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    gorunur.mockReturnValue(false);
+    klavyeAc();
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
   });
 
   it('Google logosu görünür kalır: harita alt dolgusu görünen sayfa / kart kadar (en çok yarım)', () => {

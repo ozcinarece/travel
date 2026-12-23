@@ -410,37 +410,40 @@ export default function AnaSayfa() {
           {/* KK7 → #753 KK2 → #901 (kanvas `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusu açık lacivert bir alanın içinde,
               üstünde "Yeni bir gezi mi?" başlığı; gezisi olmayan halde (`Ana_v9_GeziYok`) başlık ve alt satır yok (KK2). Dokununca Kur v11;
               #870 geçişinde ölçü kutunun kendisinden alınır (KK3).
-              #925 KK3: alanın tamamı tek düğme (dokunuş kutuyla aynı); ekran okuyucuda etiketi kutunun yazısı. */}
-          <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={s.aramaAlani} testID="ana-arama-alani">
-            {({ pressed }) => (
-              <>
-                {aramaBasligi ? (
-                  <Animated.View entering={aramaBasligiSonradan ? BASLIK_GIRISI : undefined} testID="ana-arama-baslik">
-                    {/* Düğmenin içinde ekran okuyucu yalnız düğmeyi okur; başlık rolü görsel hiyerarşi için duruyor. */}
-                    <Text accessibilityRole="header" style={s.aramaBaslik}>
-                      {t('anasayfa.v9.araBaslik')}
-                    </Text>
-                    <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
-                  </Animated.View>
-                ) : baslikYeri ? (
-                  // #1000 Ürün cevabı 1: başlığın yeri gerçek başlık görünmez çizilerek birebir tutulur; iskelette başlık satırında
-                  // tek satırlık blok (eşikten önce yalnız boş yer). Ekran okuyucuya kapalı.
-                  <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="ana-arama-baslik-yeri">
-                    <View style={s.baslikSatiri}>
-                      <Text style={[s.aramaBaslik, s.gorunmez]}>{t('anasayfa.v9.araBaslik')}</Text>
-                      {kartIskelette ? <KesfetBaslikIskeleti /> : null}
-                    </View>
-                    <Text style={[s.aramaAlt, s.gorunmez]}>{t('anasayfa.v9.araAlt')}</Text>
-                  </View>
-                ) : null}
-                <View ref={aramaKutusu} style={[s.arama, pressed && s.basili]} testID="ana-arama-kutu">
-                  <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
-                  <Text style={s.aramaYazi} numberOfLines={1}>
-                    {t('anasayfa.v9.ara')}
-                  </Text>
+              #925 KK3: alanın tamamı tek düğme (dokunuş kutuyla aynı); ekran okuyucuda etiketi kutunun yazısı.
+              #948 KK4: basılı hal (0.85; kanvasta ayrı basılı hal yok) bütün alana: başlığa basınca da görünür. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('anasayfa.v9.ara')}
+            accessibilityHint={t('anasayfa.v9.araIpucu')}
+            onPress={kurAc}
+            style={({ pressed }) => [s.aramaAlani, pressed && s.basili]}
+            testID="ana-arama-alani">
+            {aramaBasligi ? (
+              <Animated.View entering={aramaBasligiSonradan ? BASLIK_GIRISI : undefined} testID="ana-arama-baslik">
+                {/* Düğmenin içinde ekran okuyucu yalnız düğmeyi okur; başlık rolü görsel hiyerarşi için duruyor. */}
+                <Text accessibilityRole="header" style={s.aramaBaslik}>
+                  {t('anasayfa.v9.araBaslik')}
+                </Text>
+                <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
+              </Animated.View>
+            ) : baslikYeri ? (
+              // #1000 Ürün cevabı 1: başlığın yeri gerçek başlık görünmez çizilerek birebir tutulur; iskelette başlık satırında
+              // tek satırlık blok (eşikten önce yalnız boş yer). Ekran okuyucuya kapalı.
+              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="ana-arama-baslik-yeri">
+                <View style={s.baslikSatiri}>
+                  <Text style={[s.aramaBaslik, s.gorunmez]}>{t('anasayfa.v9.araBaslik')}</Text>
+                  {kartIskelette ? <KesfetBaslikIskeleti /> : null}
                 </View>
-              </>
-            )}
+                <Text style={[s.aramaAlt, s.gorunmez]}>{t('anasayfa.v9.araAlt')}</Text>
+              </View>
+            ) : null}
+            <View ref={aramaKutusu} style={s.arama} testID="ana-arama-kutu">
+              <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
+              <Text style={s.aramaYazi} numberOfLines={1}>
+                {t('anasayfa.v9.ara')}
+              </Text>
+            </View>
           </Pressable>
 
           {/* KK8: ilk raf arkadaşların açık paylaşımları (#533); yoksa raf yok. #1000: beklerken iki rafın iskeleti (üst sınırdan
