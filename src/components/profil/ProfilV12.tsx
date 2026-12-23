@@ -3,7 +3,7 @@
 // görselin önüne geçer): üstte geri oku ve kendi profilinde "Düzenle"; yuvarlak yüz, ad, "N yol arkadaşı"; altında alt çizgili
 // sekmeler Özet · Çantam (N) · Geziler (N) (KK1; arkadaşta Çantam yok; son seçilen sekme hatırlanır). Özet (KK2): "N / 81 il"
 // harita kartı, sağ üstte görünürlük seçici (mevcut harita gizliliği), altında Tümü / Gittiğin (N) / Hedef (N) süzgeci;
-// gitmek istenen il çipleri ve kesik çerçeveli "+ Ekle"; rozetler 2×2 kompakt ızgara (ilk 4, kazanılanlar önce), "N kazanıldı" 5 rozetten.
+// gitmek istenen il çipleri ve kesik çerçeveli "Ekle" (artı ikonlu, #878 KK1); rozetler 2×2 kompakt ızgara (ilk 4, kazanılanlar önce), "N kazanıldı" 5 rozetten.
 // Geziler (KK3 → KK7): zaman çizelgesi (`GezilerSekmesi`). Çantam (KK4–KK5; #932): kategori başlıklı eşya listesi (`EsyaListem`). Arkadaşta altta
 // sabit turuncu "{Ad} ile gezi planla" (#578 KK7).
 // Gezi oluşturma (#574): il rehberli bir şehirse `sehir` ("Nasıl bir gezi?" şehir kutusu dolu), değilse `metin` (sihirbazın
@@ -146,16 +146,52 @@ function UstSatir({ kendi }: { kendi: boolean }) {
 }
 
 /** #869 KK1: alt çizgili, eşit genişlikte sekmeler; seçili Gece yazı ve 2 px Gece alt çizgi, altında 1 px ince çizgi. */
-function SekmeCubugu({ sekmeler, secili, onSec, baslik }: { sekmeler: readonly ProfilSekmesi[]; secili: ProfilSekmesi; onSec: (s: ProfilSekmesi) => void; baslik: (s: ProfilSekmesi) => string }) {
+/**
+ * #878 KK3: `yerTutucu` bir sekme için metin dönerse (sayı henüz yüklenmedi) başlık o metnin genişliğinde, görünmez bir
+ * kalıbın içinde soldan başlar. Sayı gelince "Bavulum" yerinde kalır (iki basamaktan farklı sayıda birkaç pt), sayı sağına eklenir; sekme satırı sabit.
+ */
+function SekmeCubugu({
+  sekmeler,
+  secili,
+  onSec,
+  baslik,
+  yerTutucu,
+}: {
+  sekmeler: readonly ProfilSekmesi[];
+  secili: ProfilSekmesi;
+  onSec: (s: ProfilSekmesi) => void;
+  baslik: (s: ProfilSekmesi) => string;
+  yerTutucu?: (s: ProfilSekmesi) => string | null;
+}) {
   return (
     <View accessibilityRole="tablist" accessibilityLabel={t('profilV12.sekmeler.etiket')} style={s.sekmeler}>
       {sekmeler.map((k) => {
         const se = k === secili;
+        const kalip = yerTutucu?.(k) ?? null;
+        const metin = (
+          <Text style={[s.sekmeMetin, se && s.sekmeMetinSecili, kalip !== null && s.sekmeMetinKalipta]} numberOfLines={1}>
+            {baslik(k)}
+          </Text>
+        );
         return (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: se }} onPress={() => onSec(k)} style={[s.sekme, se && s.sekmeSecili]} testID={`profil-sekme-${k}`}>
-            <Text style={[s.sekmeMetin, se && s.sekmeMetinSecili]} numberOfLines={1}>
-              {baslik(k)}
-            </Text>
+          <Pressable
+            key={k}
+            accessibilityRole="tab"
+            accessibilityLabel={baslik(k)}
+            accessibilityState={{ selected: se }}
+            onPress={() => onSec(k)}
+            style={[s.sekme, se && s.sekmeSecili]}
+            testID={`profil-sekme-${k}`}>
+            {kalip === null ? (
+              metin
+            ) : (
+              <View>
+                <Text style={[s.sekmeMetin, se && s.sekmeMetinSecili, s.gorunmez]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`profil-sekme-kalip-${k}`}>
+                  {kalip}
+                </Text>
+                {metin}
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -214,6 +250,8 @@ function ProfilIcerigi({ o, ilkSekme, itilen }: { o: ProfilOzeti; ilkSekme?: Pro
           ? t('profilV12.sekmeler.cantamSayi', { n: esyalar.data.length })
           : t('profilV12.sekmeler.cantam')
         : t('profilV12.sekmeler.gezilerSayi', { n: o.geziler.length });
+  // #878 KK3: eşya sayısı okunurken "Bavulum" sayılı başlığın yerinde durur (okunamazsa sayısız başlık kalıcı, kalıp yok).
+  const sekmeYerTutucu = (k: ProfilSekmesi) => (k === 'cantam' && !esyalar.data && !esyalar.isError ? t('profilV12.sekmeler.cantamSayi', { n: '00' }) : null);
 
   return (
     <View style={s.ekran}>
@@ -241,7 +279,7 @@ function ProfilIcerigi({ o, ilkSekme, itilen }: { o: ProfilOzeti; ilkSekme?: Pro
             ) : null}
           </View>
         </View>
-        {sekmeler.length > 1 ? <SekmeCubugu sekmeler={sekmeler} secili={sekme} onSec={sekmeDurumu.sec} baslik={sekmeBasligi} /> : null}
+        {sekmeler.length > 1 ? <SekmeCubugu sekmeler={sekmeler} secili={sekme} onSec={sekmeDurumu.sec} baslik={sekmeBasligi} yerTutucu={sekmeYerTutucu} /> : null}
       </View>
 
       {/* Cihazdaki son sekme okunurken gövde boş (önce Özet görünüp atlamasın). */}
@@ -357,6 +395,7 @@ function OzetSekmesi({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('profilV12.gorunurluk.etiket', { secim: t(`profilV12.gorunurluk.${secim}`) })}
+                accessibilityHint={t('profilV12.gorunurluk.ipucu')}
                 onPress={onGizlilik}
                 hitSlop={{ top: 7, bottom: 7 }}
                 style={({ pressed }) => [s.gorunurluk, pressed && { opacity: 0.8 }]}
@@ -423,7 +462,7 @@ function OzetSekmesi({
                 {ortak ? <Text style={s.ikiniz}>{t('profilV12.istek.ikinizDe')}</Text> : null}
               </Pressable>
             ))}
-            {/* KK2: "+ Ekle" kesik çerçeveli çip olarak her zaman en sonda. */}
+            {/* KK2: "Ekle" kesik çerçeveli çip olarak her zaman en sonda. */}
             {o.kendi ? (
               <Pressable
                 accessibilityRole="button"
@@ -432,6 +471,10 @@ function OzetSekmesi({
                 hitSlop={{ top: 5, bottom: 5 }}
                 style={({ pressed }) => [s.cip, s.cipEkle, pressed && { opacity: 0.8 }]}
                 testID="istek-ekle-cip">
+                {/* #878 KK1 (kanvas r39 `Profil_v28_Ozet`): artı, il çiplerindeki pin gibi 14 px çizgi ikonu; metin yalnız "Ekle". */}
+                <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={profilRenk.lacivert} strokeWidth={2.2} strokeLinecap="round" testID="ekle-cip-arti">
+                  <Path d="M12 5v14M5 12h14" />
+                </Svg>
                 <Text style={[s.cipMetin, { color: profilRenk.lacivert }]}>{t('profilV12.istek.ekle')}</Text>
               </Pressable>
             ) : null}
@@ -448,13 +491,14 @@ function OzetSekmesi({
                 key={r.ad}
                 accessible
                 accessibilityLabel={`${t(`profilV12.rozet.${r.ad}`)}, ${r.alt}`}
-                style={[s.rozet, { width: rozetGenislik }, !r.kazanildi && s.soluk]}
+                style={[s.rozet, { width: rozetGenislik }]}
                 testID={`rozet-${r.ad}${r.kazanildi ? '' : '-yok'}`}>
-                <View style={s.rozetKutu}>
+                {/* #878 KK2: kazanılmamış rozette yalnız ikon ve zemini soluk; metin ikincil renkte okunur kalır (4,5:1). */}
+                <View style={[s.rozetKutu, !r.kazanildi && s.soluk]} testID={`kutu-rozet-${r.ad}`}>
                   <RozetIkonu ad={r.ad} />
                 </View>
                 <View style={s.rozetMetin}>
-                  <Text style={s.rozetAd} numberOfLines={1}>
+                  <Text style={[s.rozetAd, !r.kazanildi && s.rozetAdSoluk]} numberOfLines={1}>
                     {t(`profilV12.rozet.${r.ad}`)}
                   </Text>
                   <Text style={s.rozetAlt} numberOfLines={1}>
@@ -539,6 +583,8 @@ const s = StyleSheet.create({
   sekmeSecili: { borderBottomColor: renk.ana },
   sekmeMetin: { fontFamily: yazi.orta, fontSize: 15, color: anaV5.ikincil },
   sekmeMetinSecili: { fontFamily: yazi.kalin, color: renk.ana },
+  sekmeMetinKalipta: { position: 'absolute', left: 0, top: 0 },
+  gorunmez: { opacity: 0 },
   haritaKart: { marginHorizontal: 16, borderRadius: 18, backgroundColor: profilRenk.kart, paddingTop: 14, paddingHorizontal: 8, paddingBottom: 12 },
   haritaUst: { paddingHorizontal: 8, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sayiSatiri: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
@@ -565,6 +611,7 @@ const s = StyleSheet.create({
   rozetler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
   rozet: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: profilRenk.kart },
   soluk: { opacity: 0.38 },
+  rozetAdSoluk: { color: profilRenk.ikincil },
   rozetKutu: { width: 36, height: 36, borderRadius: 10, backgroundColor: profilRenk.beyaz, alignItems: 'center', justifyContent: 'center' },
   rozetMetin: { flex: 1, minWidth: 0, gap: 2 },
   rozetAd: { fontFamily: yazi.kalin, fontSize: 14, color: profilRenk.metin },

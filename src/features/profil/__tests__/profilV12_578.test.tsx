@@ -176,7 +176,7 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     expect(e.getAllByText('İKİNİZ DE')).toHaveLength(2);
     const cipler = e.getAllByTestId(/^istek-/).map((c) => c.props.testID);
     expect(cipler).toEqual(['istek-36', 'istek-48', 'istek-61']);
-    expect(e.queryByText('+ Ekle')).toBeNull();
+    expect(e.queryByText('Ekle')).toBeNull();
     expect(e.queryByText('Düzenle')).toBeNull();
     expect(e.getByText('Rozetler')).toBeTruthy();
     expect(e.queryByText('Henüz yok')).toBeNull();
@@ -242,7 +242,7 @@ describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
     expect(e.getByText('Arkadaşlar')).toBeTruthy();
     expect(e.queryByText(/Değiştir/)).toBeNull();
     expect(e.getByText('Gitmek istediğin yerler')).toBeTruthy();
-    expect(e.getByText('+ Ekle')).toBeTruthy();
+    expect(e.getByText('Ekle')).toBeTruthy();
     expect(e.queryByText('İKİNİZ DE')).toBeNull();
     expect(e.getByText('Rozetlerin')).toBeTruthy();
     const rozetler = e.getAllByTestId(/^rozet-/).map((r) => r.props.testID);

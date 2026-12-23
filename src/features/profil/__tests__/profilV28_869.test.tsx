@@ -26,10 +26,14 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: mo
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => ({ PaylasimCekmecesi: () => null }));
 // Eşya listesi: Çantam (N) sayısı; `etkin` arkadaşın profilinde false olmalı.
 const mockEsyaCagrilari: boolean[] = [];
+// #878 KK3: eşya listesi okunurken ('yukleniyor') ya da okunamazsa ('hata') sekme başlığı.
+let mockEsyaDurumu: 'dolu' | 'yukleniyor' | 'hata' = 'dolu';
 jest.mock('@/features/canta/sorgular', () => ({
   useEsyalar: (etkin = true) => {
     mockEsyaCagrilari.push(etkin);
-    return etkin ? { data: [{ id: 1 }, { id: 2 }, { id: 3 }] } : { data: undefined };
+    if (!etkin || mockEsyaDurumu === 'yukleniyor') return { data: undefined, isError: false };
+    if (mockEsyaDurumu === 'hata') return { data: undefined, isError: true };
+    return { data: [{ id: 1 }, { id: 2 }, { id: 3 }], isError: false };
   },
 }));
 // Çantam sekmesinin gövdesi (eşya listesi tablosu, Parça 2; ayrı sınanır: cantaAkisi).
@@ -77,6 +81,7 @@ afterEach(async () => {
   istemci?.clear();
   mockOzet = null;
   mockEsyaCagrilari.length = 0;
+  mockEsyaDurumu = 'dolu';
   mockUid = 'ece';
   jest.clearAllMocks();
   sonSekmeSifirla();
@@ -246,7 +251,63 @@ describe('#869 KK2 Özet', () => {
     const e = ciz({ ...kendi, rozetler: { lezzet: 1, doga: 0, kultur: 4, ekip: 2, planci: 7 } });
     await waitFor(() => expect(e.getByText('2 kazanıldı')).toBeTruthy());
     expect(e.getAllByTestId(/^rozet-/).map((r) => r.props.testID)).toEqual(['rozet-kultur', 'rozet-planci', 'rozet-lezzet-yok', 'rozet-doga-yok']);
-    expect(e.getByTestId('rozet-lezzet-yok')).toHaveStyle({ opacity: 0.38 });
+    // #878 KK2: kart soluk değil; yalnız ikon kutusu soluk, ad ikincil renkte (4,5:1), kazanılmışın adı ana metin renginde.
+    expect(e.getByTestId('rozet-lezzet-yok')).not.toHaveStyle({ opacity: 0.38 });
+    expect(e.getByTestId('kutu-rozet-lezzet')).toHaveStyle({ opacity: 0.38 });
+    expect(e.getByTestId('kutu-rozet-kultur')).not.toHaveStyle({ opacity: 0.38 });
+    expect(e.getByText('Lezzet')).toHaveStyle({ color: '#5B6178' });
+    expect(e.getByText('Kültür')).toHaveStyle({ color: '#0E1430' });
+  });
+});
+
+describe('#878 Profil v28 Özet küçükleri', () => {
+  it('KK1: "+ Ekle" çipinde 14 px çizgi artı ikonu, metin yalnız "Ekle"', async () => {
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('istek-ekle-cip')).toBeTruthy());
+    expect(e.getByText('Ekle')).toBeTruthy();
+    expect(e.queryByText('+ Ekle')).toBeNull();
+    // Svg'nin genişliği ve çizgi kalınlığı il çiplerindeki pinle aynı (14 px, 2,2, Lacivert); ikon metnin önünde.
+    const arti = e.getByTestId('ekle-cip-arti');
+    expect(arti).toHaveStyle({ width: 14, height: 14 });
+    expect(e.UNSAFE_getAllByProps({ testID: 'ekle-cip-arti', strokeWidth: 2.2, stroke: '#152A6B' }).length).toBeGreaterThan(0);
+    const cocuklar = (e.toJSON() && JSON.stringify(e.toJSON())) || '';
+    const cipJson = cocuklar.slice(cocuklar.indexOf('"testID":"istek-ekle-cip"'));
+    expect(cipJson.indexOf('ekle-cip-arti')).toBeLessThan(cipJson.indexOf('"Ekle"'));
+  });
+
+  it('KK3: sayı okunurken "Bavulum" sayılı başlığın görünmez kalıbında durur; sayı gelince kalıp kalkar', async () => {
+    mockEsyaDurumu = 'yukleniyor';
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByText('Ece Özçınar')).toBeTruthy());
+    expect(e.getByText('Bavulum')).toHaveStyle({ position: 'absolute', left: 0 });
+    const kalip = e.getByTestId('profil-sekme-kalip-cantam', { includeHiddenElements: true });
+    expect(kalip).toHaveStyle({ opacity: 0 });
+    expect(kalip.props.children).toBe('Bavulum (00)');
+    // Ekran okuyucu kalıbı okumaz, sekmenin adı "Bavulum".
+    expect(e.getByTestId('profil-sekme-cantam').props.accessibilityLabel).toBe('Bavulum');
+
+    mockEsyaDurumu = 'dolu';
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <ProfilV12 kisi="ece" />
+      </QueryClientProvider>,
+    );
+    expect(e.getByText('Bavulum (3)')).not.toHaveStyle({ position: 'absolute' });
+    expect(e.queryByTestId('profil-sekme-kalip-cantam', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('KK3: eşya listesi okunamazsa sayısız "Bavulum" kalıpsız kalır', async () => {
+    mockEsyaDurumu = 'hata';
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByText('Ece Özçınar')).toBeTruthy());
+    expect(e.getByText('Bavulum')).not.toHaveStyle({ position: 'absolute' });
+    expect(e.queryByTestId('profil-sekme-kalip-cantam', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('KK4: görünürlük hapında "Değiştirmek için dokun" ipucu', async () => {
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('profil-gizlilik')).toBeTruthy());
+    expect(e.getByTestId('profil-gizlilik').props.accessibilityHint).toBe('Değiştirmek için dokun');
   });
 });
 
