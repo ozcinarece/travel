@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { ProfilV12 } from '@/components/profil/ProfilV12';
+import { t } from '@/i18n';
 import type { ProfilOzeti } from '@/features/profil/profilV12';
 import { profilAnahtari } from '@/features/profil/sorgular';
 import type { HaritaGizliligi, Profil } from '@/lib/tipler';
@@ -40,6 +41,8 @@ jest.mock('expo-router', () => {
 // Sunucu: tek kullanıcının gizlilik ayarı; her `update` kaydedilir.
 let mockGizlilik: HaritaGizliligi = 'everyone';
 const mockYazilan: { map_visibility?: HaritaGizliligi }[] = [];
+// #741 KK1: true iken `update` düşer (sunucu değişmez).
+let mockYazmaHatasi = false;
 jest.mock('@/lib/supabase', () => {
   const profil = () => ({ id: 'ece', name: 'Ece Özçınar', username: 'ece', photo_url: null, map_visibility: mockGizlilik });
   const zincir = (): Record<string, unknown> => {
@@ -48,10 +51,11 @@ jest.mock('@/lib/supabase', () => {
     z.eq = () => z;
     z.update = (d: { map_visibility?: HaritaGizliligi }) => {
       mockYazilan.push(d);
-      if (d.map_visibility) mockGizlilik = d.map_visibility;
+      if (mockYazmaHatasi) z.hata = true;
+      else if (d.map_visibility) mockGizlilik = d.map_visibility;
       return z;
     };
-    z.single = async () => ({ data: profil(), error: null });
+    z.single = async () => (z.hata ? { data: null, error: { message: 'ağ yok' } } : { data: profil(), error: null });
     z.maybeSingle = async () => ({ data: profil(), error: null });
     return z;
   };
@@ -84,6 +88,7 @@ afterEach(() => {
   istemci?.clear();
   mockGizlilik = 'everyone';
   mockYazilan.length = 0;
+  mockYazmaHatasi = false;
   jest.clearAllMocks();
 });
 const ciz = (ekran: React.ReactElement) => {
@@ -121,19 +126,38 @@ describe('#732 KK4: eski `everyone` kaydı üç ekranda da "Birlikte gezdiğim k
     await waitFor(() => expect(mockGizlilik).toBe('me'));
   });
 
+  it('#741 KK1: Ayarlar\'da kayıt düşerse "Kaydedilemedi" bildirimi; ✓ eski seçenekte kalır', async () => {
+    mockYazmaHatasi = true;
+    const e = ciz(<AyarlarEkrani />);
+    expect(await e.findByText('Birlikte gezdiğim kişiler')).toBeTruthy();
+    fireEvent.press(e.getByText('Haritanı kimler görsün'));
+    fireEvent.press(await e.findByText('Yalnız ben'));
+    expect(await e.findByText(t('profilV12.kaydedilemedi'))).toBeTruthy();
+    expect(mockYazilan).toEqual([{ map_visibility: 'me' }]);
+    expect(e.getByText('Birlikte gezdiğim kişiler')).toBeTruthy();
+    fireEvent.press(e.getByText('Haritanı kimler görsün'));
+    expect(await e.findByText('Birlikte gezdiğim kişiler ✓')).toBeTruthy();
+    expect(e.queryByText('Yalnız ben ✓')).toBeNull();
+  });
+
   it('Profil Düzenle: iki çip, "Birlikte gezdiğim kişiler" seçili; ona dönmek kaydı değiştirmez', async () => {
     const e = ciz(<ProfilDuzenle />);
-    const birlikte = await e.findByRole('button', { name: 'Birlikte gezdiğim kişiler' });
-    const yalniz = e.getByRole('button', { name: 'Yalnız ben' });
-    expect(birlikte.props.accessibilityState).toMatchObject({ selected: true });
-    expect(yalniz.props.accessibilityState).toMatchObject({ selected: false });
+    // #741 KK2: çipler tek seçimli grup: radiogroup içinde radio + checked. Grup `accessible` değil (çipler tek tek odaklanır),
+    // bu yüzden rolle sorgulanmaz; çipin atalarında aranır.
+    const birlikte = await e.findByRole('radio', { name: 'Birlikte gezdiğim kişiler' });
+    let ata = birlikte.parent;
+    while (ata && ata.props.accessibilityRole !== 'radiogroup') ata = ata.parent;
+    expect(ata?.props.accessibilityRole).toBe('radiogroup');
+    const yalniz = e.getByRole('radio', { name: 'Yalnız ben' });
+    expect(birlikte.props.accessibilityState).toMatchObject({ checked: true });
+    expect(yalniz.props.accessibilityState).toMatchObject({ checked: false });
     expect(e.queryByText(/Herkes|Arkadaşlarım|Sadece ben/)).toBeNull();
 
     // "Yalnız ben"e geçip geri dönünce kayıt yine `everyone`: Kaydet pasif, hiçbir şey yazılmaz.
     fireEvent.press(yalniz);
-    await waitFor(() => expect(e.getByRole('button', { name: 'Yalnız ben' }).props.accessibilityState).toMatchObject({ selected: true }));
-    fireEvent.press(e.getByRole('button', { name: 'Birlikte gezdiğim kişiler' }));
-    await waitFor(() => expect(e.getByRole('button', { name: 'Birlikte gezdiğim kişiler' }).props.accessibilityState).toMatchObject({ selected: true }));
+    await waitFor(() => expect(e.getByRole('radio', { name: 'Yalnız ben' }).props.accessibilityState).toMatchObject({ checked: true }));
+    fireEvent.press(e.getByRole('radio', { name: 'Birlikte gezdiğim kişiler' }));
+    await waitFor(() => expect(e.getByRole('radio', { name: 'Birlikte gezdiğim kişiler' }).props.accessibilityState).toMatchObject({ checked: true }));
     const kaydet = e.getByRole('button', { name: 'Kaydet' });
     expect(kaydet.props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(kaydet);

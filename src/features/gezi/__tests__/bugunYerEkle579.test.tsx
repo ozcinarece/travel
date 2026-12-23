@@ -174,6 +174,11 @@ const eskiFetch = globalThis.fetch;
 /** Çizilen ağaçlar ve istemcileri: söküldükten sonra önbellek temizlenir (24 sa gc zamanlayıcıları jest'i açık tutmasın). */
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
 beforeEach(() => {
+  // #741 KK3 (#740 gibi): "şimdi" İstanbul 12:00'ye sabit; yalnız `Date` sahte, zamanlayıcılar gerçek. 17:00'den sonra da yeşil.
+  jest.useFakeTimers({
+    now: new Date('2026-12-10T09:00:00Z'),
+    doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'hrtime', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'],
+  });
   mockSayac.invoke = [];
   mockSayac.rpc = [];
   mockSayac.tablolar = [];
@@ -190,6 +195,7 @@ afterEach(() => {
     r.qc.clear();
   }
   globalThis.fetch = eskiFetch;
+  jest.useRealTimers();
 });
 
 function ciz() {

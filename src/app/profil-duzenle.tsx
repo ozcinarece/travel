@@ -119,13 +119,15 @@ export default function ProfilDuzenle() {
             />
             <View style={{ gap: 8, paddingTop: 6 }}>
               <Text style={s.gizlilikBaslik}>{t('profil.gizlilikSec')}</Text>
-              <View style={s.cipler}>
+              {/* #741 KK2: çipler tek seçimli grup olarak okunur (radio + checked); görünüm değişmez. Grubun etiketi yok: hemen üstteki
+                 başlık okunuyor, Android'de ikinci kez okunmasın. */}
+              <View style={s.cipler} accessibilityRole="radiogroup">
                 {GIZLILIK_SECENEKLERI.map((g) => {
                   // #732 KK1: eski `everyone` kaydı "Birlikte gezdiğim kişiler" seçili görünür. Kayıtlı seçeneğe dönmek kaydı
                   // değiştirmez (`everyone` yerine `friends` yazılmaz).
                   const secili = gorunenGizlilik(gizlilik) === g;
                   const sec = () => setGizlilik(p && gorunenGizlilik(p.map_visibility) === g ? p.map_visibility : g);
-                  return <Cip key={g} baslik={t(`profilV12.gizlilikSecenek.${g}`)} secili={secili} onPress={sec} />;
+                  return <Cip key={g} baslik={t(`profilV12.gizlilikSecenek.${g}`)} secili={secili} onPress={sec} radyo />;
                 })}
               </View>
               <Text style={s.not}>{t('profil.gizlilikNot')}</Text>
