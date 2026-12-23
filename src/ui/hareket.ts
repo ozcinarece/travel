@@ -142,8 +142,10 @@ export function useYiginSecenekleri() {
 
 
 /** Bildirim (toast) girişi: alttan 220 ms, yavaşlayarak; hareketi azaltta yalnız kısa solma. */
-export function bildirimGirisi(azalt: boolean) {
-  return (azalt ? FadeIn.duration(SURE.azalt) : FadeInDown.duration(SURE.bildirimGiris).easing(EGRI.yavaslayan)).reduceMotion(ReduceMotion.Never);
+export function bildirimGirisi(azalt: boolean, gecikme = 0) {
+  // #939 KK3: `gecikme` → önceki bildirimin çıkışı bitince girer (ikisi üst üste görünmez).
+  const giris = (azalt ? FadeIn.duration(SURE.azalt) : FadeInDown.duration(SURE.bildirimGiris).easing(EGRI.yavaslayan)).reduceMotion(ReduceMotion.Never);
+  return gecikme > 0 ? giris.delay(gecikme) : giris;
 }
 
 /** Bildirim çıkışı: 180 ms solma (hareketi azaltta da solma; kayma yok). */

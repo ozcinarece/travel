@@ -282,7 +282,7 @@ describe('#907 HaritaCekirdegi', () => {
   });
 });
 
-describe('#907 KK1: sekiz harita ekranı aynı çekirdeği kullanır', () => {
+describe('#907 KK1: yedi harita ekranı aynı çekirdeği kullanır (#939 KK4)', () => {
   const kok = join(__dirname, '..', '..', '..');
   const dosyalar = (dizin: string): string[] =>
     readdirSync(dizin).flatMap((ad) => {

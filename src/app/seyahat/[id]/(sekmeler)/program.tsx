@@ -43,6 +43,7 @@ import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
+import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { otelUcSatirlari, type Konaklama } from '@/features/konaklama/plan';
 import { useDavetPaylas } from '@/features/davet/paylas';
@@ -1463,8 +1464,11 @@ function ProgramSekmesi({
   // Puanlanan durağın fotoğrafı.
   const puanDurak = puanDurakId ? gunDurak.find((d) => d.id === puanDurakId) : undefined;
   const puanMekan = puanDurak ? mekanIle.get(puanDurak.place_ref) : undefined;
-  const puanFoto = useOnizleme(puanMekan?.place_id);
   const puanSatir = puanDurakId ? satirlar.find((x) => x.durak.id === puanDurakId) : undefined;
+  // #939 KK1: puan sayfası da öteki sayfalar gibi 200 ms solarak kapanır; kapanırken son durak, yer ve saatler çizili kalır.
+  const puanDegeri = useMemo(() => (puanDurak && puanMekan && puanSatir ? { durak: puanDurak, mekan: puanMekan, satir: puanSatir } : null), [puanDurak, puanMekan, puanSatir]);
+  const puanTutucu = useKapanisTutucu(puanDegeri, { birak: true });
+  const puanFoto = useOnizleme(puanTutucu.son?.mekan.place_id);
 
   // #80: mekan paneli (kanvas PlacePanel9) en üst katmanda; harita dolgusu değişmez. CTA seçili güne göre: güne ekle / günden çıkar.
   const seciliDurak = seciliMekan ? durakIle.get(seciliMekan.id) : undefined;
@@ -1522,6 +1526,9 @@ function ProgramSekmesi({
   const otelSatirlari = otelUcSatirlari(verisi.seciliOteller);
   const otelAdi = (k: Konaklama | null) => (k ? (k.label ?? t('otel.adsiz')) : null);
   const otelAc = () => setOtelSayfasi(true);
+  // #939 KK1: gün oteli sayfası da 200 ms solarak kapanır; kapanırken son gün çizili kalır, her açılış temiz kurulur, kapanış
+  // bitince çizimden kalkar (gizli sayfanın otel araması ve odak etkisi sürmez).
+  const otelTutucu = useKapanisTutucu(otelSayfasi && gun ? gun : null, { birak: true });
   const basOtelSatiri = <OtelUcSatiri tur="baslangic" ad={otelAdi(otelSatirlari.baslangic)} saat={baslangicSaati} onPress={otelAc} onSaat={() => setBaslangicMenu(true)} />;
   const sonOtelSatiri = !otelSatirlari.son ? undefined : <OtelUcSatiri tur={otelSatirlari.son} ad={otelAdi(otelSatirlari.bitis)} saat={bitisSaati} onPress={otelAc} />;
   // #318 inceleme 4: seyahat merkezi boşsa şehir kimliğinden anlık konum (saklanmaz); yedek merkezde ülke ölçeği.
@@ -2489,31 +2496,32 @@ function ProgramSekmesi({
         }))}
         onKapat={() => setBaslangicMenu(false)}
       />
-      {otelSayfasi && gun ? (
+      {otelTutucu.son ? (
         <GunOteliSayfasi
-          key={gun.id}
+          key={`${otelTutucu.son.id}:${otelTutucu.anahtar}`}
+          acik={otelTutucu.acik}
           seyahat={seyahat}
-          gun={gun}
+          gun={otelTutucu.son}
           gunler={gunler}
           konaklamalar={konaklamalar}
           referans={gunMerkezi}
           onKapat={() => setOtelSayfasi(false)}
-          onKaydet={(v) => gunOteliKaydet.mutateAsync({ gunler, konaklamalar, gunId: gun.id, ...v })}
+          onKaydet={(v) => gunOteliKaydet.mutateAsync({ gunler, konaklamalar, gunId: otelTutucu.son!.id, ...v })}
         />
       ) : null}
-      {puanDurak && puanMekan && puanSatir ? (
+      {puanTutucu.son ? (
         <PuanSayfasi
-          key={puanDurak.id}
-          acik
-          ad={bilinen.icerikAdi(puanMekan.place_id) ?? yerler.data?.[puanMekan.place_id]?.ad ?? '…'}
-          placeId={puanMekan.place_id}
+          key={`${puanTutucu.son.durak.id}:${puanTutucu.anahtar}`}
+          acik={puanTutucu.acik}
+          ad={bilinen.icerikAdi(puanTutucu.son.mekan.place_id) ?? yerler.data?.[puanTutucu.son.mekan.place_id]?.ad ?? '…'}
+          placeId={puanTutucu.son.mekan.place_id}
           foto={puanFoto.data?.foto_uri}
-          bas={dakikaSaat(puanSatir.varisDk)}
-          bit={dakikaSaat(puanSatir.ayrilisDk)}
-          kalinanDk={Math.max(0, puanSatir.ayrilisDk - puanSatir.varisDk)}
-          mevcut={puanim(puanMekan.id)}
+          bas={dakikaSaat(puanTutucu.son.satir.varisDk)}
+          bit={dakikaSaat(puanTutucu.son.satir.ayrilisDk)}
+          kalinanDk={Math.max(0, puanTutucu.son.satir.ayrilisDk - puanTutucu.son.satir.varisDk)}
+          mevcut={puanim(puanTutucu.son.mekan.id)}
           kaydediliyor={puanKaydet.isPending}
-          onKaydet={(v) => puanKaydet.mutateAsync({ place_ref: puanMekan.id, ...v })}
+          onKaydet={(v) => puanKaydet.mutateAsync({ place_ref: puanTutucu.son!.mekan.id, ...v })}
           onKapat={() => setPuanDurakId(null)}
         />
       ) : null}

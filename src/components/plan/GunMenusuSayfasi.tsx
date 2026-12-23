@@ -4,11 +4,12 @@
 // "K durak" 14 #5B6178 (2 0 8); satırlar 20 pt çizgi ikon (2,2) + 16/700 metin (aralık 14, dikey 15, alt çizgi 1 #E4E7EE):
 // "Durakları başka güne taşı", kırmızı (#D93A3A) "Bu günü kaldır"; en altta 13 #5B6178 açıklama (üst 10). Vazgeç düğmesi yok:
 // perdeye dokunma ya da aşağı çekme kapatır. "Güne ad ver" satırı yok: KK1'de "varsa mevcut"; uygulamada gün adı yok.
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { V7P_PERDE, v7pCekmece } from '@/components/program/SecimMenusu';
-import { HareketliModal } from '@/components/ui/HareketliModal';
+import { HareketliModal, useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
@@ -48,14 +49,24 @@ function Satir(p: { ikon: IkonAdi; metin: string; tehlike?: boolean; pasif: bool
   );
 }
 
+/** Sayfanın gösterdiği gün bilgisi (#939 KK2: kapanırken son açık hali tutulur). */
+type Icerik = Pick<Props, 'baslik' | 'renkNokta' | 'durakSayisi' | 'aciklama' | 'tasiPasif' | 'kaldirPasif'>;
+
 /** Pasif "Durakları başka güne taşı"nın sebebi: #1005 KK2 tek günlük gezide "Taşıyacak başka gün yok.", boş günde "Bu günde durak yok.". */
-function tasiIpucu(p: Props): string | undefined {
+function tasiIpucu(p: Icerik): string | undefined {
   if (!p.tasiPasif) return undefined;
   if (p.kaldirPasif) return t('gunMenusu.duraklariTasiTekGun');
   return p.durakSayisi === 0 ? t('gunMenusu.duraklariTasiIpucu') : undefined;
 }
 
 export function GunMenusuSayfasi(p: Props) {
+  // #939 KK2: kapanırken (200 ms solma) çağıranın boşalttığı gün yerine son açık günün başlığı, durak sayısı ve metni kalır.
+  const { acik, baslik, renkNokta, durakSayisi, aciklama, tasiPasif, kaldirPasif } = p;
+  const acikIcerik = useMemo<Icerik | null>(
+    () => (acik ? { baslik, renkNokta, durakSayisi, aciklama, tasiPasif, kaldirPasif } : null),
+    [acik, baslik, renkNokta, durakSayisi, aciklama, tasiPasif, kaldirPasif],
+  );
+  const g = useKapanisTutucu(acikIcerik).son ?? { baslik, renkNokta, durakSayisi, aciklama, tasiPasif, kaldirPasif };
   return (
     <HareketliModal visible={p.acik} onRequestClose={p.onKapat} onDismiss={p.onKapandi} perde={V7P_PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
@@ -64,21 +75,21 @@ export function GunMenusuSayfasi(p: Props) {
           <CekilenSayfa onKapat={p.onKapat} style={s.kutu}>
             <View style={s.tutamac} />
             <View style={s.baslikSatir}>
-              <View style={[s.nokta, { backgroundColor: p.renkNokta }]} />
+              <View style={[s.nokta, { backgroundColor: g.renkNokta }]} />
               <Text accessibilityRole="header" style={s.baslik} numberOfLines={2}>
-                {p.baslik}
+                {g.baslik}
               </Text>
             </View>
-            <Text style={s.alt}>{t('gunMenusu.durakSayisi', { n: p.durakSayisi })}</Text>
+            <Text style={s.alt}>{t('gunMenusu.durakSayisi', { n: g.durakSayisi })}</Text>
             <Satir
               ikon="duraklariTasi"
               metin={t('gunMenusu.duraklariTasi')}
-              pasif={p.tasiPasif}
-              ipucu={tasiIpucu(p)}
+              pasif={g.tasiPasif}
+              ipucu={tasiIpucu(g)}
               onPress={p.onTasi}
             />
-            <Satir ikon="cop" metin={t('gunMenusu.kaldir')} tehlike pasif={p.kaldirPasif} ipucu={p.kaldirPasif ? t('gunler.sonGun') : undefined} onPress={p.onKaldir} />
-            <Text style={s.aciklama}>{p.aciklama}</Text>
+            <Satir ikon="cop" metin={t('gunMenusu.kaldir')} tehlike pasif={g.kaldirPasif} ipucu={g.kaldirPasif ? t('gunler.sonGun') : undefined} onPress={p.onKaldir} />
+            <Text style={s.aciklama}>{g.aciklama}</Text>
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>

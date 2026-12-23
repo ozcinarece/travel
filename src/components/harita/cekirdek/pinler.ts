@@ -1,5 +1,5 @@
-// #907 (KK1, KK2, KK4): tek harita çekirdeğinin pin katmanları. Sekiz harita ekranı (Plan günü, Gezi günü, Yer ekle ve sihirbaz,
-// hazır gezi, paylaşılan gezi, tam ekran) pinlerini buradaki üreticilerle kurar; ekran yalnız hangi katmanı açacağını seçer.
+// #907 (KK1, KK2, KK4): tek harita çekirdeğinin pin katmanları. Yedi harita ekranı (Plan günü, Gezi günü, Yer ekle ve sihirbaz,
+// hazır gezi, paylaşılan gezi, paylaşılan gezi web, tam ekran) pinlerini buradaki üreticilerle kurar; ekran yalnız hangi katmanı açacağını seçer.
 // Görünüm `PinIcerigi`'nde (docs/05 §2): bu dosya yalnız hangi türün, hangi gün renginin, hangi opaklığın kullanılacağını söyler.
 // Gün rengi tek kaynaktan (`gunRengi`, #310 KK7). Saf hesap; Google isteği yok.
 import type { V37Glif } from '@/features/yerler/haritaV37';
