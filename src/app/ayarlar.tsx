@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EkranBasligi } from '@/components/EkranBasligi';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
@@ -31,6 +31,7 @@ const OSM_TELIF = 'https://www.openstreetmap.org/copyright';
  */
 export default function AyarlarEkrani() {
   const bildirim = useKisaBildirim();
+  const kenar = useSafeAreaInsets();
   const profil = useProfil();
   const guncelle = useProfilGuncelle();
   // Konum yalnız gezi günlerinde (Program) istenir; burada iznin durumu, dokununca telefon ayarları.
@@ -133,7 +134,8 @@ export default function AyarlarEkrani() {
           </Pressable>
         </View>
       </ScrollView>
-      <KisaBildirim metin={bildirim.metin} />
+      {/* #741 KK1: Profil v12'deki yükseklikte (alt güvenli alanın üstünde). */}
+      <KisaBildirim metin={bildirim.metin} alt={Math.max(24, kenar.bottom + 8)} />
       <SecimMenusu
         acik={gizlilikAcik}
         baslik={t('profil.gizlilikSec')}
@@ -146,7 +148,8 @@ export default function AyarlarEkrani() {
             erisimEtiketi: t(`profilV12.gizlilikSecenek.${g}`),
             secili,
             onPress: () => {
-              if (!secili) guncelle.mutate({ map_visibility: g });
+              // #741 KK1: kayıt düşerse Profil'deki gibi kısa bildirim; ✓ eski seçenekte kalır (güncelleme iyimser değil).
+              if (!secili) guncelle.mutate({ map_visibility: g }, { onError: () => bildirim.goster(t('profilV12.kaydedilemedi')) });
             },
           };
         })}
