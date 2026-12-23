@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { profilOzetiAnahtari } from './anahtarlar';
+import { evSehriniUnut } from '@/features/yol/evSehri';
 import { gecerliKullaniciAdi } from '@/lib/kullaniciAdi';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
@@ -135,4 +136,6 @@ export async function hesabiSil(uid: string): Promise<void> {
   if (error) throw error;
   // Sunucuda kullanıcı artık yok; yalnızca yerel oturum temizlenir.
   await supabase.auth.signOut({ scope: 'local' });
+  // #768 KK1: bu hesaba bağlı ev şehri kaydı da cihazdan silinir.
+  await evSehriniUnut(uid);
 }

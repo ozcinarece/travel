@@ -70,12 +70,12 @@ type SihirbazGirisi = YeniGirisi & {
 };
 
 /**
- * #574 Gezi oluşturma v11 (KK1): "Yeni gezi oluştur" (ana sayfa), Gezilerim'deki "+" ve ana sayfa aramasından şehirle gelen
- * giriş "Nasıl bir gezi?" ekranını açar (`GeziKurEkrani`; şehir kutusu dolu, `arkadas` yol arkadaşı seçili). Eski sihirbazın
- * girişi kalmadı: "Kendi rotanı kur" onu rehberli şehir seçiliyse şehir dolu, 2. adımdan; değilse yazılan metin Nereye'de aranmış
- * açar; 1. adımda geri bu ekrana döner. Ana sayfa metin araması (`metin`) da bu ekranı kutu dolu açar. Sihirbaza doğrudan giden
- * girişler: `tekrar` (Tekrar kur), `sehir` + `yerler` (Kaydettiklerim) ve Profil'in rehberli olmayan ili (`metin` + `il`, KK-ek2:
- * Nereye'de aranmış; `arkadas` sihirbazda da yol arkadaşı seçili gelir, KK-ek1).
+ * #574 Gezi oluşturma v11 (KK1): "Yeni gezi oluştur" (ana sayfa), Gezilerim'deki "+" ve şehirle gelen giriş "Nasıl bir gezi?"
+ * ekranını açar (`GeziKurEkrani`; şehir kutusu dolu, `arkadas` yol arkadaşı seçili). Eski sihirbazın girişi kalmadı: "Kendi
+ * rotanı kur" onu rehberli şehir seçiliyse şehir dolu, 2. adımdan; değilse yazılan metin Nereye'de aranmış açar; 1. adımda geri
+ * bu ekrana döner. Sihirbaza doğrudan giden girişler: `tekrar` (Tekrar kur), `sehir` + `yerler` (Kaydettiklerim) ve Profil'in
+ * rehberli olmayan ili (`metin` + `il`, KK-ek2: Nereye'de aranmış; `arkadas` sihirbazda da yol arkadaşı seçili gelir, KK-ek1).
+ * #768 KK4: `metin` URL parametresi yalnız Profil'in bu yolundan gelir (ana sayfa metin araması kalktı); il her zaman yanındadır.
  */
 export default function YeniEkrani() {
   const giris = useLocalSearchParams<YeniGirisi>();
@@ -95,8 +95,7 @@ export default function YeniEkrani() {
     setKendi(null);
     setTanitim(null);
   }
-  // KK-ek2: Profil'den rehberli olmayan il (`metin` + `il`) Nereye'de aranmış gelir; ana sayfa metin araması (`il` yok) KK1 gereği
-  // "Nasıl bir gezi?"yi kutu dolu açar.
+  // KK-ek2: Profil'den rehberli olmayan il (`metin` + `il`) Nereye'de aranmış gelir. `metin`in başka URL kaynağı yok (#768 KK4).
   if (giris.tekrar || giris.yerler || (giris.metin && giris.il)) return <Sihirbaz giris={giris} />;
   const tanitimIli = (g: KendiRotaGirisi): string | null => {
     if (!g) return null;
@@ -203,7 +202,8 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   const girisYerleri = useYerlerIle(girisYerIdleri);
   const yerleriEkle = useYerleriEkle();
   // `n`: her dokunuşta yeni (aynı seyahat için ikinci "Tekrar kur" da uygulanır).
-  // #361 KK5: ana aramadan "“{metin}” için seyahat kur" → sihirbaz Nereye adımında arama kutusu o metinle dolu açılır.
+  // `metin`: Profil'in rehberli olmayan ili ya da "Kendi rotanı kur"da yazılan metin → sihirbaz Nereye adımında arama kutusu o
+  // metinle dolu açılır (#768 KK4: ana sayfa metin araması kalktı).
   const girisAnahtari = giris.tekrar
     ? `tekrar:${giris.tekrar}:${giris.n ?? ''}`
     : giris.sehir
