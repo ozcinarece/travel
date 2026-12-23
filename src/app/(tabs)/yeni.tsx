@@ -17,7 +17,7 @@ import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
 import { SehirDegisimSayfasi } from '@/components/sihirbaz/SehirDegisimSayfasi';
 import { Buton } from '@/components/ui/Buton';
 import { davetHataMetni, useDavetGonder } from '@/features/davet/uygulamaIci';
-import { aramaGecisi } from '@/features/geziKur/gecis';
+import { gecisOynadi, girisGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { degistir, gorunenUs, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, otelEtiketleri, useIlgiAlanlari, useKurTercihleriKaydet, useOnerilenUsler, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
@@ -81,13 +81,17 @@ export default function YeniEkrani() {
   const giris = useLocalSearchParams<YeniGirisi>();
   const anahtar = [giris.tekrar, giris.sehir, giris.yerler, giris.metin, giris.il, giris.arkadas, giris.n].map((x) => x ?? '').join('|');
   const [uygulanan, setUygulanan] = useState(anahtar);
+  // #896 KK3: geçiş kararı her giriş için bir kez verilir; aynı girişle yeniden kurulan Kur'da kutu yeniden kaymaz.
+  const [gecisKaydi, setGecisKaydi] = useState(() => ({ anahtar, gecis: girisGecisi(giris.n, giris.gecis, giris.y, giris.x, giris.g) }));
   const [kendi, setKendi] = useState<SihirbazGirisi | null>(null);
   // #1572 KK1–KK3: il seçilince "Ne zaman"dan önce ilin tanıtımı; veri yoksa sayfa atlanır (bugünkü akış).
   const [tanitim, setTanitim] = useState<{ il: string; g: KendiRotaGirisi; arkadas?: string } | null>(null);
   const sehirler = useSehirler();
+  useEffect(() => gecisOynadi(giris.n), [giris.n]);
   // Yeni parametreyle gelindiyse (sekme açık kalır) "Kendi rotanı kur"dan açılan sihirbaz kapanır.
   if (uygulanan !== anahtar) {
     setUygulanan(anahtar);
+    setGecisKaydi({ anahtar, gecis: girisGecisi(giris.n, giris.gecis, giris.y, giris.x, giris.g) });
     setKendi(null);
     setTanitim(null);
   }
@@ -130,7 +134,7 @@ export default function YeniEkrani() {
   return (
     <>
       <View style={{ flex: 1, display: kendi || tanitim ? 'none' : 'flex' }}>
-        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y, giris.x, giris.g)} onKendiRota={kendiRota} />
+        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={gecisKaydi.anahtar === anahtar ? gecisKaydi.gecis : null} onKendiRota={kendiRota} />
       </View>
       {tanitim && !kendi ? <IlTanitimKapisi key={tanitim.il} il={tanitim.il} onGeri={() => setTanitim(null)} onTripmate={() => tanitimdanDevam(true)} onKendim={() => tanitimdanDevam(false)} onAtla={tanitimAtlandi} /> : null}
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
