@@ -26,7 +26,7 @@ describe('#226 günlük Places sınırı (istemci)', () => {
     const e = await hafifYerler(['p1']).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(GunlukSinir);
     expect((e as Error).message).toBe(t('yerler.gunlukSinir'));
-    expect(t('yerler.gunlukSinir')).toBe('Bugünlük arama sınırına ulaştın, yarın yeniden dene.');
+    expect(t('yerler.gunlukSinir')).toBe('Bugünlük arama sınırına ulaştın, yarın tekrar dene.');
 
     mockInvoke.mockResolvedValueOnce({ data: null, error: httpHatasi(502, { hata: 'x' }) });
     expect(await hafifYerler(['p1']).catch((x: unknown) => x)).not.toBeInstanceOf(GunlukSinir);
