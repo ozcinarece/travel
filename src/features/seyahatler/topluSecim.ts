@@ -135,9 +135,9 @@ export function sonucMetni(sonuc: TopluSonuc, g: SilmeGruplari): string {
  * Hiçbiri işlenemediyse sonuç zaten tam cümledir ("Silinemedi. Tekrar dene."); o zaman araya ikinci nokta konmaz
  * (`duyuruCumle`). Noktalama koddaki bir regex'le değil, sonucun türünden seçilir.
  */
-export function hataDuyurusu(sonuc: TopluSonuc, g: SilmeGruplari, kalanSayi: number): string {
+export function hataDuyurusu(sonuc: TopluSonuc, g: SilmeGruplari, kalanSayi: number, metin = sonucMetni(sonuc, g)): string {
   const hicbiri = sonuc.silinen === 0 && sonuc.ayrilan === 0;
-  return t(hicbiri ? 'gezilerimV17.duyuruCumle' : 'gezilerimV17.duyuru', { sonuc: sonucMetni(sonuc, g), n: kalanSayi });
+  return t(hicbiri ? 'gezilerimV17.duyuruCumle' : 'gezilerimV17.duyuru', { sonuc: metin, n: kalanSayi });
 }
 
 /** KK5: seçilenleri sırayla siler ya da ayrılır; biri hata verirse diğerleri sürer. #763 KK2: düşenlerin kimlikleri de döner. */
@@ -208,9 +208,10 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
   // (`useOdakDonusu`). Silme sonrası kapanışta dönülmez (satır gitmiş olabilir; sonuç bildirimi okunur).
   const [donusId, setDonusId] = useState<string | null>(null);
   const donusTamam = useCallback(() => setDonusId(null), []);
-  const kapat = () => {
+  /** `odakDon: false`: başka ekrana geçerken (Tekrar kur) odak gizlenen sekmedeki karta taşınmaz. */
+  const kapat = (o?: { odakDon?: boolean }) => {
     if (kosuyor.current) return;
-    setDonusId(ilkId);
+    if (o?.odakDon !== false) setDonusId(ilkId);
     setHam(null);
     setOnayAcik(false);
   };
@@ -265,7 +266,7 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
       // seçim ayrıca duyurulur.
       if (sonuc.hataliIdler.length > 0) {
         const n = sonuc.hataliIdler.length;
-        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(hataDuyurusu(sonuc, g, n), { queue: true });
+        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(hataDuyurusu(sonuc, g, n, metin), { queue: true });
         else if (Platform.OS === 'android') AccessibilityInfo.announceForAccessibility(t('gezilerimV17.secildi', { n }));
       }
     } finally {
@@ -286,6 +287,8 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     baslat: (id: string) => {
       if (kosuyor.current) return;
       setIlkId(id);
+      // Önceki çıkıştan kalan (henüz verilmemiş) odak dönüşü yeni moda taşınmasın.
+      setDonusId(null);
       seciminDegis(() => new Set([id]));
     },
     /** #763 KK1: modu açan gezi (seçim ekranı bu satırı görünür tutar). */

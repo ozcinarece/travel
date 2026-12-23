@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform, ScrollView } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, ScrollView } from 'react-native';
 
 import * as erisim from '@/lib/erisimOdagi';
 import { DENEME_SURESI, PROGRAM_BAYRAK_SURESI } from '@/features/seyahatler/kaydirmaYeri';
@@ -157,6 +157,12 @@ describe('#840 KK3: duyuru şablonu', () => {
     expect(hataDuyurusu({ silinen: 0, ayrilan: 0, hatali: 2 }, g, 2)).toBe('Silinemedi. Tekrar dene. 2 seçildi');
     const ayril = silmeGruplari([seyahat('u1', 'Düzce', null, null, [uye('d', 'Deniz', 'owner'), uye('ben', 'Ece Ö')])], 'ben');
     expect(hataDuyurusu({ silinen: 0, ayrilan: 0, hatali: 1 }, ayril, 1)).toBe('Ayrılamadın. Tekrar dene. 1 seçildi');
+    const karisik = silmeGruplari([gecmis1, seyahat('u1', 'Düzce', null, null, [uye('d', 'Deniz', 'owner'), uye('ben', 'Ece Ö')])], 'ben');
+    expect(hataDuyurusu({ silinen: 0, ayrilan: 0, hatali: 2 }, karisik, 2)).toBe('Yapılamadı. Tekrar dene. 2 seçildi');
+  });
+
+  it('hiçbiri işlenemeyince kullanılan üç metin tam cümle (sonu nokta); `duyuruCumle` buna güvenir', () => {
+    for (const m of [tr.seyahatler.silHata, tr.davet.grup.ayrilHata, tr.gezilerimV17.yapilamadi]) expect(m.endsWith('.')).toBe(true);
   });
 });
 
@@ -208,6 +214,52 @@ describe('#840 KK4: moddan çıkınca odak modu açan karta döner', () => {
     act(() => jest.advanceTimersByTime(ODAK_DONUS_GECIKME));
     expect(odak).toHaveBeenCalledTimes(1);
     expect((odak.mock.calls[0][0] as unknown as { props: { accessibilityLabel: string } }).props.accessibilityLabel).toMatch(/Bursa Gezisi/);
+    odak.mockRestore();
+  });
+
+  it('Android geri tuşuyla çıkışta da odak döner; Tekrar kur (başka sekmeye geçiş) odağı taşımaz', () => {
+    jest.useFakeTimers();
+    const odak = odakSpy();
+    mockVeri = [gecmis1, gelecek];
+    const e = ciz();
+    const dinle = jest.spyOn(BackHandler, 'addEventListener');
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    const geri = dinle.mock.calls.at(-1)?.[1] as () => boolean;
+    act(() => {
+      geri();
+    });
+    act(() => jest.advanceTimersByTime(ODAK_DONUS_GECIKME));
+    expect(odak).toHaveBeenCalledTimes(1);
+    odak.mockClear();
+    // Yalnız 1 geçmiş gezi seçili → "Tekrar kur": mod kapanır ama odak gizlenen sekmedeki karta gitmez.
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-satir-g1'));
+    fireEvent.press(e.getByTestId('secim-satir-y1'));
+    fireEvent.press(e.getByTestId('secim-tekrar'));
+    expect(e.queryByTestId('secim-modu')).toBeNull();
+    act(() => jest.advanceTimersByTime(ODAK_DONUS_GECIKME));
+    expect(odak).not.toHaveBeenCalled();
+    dinle.mockRestore();
+    odak.mockRestore();
+  });
+
+  it('çıkıştan hemen sonra (odak verilmeden) yeniden açılan mod eski dönüşü taşımaz', async () => {
+    const odak = odakSpy();
+    mockVeri = [gecmis1, gelecek];
+    mockSil.mockResolvedValue(undefined);
+    const e = ciz();
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-satir-g1'));
+    fireEvent.press(e.getByTestId('secim-satir-y1'));
+    fireEvent.press(e.getByTestId('secim-sil'));
+    fireEvent.press(e.getByTestId('secim-onay-sil'));
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    expect(e.queryByTestId('secim-modu')).toBeNull();
+    await act(async () => new Promise((r) => setTimeout(r, ODAK_DONUS_GECIKME + 50)));
+    const kartlar = odak.mock.calls.filter(([v]) => (v as unknown as { props?: { testID?: string } } | null)?.props?.testID === 'gezilerim-yaklasan-y1');
+    expect(kartlar).toHaveLength(0);
     odak.mockRestore();
   });
 

@@ -93,7 +93,7 @@ function SecimUstu({ secim }: { secim: TopluSecim }) {
         accessibilityLabel={t('gezilerimV17.cik')}
         accessibilityState={{ disabled: kilitli }}
         disabled={kilitli}
-        onPress={secim.kapat}
+        onPress={() => secim.kapat()}
         style={({ pressed }) => [s.cik, pressed && s.basili, kilitli && s.kilitli]}
         testID="secim-cik">
         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -320,7 +320,7 @@ export function SecimEkrani({
         tekrarKur={
           tek
             ? () => {
-                secim.kapat();
+                secim.kapat({ odakDon: false });
                 onTekrarKur(tek.id);
               }
             : undefined
