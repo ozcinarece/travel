@@ -523,7 +523,7 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
           {kisaAd(pin.hapMetin ?? '')}
         </Text>
         {arkadas ? (
-          <View style={[s.v18Avatar, !arkadas.harf && s.v18AvatarGizli]}>
+          <View testID="hap-avatar" style={[s.v18Avatar, !arkadas.harf && s.v18AvatarGizli]}>
             {arkadas.harf ? <Text style={s.v18AvatarMetin}>{arkadas.harf}</Text> : null}
           </View>
         ) : null}
@@ -902,7 +902,8 @@ const s = StyleSheet.create({
   v18Nokta: { width: 14, height: 14, borderRadius: 7, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin },
   v18AvatarPay: { paddingHorizontal: V18_HAP_PAY + V18_AVATAR_TASMA },
   v18Avatar: { position: 'absolute', top: -2, right: -V18_AVATAR_TASMA, width: V18_AVATAR_CAP, height: V18_AVATAR_CAP, borderRadius: V18_AVATAR_CAP / 2, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
-  v18AvatarGizli: { backgroundColor: anaV5.fotoYok },
+  // #786 KK1: adı gizli üyenin avatarı hapta, v24 dairesinde ve gün dairesinde aynı gri (`yerEkleV18.gunsuz`, #C4C9D4).
+  v18AvatarGizli: { backgroundColor: yerEkleV18.gunsuz },
   v18AvatarMetin: { fontFamily: yazi.ekstra, fontSize: 10, color: renk.zemin },
   v18Gun: { width: GUN_PIN_CAP, height: GUN_PIN_CAP, borderRadius: GUN_PIN_CAP / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v18GunMetin: { fontFamily: yazi.ekstra, fontSize: 11 },
