@@ -190,7 +190,9 @@ export function programHesapla(secenek: {
       siradakiVerildi = true;
     }
     if (durum === 'gecildi') tamamlanan++;
-    satirlar.push({ durak: d, varisDk, ayrilisDk, yuruyus: y, durum, otomatik, bosluk, ...(oncekiKonumsuz ? { yolBilinmiyor: true } : {}) });
+    // #862 KK1: konumsuz durağa gelen bacak da bilinmiyor (önünde otel ya da atlanmamış bir durak varsa); giden bacaktaki satır.
+    const gelisBilinmiyor = oncekiKonumsuz || (!d.konum && oncekiKey !== null);
+    satirlar.push({ durak: d, varisDk, ayrilisDk, yuruyus: y, durum, otomatik, bosluk, ...(gelisBilinmiyor ? { yolBilinmiyor: true } : {}) });
     saat = ayrilisDk;
     // #329 KK3: konumsuz durakta zincir kopar — sonraki bacak önceki konumlu noktadan hesaplanmaz (ne süre ne saat).
     oncekiKey = d.konum ? d.key : null;
