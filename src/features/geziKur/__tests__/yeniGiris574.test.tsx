@@ -38,9 +38,10 @@ const { router: mockRouter } = jest.requireMock<{ router: { back: jest.Mock } }>
 jest.mock('@/components/geziKur/GeziKurEkrani', () => {
   const { Pressable: P, Text: T } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    GeziKurEkrani: (p: { sehirId?: string; ilkMetin?: string; arkadas?: string; onKendiRota: (g: unknown, a?: string) => void }) => (
+    GeziKurEkrani: (p: { sehirId?: string; ilkMetin?: string; arkadas?: string; gecis?: { kutuY: number | null } | null; onKendiRota: (g: unknown, a?: string) => void }) => (
       <>
         <T>{`kur:${p.sehirId ?? '-'}:${p.arkadas ?? '-'}`}</T>
+        <T>{`gecis:${p.gecis ? String(p.gecis.kutuY) : 'dogrudan'}`}</T>
         <T>{`kutu:${p.ilkMetin ?? '-'}`}</T>
         <P onPress={() => p.onKendiRota({ sehirId: 's-mugla' }, p.arkadas)}>
           <T>kendi-sehirle-arkadasla</T>
@@ -213,5 +214,26 @@ describe('#574 KK-ek1 · KK-ek2 Profil v12 girişleri (`il`, `arkadas`)', () => 
     mockParams = geziOlusturParametreleri(mockSehirler, { arkadas: 'u-deniz' });
     render(<YeniEkrani />);
     expect(screen.getByText('kur:-:u-deniz')).toBeTruthy();
+  });
+});
+
+describe('#896 KK3 eski gecis parametresi', () => {
+  it('ana sayfa kutusundan gelen giriş bir kez kayar; aynı girişle (eski parametreler) yeniden kurulan Kur doğrudan açılır', () => {
+    mockParams = { n: 'g-896', gecis: 'arama', y: '300' };
+    const ilk = render(<YeniEkrani />);
+    expect(screen.getByText('gecis:300')).toBeTruthy();
+    ilk.unmount();
+    // Aynı girişle yeniden kurulum (ör. web'de geri/ileri ile aynı adrese dönüş): parametreler eski, `n` aynı.
+    render(<YeniEkrani />);
+    expect(screen.getByText('gecis:dogrudan')).toBeTruthy();
+  });
+
+  it('yeni ana sayfa dokunuşu (yeni `n`) yine kayar', () => {
+    mockParams = { n: 'g-896-a', gecis: 'arama', y: '280' };
+    const ekran = render(<YeniEkrani />);
+    expect(screen.getByText('gecis:280')).toBeTruthy();
+    mockParams = { n: 'g-896-b', gecis: 'arama', y: '310' };
+    ekran.rerender(<YeniEkrani />);
+    expect(screen.getByText('gecis:310')).toBeTruthy();
   });
 });
