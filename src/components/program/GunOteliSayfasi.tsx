@@ -40,6 +40,8 @@ export function geceMetni(gunler: Gun[]): string {
 }
 
 type Props = {
+  /** #939 KK1: false → sayfa 200 ms solarak kapanır (çağıran `useKapanisTutucu` ile çizili tutar). Varsayılan açık. */
+  acik?: boolean;
   seyahat: Seyahat;
   gun: Gun;
   gunler: Gun[];
@@ -55,7 +57,7 @@ type Props = {
  * seyahatteki oteller (radyo), Otel yok, Hangi günler? (varsayılan bu gün ve sonrası), taşınma anahtarı (bitiş oteli
  * aynı listeden). Kaydet'e kadar hiçbir şey yazılmaz.
  */
-export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, onKapat, onKaydet }: Props) {
+export function GunOteliSayfasi({ acik = true, seyahat, gun, gunler, konaklamalar, referans, onKapat, onKaydet }: Props) {
   const [secim, setSecim] = useState<Record<Uc, Secim>>(() => ({ baslangic: ilkSecim(gun.start_stay_id), bitis: ilkSecim(gun.end_stay_id) }));
   const [tasinma, setTasinma] = useState(() => !!gun.end_stay_id && gun.end_stay_id !== gun.start_stay_id);
   const [aktif, setAktif] = useState<Uc>('baslangic');
@@ -156,7 +158,7 @@ export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, 
   ];
 
   return (
-    <HareketliModal visible={!haritada} onRequestClose={onKapat} perde={PERDE}>
+    <HareketliModal visible={acik && !haritada} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <KeyboardAvoidingView style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />

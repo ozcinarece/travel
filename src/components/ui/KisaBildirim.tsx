@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/i18n';
 import { bosluk, renk, yazi } from '@/theme';
-import { bildirimCikisi, bildirimGirisi, useHareketiAzalt } from '@/ui/hareket';
+import { SURE, bildirimCikisi, bildirimGirisi, useHareketiAzalt } from '@/ui/hareket';
 
 /**
  * #921 KK1: her bildirimin (toast, geri al bandı) kabı. Alttan 220 ms'de yavaşlayarak girer, 180 ms'de solarak çıkar
@@ -14,7 +14,32 @@ import { bildirimCikisi, bildirimGirisi, useHareketiAzalt } from '@/ui/hareket';
  */
 export function BildirimKatmani(p: ComponentProps<typeof Animated.View>) {
   const azalt = useHareketiAzalt();
-  return <Animated.View {...p} entering={bildirimGirisi(azalt)} exiting={bildirimCikisi()} />;
+  // #939 KK3: bir bildirim kalkarken yerine yenisi gelirse ikisi 180 ms üst üste görünmez: yeni olan, eskisinin çıkışı
+  // bitince girer. Karar ilk çizimde verilir ve sabit kalır.
+  const [gecikme] = useState(bildirimGecikmesi);
+  const kimlik = useRef({});
+  useLayoutEffect(() => {
+    const k = kimlik.current;
+    cizilenBildirimler.add(k);
+    return () => {
+      cizilenBildirimler.delete(k);
+      sonCikis = Date.now();
+    };
+  }, []);
+  return <Animated.View {...p} entering={bildirimGirisi(azalt, gecikme)} exiting={bildirimCikisi()} />;
+}
+
+/** #939 KK3: çizili bildirim katmanları ve son kalkanın zamanı (çıkışı 180 ms sürer). */
+const cizilenBildirimler = new Set<object>();
+let sonCikis = -Infinity;
+
+/**
+ * #939 KK3: yeni bildirimin giriş gecikmesi (ms). Çizili bir bildirim varsa (aynı çizimde kalkıyor olabilir) bir çıkış süresi;
+ * az önce kalkan varsa çıkışının kalan süresi; yoksa 0.
+ */
+export function bildirimGecikmesi(): number {
+  if (cizilenBildirimler.size > 0) return SURE.bildirimCikis;
+  return Math.max(0, Math.ceil(SURE.bildirimCikis - (Date.now() - sonCikis)));
 }
 
 /** Ekranın altında 3 sn görünen kısa bildirim ("Gezi silindi"); dokunmayı engellemez, ekran okuyucu okur. */
