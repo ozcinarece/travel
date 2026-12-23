@@ -110,7 +110,7 @@ describe('#683 KK2: damgasız ya da eski damgalı kaynak', () => {
     ikinci.unmount();
     // gcTime: 0 → gözlemci kalmayınca kaynak önbellekten düşer (adı değişmiş kaynakta eski ad gelmez).
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    expect(qc.getQueryCache().find({ queryKey: ['sihirbaz', 'tekrar', 'kaynak'] })).toBeUndefined();
+    expect(qc.getQueryCache().find({ queryKey: ['sihirbaz', 'tekrar', 'kaynak', ''] })).toBeUndefined();
     qc.clear();
   });
 
@@ -168,5 +168,32 @@ describe('#897 KK4: Tekrar kur rehber şehrinde Google\'sız', () => {
     const yazilan = await tekrarKur();
     expect(mockHafif).toHaveBeenCalledTimes(1);
     expect(yazilan).toMatchObject({ lat: 40.19, lng: 29.07 });
+  });
+});
+
+describe('#727 KK1: sorgu anahtarında giriş numarası', () => {
+  it('Yeni sekmesi açık kalırken aynı kaynağa yeni girişle dönülünce yeni ad görünür; giriş başına 1 hafifYerler', async () => {
+    const { qc, Sarici } = sarici();
+    const { result, rerender, unmount } = renderHook(({ n }: { n: string }) => useTekrarKaynagi('kaynak', n), { wrapper: Sarici, initialProps: { n: '1' } });
+    try {
+      await waitFor(() => expect(result.current.data?.ad).toBe('Bursa gezisi'));
+      expect(mockHafif).toHaveBeenCalledTimes(1);
+      mockKaynak.name = 'Bursa hafta sonu';
+      // Aynı giriş (aynı `n`): ikinci gözlemci çağrı yapmaz, ad önbellekten.
+      const ikinci = renderHook(() => useTekrarKaynagi('kaynak', '1'), { wrapper: Sarici });
+      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      expect(ikinci.result.current.data?.ad).toBe('Bursa gezisi');
+      expect(ikinci.result.current.isFetching).toBe(false);
+      expect(mockHafif).toHaveBeenCalledTimes(1);
+      ikinci.unmount();
+      // Yeni giriş (yeni `n`), ekran sökülmeden: kaynak yeniden okunur.
+      rerender({ n: '2' });
+      await waitFor(() => expect(result.current.data?.ad).toBe('Bursa hafta sonu'));
+      expect(mockHafif).toHaveBeenCalledTimes(2);
+    } finally {
+      mockKaynak.name = 'Bursa gezisi';
+      unmount();
+      qc.clear();
+    }
   });
 });

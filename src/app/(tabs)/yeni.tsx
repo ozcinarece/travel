@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Linking, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani, type KendiRotaGirisi } from '@/components/geziKur/GeziKurEkrani';
@@ -197,7 +197,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
 
   const sehirler = useSehirler();
   // #144: dışarıdan giriş parametreleri bir kez uygulanır (sekme ekranı açık kalır; aynı parametreyle tekrar uygulanmaz).
-  const tekrarKaynagi = useTekrarKaynagi(giris.tekrar);
+  const tekrarKaynagi = useTekrarKaynagi(giris.tekrar, giris.n);
   const girisSehri = useIcerikSehirSecimi(giris.tekrar ? undefined : sehirler.data?.find((k) => k.id === giris.sehir));
   const girisYerIdleri = useMemo(() => (giris.tekrar ? [] : (giris.yerler?.split(',').filter(Boolean) ?? [])), [giris.tekrar, giris.yerler]);
   const girisYerleri = useYerlerIle(girisYerIdleri);
@@ -651,6 +651,12 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   // Sekme ekranı açık kalır: önceki giriş 2./3. adımda bırakıldıysa bekleme 1. adımda gösterilir; geri (‹ ve Android) çıkar,
   // gizli adımı geri almaz. Kaynak gelince giriş 2. adımı açar.
   if (tekrarBekliyor && adim !== 'nereye') setAdim('nereye');
+  // #727 KK3: hata metni iOS'ta da okunsun. Android `accessibilityLiveRegion` ile zaten okur; iki kez okunmasın diye duyuru
+  // yalnız iOS'ta ve hata hali her görünüşünde bir kez.
+  const tekrarHataGorunur = tekrarBekliyor && tekrarKaynagi.isError;
+  useEffect(() => {
+    if (tekrarHataGorunur && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('sihirbaz.tekrarKaynakHata'));
+  }, [tekrarHataGorunur]);
   if (tekrarBekliyor) {
     return (
       <AdimKabugu adim="nereye" baslik="" onGeri={geri} geriPasif={kayitSuruyor}>
@@ -661,7 +667,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
             <Buton baslik={t('sihirbaz.onerilenler.tekrarDene')} onPress={() => void tekrarKaynagi.refetch()} />
           </View>
         ) : (
-          <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} />
+          <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('sihirbaz.tekrarKaynakYukleniyor')} />
         )}
       </AdimKabugu>
     );
