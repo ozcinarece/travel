@@ -210,7 +210,8 @@ export function oyOzeti(oylar: YolOyu[], uyeIdleri: string[], benId: string | nu
 // ---------------------------------------------------------------- sohbet kartı (#780)
 
 export type SohbetYolSatiri = { tur: YolSecenegi; verenler: string[]; oran: number; lider: boolean };
-export type SohbetYolOzeti = { satirlar: SohbetYolSatiri[]; oyVeren: number; uye: number };
+/** `tumu`: #797 KK2, oy alan bütün seçenekler (ekranda gizli 4. dahil), `satirlar` ile aynı sırada; ekran okuyucu bunu okur. */
+export type SohbetYolOzeti = { satirlar: SohbetYolSatiri[]; tumu: SohbetYolSatiri[]; oyVeren: number; uye: number };
 
 /**
  * #780 KK2–KK4 (UX önerileri kanvası `Yol_v15_SohbetKarti`): sohbetteki "Nasıl gidelim?" kartı. Yalnız şimdiki üyelerin oyları;
@@ -220,11 +221,10 @@ export type SohbetYolOzeti = { satirlar: SohbetYolSatiri[]; oyVeren: number; uye
 export function sohbetYolOzeti(oylar: YolOyu[], uyeIdleri: string[]): SohbetYolOzeti {
   const oz = oyOzeti(oylar, uyeIdleri, null, [...YOL_SECENEKLERI]);
   const toplam = YOL_SECENEKLERI.reduce((n, tur) => n + oz.verenler[tur].length, 0);
-  const satirlar = YOL_SECENEKLERI.filter((tur) => oz.verenler[tur].length > 0)
+  const tumu = YOL_SECENEKLERI.filter((tur) => oz.verenler[tur].length > 0)
     .map((tur) => ({ tur, verenler: oz.verenler[tur], oran: oz.verenler[tur].length / toplam, lider: oz.lider === tur }))
-    .sort((a, b) => b.verenler.length - a.verenler.length)
-    .slice(0, 3);
-  return { satirlar, oyVeren: toplam, uye: uyeIdleri.length };
+    .sort((a, b) => b.verenler.length - a.verenler.length);
+  return { satirlar: tumu.slice(0, 3), tumu, oyVeren: toplam, uye: uyeIdleri.length };
 }
 
 /** KK9: "Deniz henüz oy vermedi", "Deniz ve Ayşe henüz oy vermedi", "3 kişi henüz oy vermedi"; herkes verdiyse null. */

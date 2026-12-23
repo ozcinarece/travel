@@ -1981,6 +1981,7 @@
     "okundu": "okundu",
     "silindi": "Bu mesaj silindi",
     "uzunBas": "Uzun basınca mesajı silebilirsin",
+    "ipucuBirlesik": "{ipucu}. {uzun}",
     "mesajiSil": "Mesajı sil",
     "konumlar": "Gezidekiler ve konumlar",
     "yaz": "Mesaj yaz…",
@@ -2373,7 +2374,9 @@
       "etiket": "YOL OYLAMASI",
       "oyVerdi": "{n}/{m} kişi oy verdi",
       "bak": "Seçeneklere bak",
-      "erisim": "Nasıl gidelim? {ozet}",
+      "erisim": "{ad}: Nasıl gidelim? {ozet}, {saat}",
+      "erisimOzetsiz": "{ad}: Nasıl gidelim? {saat}",
+      "oylarYuklenemedi": "Oylar yüklenemedi",
       "satirErisim": "{ad} {n} oy"
     },
     "kalkis": {

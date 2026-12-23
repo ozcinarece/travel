@@ -384,7 +384,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
   const yolKartiVar = useMemo(() => mesajlar.some((m) => m.tur === 'yol' && !m.silindi_at), [mesajlar]);
   const yolOylari = useYolOylari(seyahat.id, yolKartiVar);
   useYolCanli(seyahat.id, yolKartiVar, 'yol-sohbet');
-  // Oylar yüklenmeden (ya da okunamazsa) "Henüz oy yok" denmez: özet null, kartın alt satırı boş kalır.
+  // Oylar yüklenmeden "Henüz oy yok" denmez: özet null, alt satır boş; okunamazsa (#797 KK1) "Oylar yüklenemedi".
   const yolOzeti = useMemo(() => (yolOylari.data ? sohbetYolOzeti(yolOylari.data, uyeIdleri) : null), [yolOylari.data, uyeIdleri]);
   const bugun = yerelTarih(an, seyahat.tz);
 
@@ -431,7 +431,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       ek = <FotoMesaji yol={m.foto_yolu} not={m.metin} benim={benim} />;
     } else if (m.tur === 'yol') {
       // #780 KK1–KK4: balon yerine oylama kartı ailesinden yol kartı (kanvas `Yol_v15_SohbetKarti`). Silinmişse "silindi" balonu.
-      ek = <YolSohbetKarti ozet={yolOzeti} k={k} />;
+      ek = <YolSohbetKarti ozet={yolOzeti} k={k} hata={yolOylari.isError && !yolOzeti} />;
     }
     const fotoMu = m.tur === 'foto' && !!m.foto_yolu;
     const yolKarti = m.tur === 'yol' && !silindi;
@@ -456,7 +456,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
           // #737 KK10 · #780 KK4: kartın tamamına dokununca yol ekranı; ekran okuyucu kartın özetini okur.
           onPress={yolKarti ? () => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } }) : undefined}
           ipucu={yolKarti ? t('yol.sohbetKartiIpucu') : undefined}
-          etiket={yolKarti ? yolKartiErisim(yolOzeti) : undefined}
+          etiket={yolKarti ? yolKartiErisim(yolOzeti, ad, saatMetni(m.created_at, seyahat.tz), yolOylari.isError && !yolOzeti) : undefined}
           alt={m.id === ipucuMesajId ? <UzunBasIpucu onTamam={ipucuKapat} /> : undefined}
         />
       </View>

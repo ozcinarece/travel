@@ -65,6 +65,8 @@ const mockKayit = { invoke: [] as string[], rpc: [] as { ad: string; args: Recor
 let mockYazmaHatasi: string | null = null;
 // #868 KK3: verilirse hatalı yazma bu söz çözülene kadar bekler (gönderim sürerken kutuya yazılabilsin diye).
 let mockYazmaBekle: Promise<void> | null = null;
+// #797 KK1: verilirse bu tablodan okuma sunucu hatasıyla döner.
+let mockOkumaHatasi: string | null = null;
 function mockSorgu(tablo: string) {
   let tek = false;
   let yazma = false;
@@ -75,6 +77,8 @@ function mockSorgu(tablo: string) {
         if (ad === 'then') {
           if (yazma && mockYazmaHatasi === tablo)
             return (coz: (v: unknown) => unknown) => (mockYazmaBekle ?? Promise.resolve()).then(() => ({ data: null, error: { message: 'hata', code: '500' } })).then(coz);
+          if (!yazma && mockOkumaHatasi === tablo)
+            return (coz: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'hata', code: '500' } }).then(coz);
           const satirlar = mockTablolar[tablo] ?? [];
           const sonuc = tek ? { data: satirlar[0] ?? null, error: satirlar[0] ? null : { code: 'PGRST116' } } : { data: satirlar, error: null };
           return (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve(sonuc).then(coz, red);
@@ -283,6 +287,7 @@ beforeEach(async () => {
   mockCevrimdisi = false;
   mockYazmaHatasi = null;
   mockYazmaBekle = null;
+  mockOkumaHatasi = null;
   mockFotoYolu = null;
   mockHafifIstekleri = [];
   mockHafifBekle = null;
@@ -341,7 +346,8 @@ describe('#780 Sohbette yol kartı', () => {
     expect(stil('tren')).toMatchObject({ width: '33%', backgroundColor: '#dde3f6' });
     // Balon metni çizilmez (kart başlığı tek "Nasıl gidelim?").
     expect(within(kart).getByText('Nasıl gidelim?')).toBeTruthy();
-    const dugme = getByLabelText('Nasıl gidelim? Araba 2 oy, Hızlı tren 1 oy');
+    // #797 KK2: diğer mesajlar gibi ad ve saatle.
+    const dugme = getByLabelText(/^Ayşe.*: Nasıl gidelim\? Araba 2 oy, Hızlı tren 1 oy, 09:30$/);
     fireEvent.press(dugme);
     const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
     expect(router.push).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/yol', params: { id: 't1' } });
@@ -359,8 +365,21 @@ describe('#780 Sohbette yol kartı', () => {
     const kart = getByTestId('yol-sohbet-karti');
     expect(within(kart).getByText('Henüz oy yok')).toBeTruthy();
     expect(within(kart).queryByTestId(/^yol-sohbet-satir-/)).toBeNull();
-    expect(getByLabelText('Nasıl gidelim? Henüz oy yok')).toBeTruthy();
+    expect(getByLabelText(/^Ayşe.*: Nasıl gidelim\? Henüz oy yok, 09:30$/)).toBeTruthy();
   });
+
+  it('#797 KK1: oylar okunamazsa "Oylar yüklenemedi"; kart yine yol ekranını açar', async () => {
+    mockTablolar.mesajlar = [yolMesaji(), ...mockTablolar.mesajlar];
+    mockOkumaHatasi = 'yol_oylari';
+    const { getByText, getByTestId, getByLabelText } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('YOL OYLAMASI'));
+    // İki yeniden deneme (1 sn + 2 sn) sonra hata.
+    await waitFor(() => expect(within(getByTestId('yol-sohbet-karti')).getByText('Oylar yüklenemedi')).toBeTruthy(), { timeout: 8000 });
+    expect(within(getByTestId('yol-sohbet-karti')).queryByText('Henüz oy yok')).toBeNull();
+    fireEvent.press(getByLabelText(/^Ayşe.*: Nasıl gidelim\? Oylar yüklenemedi, 09:30$/));
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/yol', params: { id: 't1' } });
+  }, 15000);
 
   it('KK5b: silinmiş yol mesajı "silindi" balonu; kart yok, oylar sorulmaz', async () => {
     mockTablolar.mesajlar = [yolMesaji({ silindi_at: an(bugun, 9, 40) }), ...mockTablolar.mesajlar];
