@@ -1251,6 +1251,8 @@ function Kesfet({
         // #915 KK2: "Bu yer bulunamadı." satırında "Tekrar dene" yok. KK1: ikizin ✓'ine dokununca bilgi metni.
         tekrarsiz: !!h?.kalici,
         cikarilamaz: adIkizi,
+        // #874 KK2: seçili günde zaten olan yerin ✓'i bir şey yapmaz; ekran okuyucuda devre dışı (metin `listendeGunde` kalır).
+        pasif: !!m && !adIkizi && !bekliyor && gunNo !== null && !guneEklenir.has(gercek) && seciliGunde(m),
         // #1376 KK3: gün bağlamında bilgi güne eklemeyi söyler.
         bilgi: adIkizi && ikizBilgisi?.id === id ? t(gunBaglami ? 'kesfet.v24.ikizBilgiGun' : 'kesfet.v24.ikizBilgi') : null,
         bilgiOlayi: ikizBilgisi?.id === id ? ikizBilgisi.n : undefined,

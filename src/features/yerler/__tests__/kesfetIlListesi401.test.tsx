@@ -704,7 +704,8 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     ciz();
     await googleListesiHazir();
     expect(await screen.findByLabelText(t('kesfet.guneEkle', { n: 2 }))).toBeTruthy();
-    expect(screen.getByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 }))).toBeTruthy();
+    // #874 KK2: başka güne ekleyen ✓ etkin kalır.
+    expect(screen.getByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 })).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     // #964: tikli kategori pini; "Listendekiler haritada ✓ ile" yazmaz; başlık yalnız önerileri sayar.
     expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende:/);
     expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
@@ -716,9 +717,14 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     mockParametre = { gun: '1', n: '1' };
     ciz();
     await googleListesiHazir();
-    expect(await screen.findByLabelText(t('ilOneri.listendeGunde', { ad: ONERI.ad, n: 1 }))).toBeTruthy();
+    const tik = await screen.findByLabelText(t('ilOneri.listendeGunde', { ad: ONERI.ad, n: 1 }));
+    expect(tik).toBeTruthy();
     expect(screen.queryByLabelText(t('ilOneri.listende', { ad: ONERI.ad }))).toBeNull();
     expect(t('ilOneri.listendeGunde', { ad: 'Kale', n: 1 })).toBe('Kale, listende ve 1. günde.');
+    // #874 KK2: bir şey yapmayan ✓ ekran okuyucuda devre dışı; satırda "ekle/çıkar" eylemi sunulmaz.
+    expect(tik.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true, selected: true }));
+    const satir = screen.getByTestId(`satir-${ONERI.place_id}`);
+    expect((satir.props.accessibilityActions as { name: string }[]).map((e) => e.name)).toEqual(['ac']);
   });
 
   it('#964 KK3: il listesi olmadan da süzgeç ve Listendekiler yok; başlık "Bu alanda N öneri" + #1065 KK2 "Listendekiler haritada ✓ ile"', async () => {
