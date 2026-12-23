@@ -10,11 +10,33 @@ import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
 import type { Kalkis } from '@/features/yol/hesap';
 import { placesHatasi, useSehirOnerileri, yeniOturumJetonu } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { baslikStili, minDokunma, renk, yazi, yolV15 } from '@/theme';
 
-/** `uyari`: seçim kabul edilmediyse (ör. gezinin kendi şehri) arama kutusunun altında kısa not; sayfa açık kalır. */
-export function KalkisSecici({ acik, onKapat, onSec, uyari }: { acik: boolean; onKapat: () => void; onSec: (k: Kalkis) => void; uyari?: string | null }) {
+/**
+ * `uyari`: seçim kabul edilmediyse (ör. gezinin kendi şehri) arama kutusunun altında kısa not; sayfa açık kalır.
+ * #771 KK6: uyarı iki platformda da bir kez duyurulur (#403 tek duyuru kalıbı; iOS `accessibilityRole="alert"`ı kendiliğinden
+ * okumaz). Arama metni değişince `onUyariSil` ile kalkar.
+ */
+export function KalkisSecici({
+  acik,
+  onKapat,
+  onSec,
+  uyari,
+  onUyariSil,
+}: {
+  acik: boolean;
+  onKapat: () => void;
+  onSec: (k: Kalkis) => void;
+  uyari?: string | null;
+  onUyariSil?: () => void;
+}) {
   const [sorgu, setSorgu] = useState('');
+  useOlayDuyurusu(acik ? uyari : null);
+  const yaz = (m: string) => {
+    setSorgu(m);
+    if (uyari) onUyariSil?.();
+  };
   const [jeton, setJeton] = useState(yeniOturumJetonu);
   const listeAcik = acik && sorgu.trim().length >= 2;
   const oneriler = useSehirOnerileri(listeAcik ? sorgu : '', jeton);
@@ -36,7 +58,7 @@ export function KalkisSecici({ acik, onKapat, onSec, uyari }: { acik: boolean; o
             placeholder={t('yol.kalkis.ara')}
             placeholderTextColor={renk.soluk}
             value={sorgu}
-            onChangeText={setSorgu}
+            onChangeText={yaz}
             autoCorrect={false}
             autoCapitalize="words"
             returnKeyType="search"
@@ -45,7 +67,7 @@ export function KalkisSecici({ acik, onKapat, onSec, uyari }: { acik: boolean; o
           {listeAcik && (oneriler.isFetching && !oneriler.isPlaceholderData) ? <ActivityIndicator color={renk.ikincil} /> : null}
         </View>
         {uyari ? (
-          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.uyari}>
+          <Text style={s.uyari} {...webCanliBolge}>
             {uyari}
           </Text>
         ) : null}

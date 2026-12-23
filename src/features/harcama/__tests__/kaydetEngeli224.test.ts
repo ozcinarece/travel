@@ -16,8 +16,11 @@ describe('#224 kaydetEngeli', () => {
     expect(kaydetEngeli({ ...temel, mod: 'tutar', kalan: 10000, seciliKisi: 0, payliKisi: 0 })).toEqual({ tur: 'kisi' });
     expect(kaydetEngeli({ ...temel, mod: 'tutar', kalan: -250 })).toEqual({ tur: 'fazla', kurus: 250 });
   });
-  it('kimse seçili değil (ya da Pay modunda bütün paylar 0)', () => {
+  it('kimse seçili değil', () => {
     expect(kaydetEngeli({ ...temel, seciliKisi: 0, payliKisi: 0 })).toEqual({ tur: 'kisi' });
-    expect(kaydetEngeli({ ...temel, mod: 'pay', payliKisi: 0 })).toEqual({ tur: 'kisi' });
+    expect(kaydetEngeli({ ...temel, mod: 'pay', seciliKisi: 0, payliKisi: 0 })).toEqual({ tur: 'kisi' });
+  });
+  it('#771 KK1: Pay modunda kişi seçili ama bütün paylar 0 → ayrı neden', () => {
+    expect(kaydetEngeli({ ...temel, mod: 'pay', payliKisi: 0 })).toEqual({ tur: 'pay' });
   });
 });
