@@ -623,6 +623,23 @@ describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', (
     expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(1);
   }, 15000);
 
+  it('#874 KK3: aynı ekran örneğinde slug değişince ikinci gezinin hatası da hata raporuna bir kez gider', async () => {
+    mockDurum.hataVer = 100;
+    const { rerender } = ac('eskisehirde-uc-gun');
+    expect(await screen.findByText(t('paylasim.agBaslik'))).toBeTruthy();
+    await waitFor(() => expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(1));
+    mockDurum.slug = 'eskisehir-iki-gun';
+    const qc = istemciler[istemciler.length - 1];
+    rerender(
+      <QueryClientProvider client={qc}>
+        <GeziEkrani />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(2));
+    await bekle();
+    expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(2);
+  });
+
   it('KK2 · KK4: rota hata sınırı yalnız genel metin ve "Tekrar dene"; message yok, Sentry\'ye gider, duyurulur', () => {
     const retry = jest.fn(async () => {});
     render(<ErrorBoundary error={new Error('gizli-ham-metin PGRST999')} retry={retry} />);

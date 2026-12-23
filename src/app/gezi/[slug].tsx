@@ -73,12 +73,13 @@ export default function GeziEkrani() {
   const uzunSurdu = useUzunSurdu(gezi.isPending);
   // #809 KK+4: ağ / sunucu hatası ekranda ham kodla değil, hata raporunda görünür. #850 KK6: her "Tekrar dene" yeni bir hata
   // nesnesi doğurur; aynı ekran oturumunda olay bir kez gönderilir (sonradan gelen farklı türde hata da raporlanmaz; ilk sebep yeter).
-  const hataBildirildi = useRef(false);
+  // #874 KK3: bayrak gezi başınadır — aynı ekran örneğinde slug değişince ikinci gezinin hatası da bir kez gider.
+  const hataBildirilen = useRef<string | null>(null);
   useEffect(() => {
-    if (!gezi.error || geziYok(gezi.error) || hataBildirildi.current) return;
-    hataBildirildi.current = true;
+    if (!gezi.error || geziYok(gezi.error) || hataBildirilen.current === slug) return;
+    hataBildirilen.current = slug;
     hataBildir(gezi.error, 'gezi-yukle');
-  }, [gezi.error]);
+  }, [gezi.error, slug]);
   const alinma = useGeziAlinma(gezi.data?.id);
   const kenar = useSafeAreaInsets();
   const kaydirici = useRef<ScrollView>(null);

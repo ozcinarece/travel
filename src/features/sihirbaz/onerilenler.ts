@@ -197,13 +197,15 @@ export function useOnerilenler(seyahat: { id: string; lat: number | null; lng: n
   const hata = cip === 'rehber' ? rehber.isError || yerler.isError : cip === 'gormen' ? (hepsi.isError || turistikSorgu.isError || rehber.isError || yerler.isError) && !bekliyor : kategori.isError;
   // #850 KK1: yalnız düşen kaynaklar yeniden istenir (başarılı sorgular önbellekte kalır). Rehber yerleri alınamadıysa önce onlar.
   // Yalnız bu çipin kullandığı sorgular (kapalı sorgunun `refetch`'i de istek atar; başka çipin Google sorgusu tetiklenmez).
+  // #874 KK1: art arda "Tekrar dene" süren isteği iptal edip yeniden başlatmaz (`cancelRefetch: false` süren isteğe katılır).
   const yenidenDene = () => {
+    const yeniden = { cancelRefetch: false };
     if (cip === 'rehber' || cip === 'gormen') {
-      if (yerler.isError) void yerler.refetch();
-      else if (rehber.isError) void rehber.refetch();
+      if (yerler.isError) void yerler.refetch(yeniden);
+      else if (rehber.isError) void rehber.refetch(yeniden);
     }
     const google = cip === 'rehber' ? [] : cip === 'gormen' ? [hepsi, turistikSorgu] : googleCip ? [kategori] : [];
-    for (const q of google) if (q.isError) void q.refetch();
+    for (const q of google) if (q.isError) void q.refetch(yeniden);
   };
   // #854 KK1: merkez yokken adımda gösterilecek öneri yoksa (rehber de yok ya da boş; sonuçlandı) sihirbaz "Haritaya geç"li eski
   // çubuğa döner. Adım geneline bakılır, çipe değil: rehberli şehirde boş Google çipine geçince alt çubuk gidip gelmesin.

@@ -168,7 +168,7 @@ type Props = {
    * çıkarılmaz (ad eşleşmeli ikiz; eylem etiketinde "çıkar" yok) · `bilgi` — satırın altında bilgi metni. #1376 KK1: `bilgiOlayi`
    * değişince aynı bilgi yeniden duyurulur.
    */
-  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; bilgi?: string | null; bilgiOlayi?: number };
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; pasif?: boolean; bilgi?: string | null; bilgiOlayi?: number };
   onDegistir: (y: HaritaListeYeri) => void;
   /**
    * #1360 KK3: ekran okuyucuya bir kez okunacak kısa durum (ör. konumsuz il satırının adına dokunuştan sonra çözüm sürerken
@@ -875,6 +875,7 @@ export function HaritaListe(p: Props) {
           hataEylemi={d?.hataEylemi ?? 'ekle'}
           tekrarsiz={d?.tekrarsiz ?? false}
           cikarilamaz={d?.cikarilamaz ?? false}
+          pasif={d?.pasif ?? false}
           bilgi={d?.bilgi ?? null}
           bilgiOlayi={d?.bilgiOlayi}
           vurgulu={vurgu === item.place_id}
@@ -1916,6 +1917,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   hataEylemi = 'ekle',
   tekrarsiz = false,
   cikarilamaz = false,
+  pasif = false,
   bilgi = null,
   bilgiOlayi,
   vurgulu,
@@ -1938,6 +1940,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
   tekrarsiz?: boolean;
   /** #915 KK1: listede ama buradan çıkarılmaz (ad eşleşmeli ikiz); eylem etiketinde "çıkar" yok. */
   cikarilamaz?: boolean;
+  /** #874 KK2: ✓'e dokunmak bir şey yapmaz (seçili günde zaten olan yer); düğme ekran okuyucuda devre dışı, "ekle" eylemi yok. */
+  pasif?: boolean;
   /** #915 KK1: satırın altında bilgi metni (#388 `EklemeDurumSatiri` bilgi hali). */
   bilgi?: string | null;
   /** #1376 KK1: değişince bilgi yeniden duyurulur (aynı ikiz satıra her dokunuş). */
@@ -1952,7 +1956,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const onPress = () => onPressYer(yer);
   const onAc = () => onAcYer(yer);
   const onDegistir = () => onDegistirYer(yer);
-  const ekle = { listede, mesgul, bekliyor, onPress: onDegistir };
+  const ekle = { listede, mesgul, bekliyor, pasif: listede && pasif, onPress: onDegistir };
   const gorunum = v40Gorunumu(yer.kategori, yer.primary_type);
   // #1360 KK2: "Tekrar dene" düşen eylemi yineler — panel açma düştüyse paneli yeniden açar, ekleme düştüyse yeniden ekler.
   const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
@@ -1964,7 +1968,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
     // #1366 KK3: panel açma düştüyse ekran okuyucu eylemi de görünen "Tekrar dene" ile aynı işi söyler.
     { name: 'ac', label: hata && hataEylemi === 'ac' ? t('kesfet.v24.adAcTekrar', { ad: yer.ad }) : t('kesfet.v24.adAc', { ad: yer.ad }) },
     // #1376 KK2: çıkarılamayan ikizde bir şey yapmayan eylem sunulmaz (✓ etiketi "{ad} listende." bilgiyi verir).
-    ...(ekle.mesgul || (listede && cikarilamaz) ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
+    ...(ekle.mesgul || (listede && cikarilamaz) || ekle.pasif ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();
