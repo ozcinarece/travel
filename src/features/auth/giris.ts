@@ -2,6 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { gomuluTarayici } from '@/features/auth/gomuluTarayici';
+import { evSehriniUnut } from '@/features/yol/evSehri';
 import { oturumKalici, supabase } from '@/lib/supabase';
 
 // Web'de OAuth dönüşünde açılan pencereyi kapatır. Depolaması kapalı tarayıcıda localStorage okuması hata verir;
@@ -121,5 +122,8 @@ export function iptalMi(hata: unknown): boolean {
 }
 
 export async function cikis(): Promise<void> {
+  // #768 KK1: kişiye bağlı yerel kayıtlar oturumla birlikte gider (uid çıkıştan önce okunur).
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
   await supabase.auth.signOut();
+  await evSehriniUnut(data.session?.user.id);
 }

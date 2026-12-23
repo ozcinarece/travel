@@ -19,7 +19,7 @@ type Props = {
   onerilenAd: string;
   onAd: (ad: string | null) => void;
   sehirler: Sehir[] | undefined;
-  /** #361 KK5: ana aramadan gelen metin; arama kutusu bununla dolu açılır. */
+  /** Profil'in rehberli olmayan ili ya da "Kendi rotanı kur"da yazılan metin; arama kutusu bununla dolu açılır (#768 KK4). */
   ilkSorgu?: string;
 };
 

@@ -59,9 +59,10 @@ import { ArkadasRotaKarti, kurRenk, type Kapak } from './RotaKarti';
 export type KendiRotaGirisi = { sehirId: string } | { secim: SehirSecimi; /** #1572: il satırından geldiyse ilin slug'ı (tanıtım sayfası). */ il?: string } | { metin: string } | null;
 
 type Props = {
-  /** KK1 · KK-ek2: ana sayfa aramasından ya da profilden gelen rehberli şehir (kutu dolu açılır). */
+  /** KK1 · KK-ek2: Profil'den gelen rehberli şehir (kutu dolu açılır; #768 KK4: ana sayfa araması kalktı). */
   sehirId?: string;
-  /** KK1: ana sayfa metin aramasından gelen metin (kutu bu metinle dolu açılır). */
+  /** Kutu bu metinle dolu açılır. #768 KK4: ana sayfa metin araması kalktı; bugün `metin` yalnız Profil'den `il` ile gelir ve
+   * sihirbaza gider, yani bu alanı dolduran bir URL girişi yok (ileride bir giriş için duruyor). */
   ilkMetin?: string;
   /** KK-ek1: yol arkadaşı olarak seçili gelecek kişi. */
   arkadas?: string;

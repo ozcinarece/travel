@@ -13,6 +13,7 @@ import { YOL_CIFTI_ALANLARI, type YolAyarlari, type YolCifti } from '@/features/
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 
+import { evSehriAnahtari } from './evSehri';
 import { kisiSiniri, type Kalkis, type Mesafe, type YolOyu, type YolSecenegi } from './hesap';
 import { yolOlayiYaz } from './olay';
 
@@ -236,7 +237,7 @@ export function useTaslakKesinlestir(seyahatId: string) {
  * KK2: kalkış = ekranı açan üyenin ev şehri. Profilde ev şehri alanı yok (v1'de migration eklenmedi): ilk açılışta sorulur ve
  * cihazda kişiye bağlı tutulur (Google place_id + şehir adı; place_id süresiz saklanabilir). Okunamazsa yeniden sorulur.
  */
-export const evSehriAnahtari = (uid: string) => `yol-ev-sehri:${uid}`;
+export { evSehriAnahtari } from './evSehri';
 
 export function evSehriCoz(ham: string | null): Kalkis | null {
   if (!ham) return null;
