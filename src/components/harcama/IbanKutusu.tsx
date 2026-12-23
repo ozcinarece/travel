@@ -2,6 +2,8 @@
 // (React Native Share; Kopyala telefonun paylaşım penceresinde, yeni paket yok). B: IBAN yoksa "{Ad} IBAN eklemedi" + "Sohbette iste";
 // dokununca Sohbet açılır, yazı alanına hazır metin gelir (gönderilmez).
 // #779 KK2: B satırında ve hazır metinde yalnız ilk ad ("Mert Yılmaz" → "Mert"); seyahatten ayrılan üyeye "Sohbette iste" yok.
+// #821 KK1: A kutusunun etiketi de ilk adla ("Ayşe'nin IBAN'ı", kanvas 25e-A). KK2: ayrılan üyenin IBAN'ı `iban_gorebilir`le hiç
+// gelmez; "eklemedi" demek yanlış olabilir, satır "Ayrılan üyenin IBAN'ı görünmüyor" der.
 import { router } from 'expo-router';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -28,11 +30,12 @@ export function IbanKutusu({
   iban: string | undefined;
   tutar: number;
   seyahatId: string;
-  /** Alacaklı seyahatten ayrıldı: yalnız "IBAN eklemedi" satırı; adı ("Ayrılan üye") kısaltılmaz. */
+  /** Alacaklı seyahatten ayrıldı: IBAN'ı görünmez (`iban_gorebilir`); yalnız "Ayrılan üyenin IBAN'ı görünmüyor" satırı. */
   ayrildi?: boolean;
 }) {
-  const sahibi = tamlayanEki(ad);
+  const kisa = ilkAd(ad) ?? ad;
   if (iban) {
+    const sahibi = tamlayanEki(kisa);
     return (
       <View style={s.kutu}>
         <View style={s.sol}>
@@ -56,11 +59,10 @@ export function IbanKutusu({
   if (ayrildi) {
     return (
       <View style={s.kutu}>
-        <Text style={[s.sol, s.eklemedi]}>{t('harcama.ibanKutusu.eklemedi', { ad })}</Text>
+        <Text style={[s.sol, s.eklemedi]}>{t('harcama.ibanKutusu.ayrilanGorunmuyor')}</Text>
       </View>
     );
   }
-  const kisa = ilkAd(ad) ?? ad;
   // Bakiyeler (sekmeler) ile aynı yığında: navigate açık Sohbet sekmesine geçer, ikinci bir kopya açmaz.
   const iste = () => router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: seyahatId, taslak: ibanIsteMetni(kisa, tutar) } });
   return (

@@ -1946,6 +1946,7 @@
       "paylas": "Paylaş",
       "paylasEtiket": "{sahibi} IBAN'ını paylaş",
       "eklemedi": "{ad} IBAN eklemedi",
+      "ayrilanGorunmuyor": "Ayrılan üyenin IBAN'ı görünmüyor",
       "iste": "Sohbette iste",
       "isteEtiket": "{sahibi} IBAN'ını sohbette iste",
       "isteMetin": "{ad}, sana {tutar} göndereceğim. IBAN'ını atar mısın?"
