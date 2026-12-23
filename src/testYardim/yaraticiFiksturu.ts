@@ -7,8 +7,12 @@
 // - Kapalı gün: hazır gezilerdeki `kapali_gunler`.
 // - Mevsim ve öğün: il listesindeki `neden` notundan (ör. Nemrut "yol mayıs ortası açılıp ilk karda kapanır").
 // - Önem: il sırasından (1–6 Mutlaka, 7–20 Tercihen, sonrası Yer kalırsa); gerçekte ilgi alanı eşlemesinden gelecek.
+// - İlgi alanları (`ornekIlgiAlanlari`): il listesinin kategorilerinden (Doğa, Tarihi yapılar, Müzeler, Çarşılar,
+//   Aktiviteler); alan içinde il sırasıyla ilk 3 yer Mutlaka, sonraki 4 Tercihen, kalanı Yer kalırsa. İlgi alanı seçilen
+//   örnekte (`ilgiler`) yalnız seçilen alanların yerleri adaydır.
 // - Bölge: ilçeden; il merkezinde merkeze uzaklıktan.
 import type { Konum } from '@/components/harita/tipler';
+import { ilgiOnceligi, type EslemeOnceligi, type IlgiEslemesi } from '@/features/yaratici/ilgi';
 import type { AdayYer, Mola, MolaTuru, Ogun, Oncelik, PlanDuragi, Tempo, Us, YaraticiGirdisi, YaraticiGunu, YaraticiSonucu, YedekNedeni } from '@/features/yaratici/tipler';
 import { tarihEkle } from '@/lib/takvim';
 import { dakikaSaat } from '@/schedule/tempo';
@@ -168,16 +172,48 @@ export function ilVerisi(il: YaraticiIli): IlVerisi {
   return { il, ad: t.ad, merkez: t.merkez, adaylar, adlar };
 }
 
+export type OrnekIlgiAlani = IlgiEslemesi & { ad: string };
+
+const MANZARA_DOGA = (s: Satir) => s.kategori === 'manzara' && !!s.amaclar?.includes('doga');
+/** Örnek ilgi alanları: il listesinin kategorilerinden (manzara yeri amacına göre doğaya ya da tarihe). */
+const ILGI_TANIMI: readonly { id: string; ad: string; uyar: (s: Satir) => boolean }[] = [
+  { id: 'doga', ad: 'Doğa', uyar: (s) => s.kategori === 'doga' || MANZARA_DOGA(s) },
+  { id: 'tarih', ad: 'Tarihi yapılar', uyar: (s) => s.kategori === 'tarih' || (s.kategori === 'manzara' && !MANZARA_DOGA(s)) },
+  { id: 'muze', ad: 'Müzeler', uyar: (s) => s.kategori === 'muze' },
+  { id: 'carsi', ad: 'Çarşılar', uyar: (s) => s.kategori === 'carsi' },
+  { id: 'aktivite', ad: 'Aktiviteler', uyar: (s) => s.kategori === 'aktivite' },
+];
+const ESLEME = (i: number): EslemeOnceligi => (i < 3 ? 'mutlaka' : i < 7 ? 'tercihen' : 'yer_kalirsa');
+
+/**
+ * İlin örnek ilgi alanları (`il_ilgi_alanlari_oku` biçiminde; yer kimliği `<il>-<sira>`). Alan içinde il sırasıyla ilk 3
+ * yer Mutlaka, sonraki 4 Tercihen, kalanı Yer kalırsa. 2'den az yeri olan alan çıkmaz (#1573 KK1).
+ */
+export function ornekIlgiAlanlari(il: YaraticiIli): OrnekIlgiAlani[] {
+  const satirlar = IL[il].satirlar.filter((s) => s.place_id && s.gorunur !== false);
+  return ILGI_TANIMI.map((t) => ({
+    id: t.id,
+    ad: t.ad,
+    yerler: satirlar.filter(t.uyar).map((s, i) => ({ oneri_id: `${il}-${s.sira}`, oncelik: ESLEME(i) })),
+  })).filter((a) => a.yerler.length >= 2);
+}
+
 /** `n` gün; `ilkTarih` verilirse ardışık tarihli, verilmezse tarihsiz. */
 export function ornekGunler(n: number, ilkTarih: string | null = null): YaraticiGunu[] {
   return Array.from({ length: n }, (_, i) => ({ id: `g${i + 1}`, index: i, tarih: ilkTarih ? tarihEkle(ilkTarih, i) : null }));
 }
 
-export type OrnekSecenegi = { tarih?: string | null; tempo?: Tempo; molalar?: Mola[]; usler?: Us[] };
+/** `ilgiler`: seçilen ilgi alanları (`ornekIlgiAlanlari` kimlikleri); verilmezse önem il sırasından, bütün yerler aday. */
+export type OrnekSecenegi = { tarih?: string | null; tempo?: Tempo; molalar?: Mola[]; usler?: Us[]; ilgiler?: string[] };
 
-/** Örnek girdi: varsayılan dengeli tempo, kahve + çay bahçesi molası (#1573 varsayılanı), üs il merkezi. */
+/**
+ * Örnek girdi: varsayılan dengeli tempo, kahve + çay bahçesi molası (#1573 varsayılanı), üs il merkezi. İlgi alanı
+ * seçildiyse gezilecek yerlerden yalnız seçilen alanlardakiler adaydır, önemleri eşlemeden; lokanta ve mola yerleri kalır.
+ */
 export function ornekGirdi(veri: IlVerisi, gunSayisi: number, s: OrnekSecenegi = {}): YaraticiGirdisi {
-  return { adaylar: veri.adaylar, gunler: ornekGunler(gunSayisi, s.tarih ?? null), tempo: s.tempo ?? 'dengeli', molalar: s.molalar ?? ['kahve', 'cay_bahcesi'], usler: s.usler ?? [], merkez: veri.merkez };
+  const onem = s.ilgiler?.length ? ilgiOnceligi(ornekIlgiAlanlari(veri.il), s.ilgiler) : null;
+  const adaylar = onem ? veri.adaylar.flatMap((y) => (y.rol !== 'gezi' ? [y] : onem.has(y.id) ? [{ ...y, oncelik: onem.get(y.id)! }] : [])) : veri.adaylar;
+  return { adaylar, gunler: ornekGunler(gunSayisi, s.tarih ?? null), tempo: s.tempo ?? 'dengeli', molalar: s.molalar ?? ['kahve', 'cay_bahcesi'], usler: s.usler ?? [], merkez: veri.merkez };
 }
 
 const MOLA_ADI: Readonly<Record<Mola, string>> = { kahve: 'Kahve molası', tatli: 'Tatlı molası', cay_bahcesi: 'Çay bahçesi molası', uzun_kahvalti: 'Uzun kahvaltı' };

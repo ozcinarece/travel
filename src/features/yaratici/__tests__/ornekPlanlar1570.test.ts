@@ -7,7 +7,7 @@ import { AKSAM_BAS_DK, OGLE_ERKEN_DK, OGLE_SON_DK, TEMPO_AYARI, type PlanGunu, t
 import { geziYarat, MERKEZ_USSU } from '@/features/yaratici/yaratici';
 import { haftaGunu, parcala } from '@/lib/takvim';
 import { googleGunu } from '@/schedule/acilis';
-import { ilVerisi, ornekGirdi, planMetni, type OrnekSecenegi, type YaraticiIli } from '@/testYardim/yaraticiFiksturu';
+import { ilVerisi, ornekGirdi, ornekIlgiAlanlari, planMetni, type OrnekSecenegi, type YaraticiIli } from '@/testYardim/yaraticiFiksturu';
 
 const ILLER: YaraticiIli[] = ['bolu', 'bitlis', 'eskisehir'];
 
@@ -89,6 +89,10 @@ describe('#1570 örnek planlar · her planda tutan kurallar', () => {
     ...ILLER.map((il): [YaraticiIli, number, OrnekSecenegi] => [il, 2, { tempo: 'sakin', molalar: ['uzun_kahvalti', 'tatli'] }]),
     ...ILLER.map((il): [YaraticiIli, number, OrnekSecenegi] => [il, 2, { tempo: 'yogun', molalar: ['tatli'] }]),
     ...ILLER.map((il): [YaraticiIli, number, OrnekSecenegi] => [il, 5, { molalar: [] }]),
+    ...ILLER.map((il): [YaraticiIli, number, OrnekSecenegi] => [il, 2, { ilgiler: ['doga', 'muze'] }]),
+    ['bolu', 2, { ilgiler: ['doga'] }],
+    ['bolu', 2, { ilgiler: ['tarih', 'muze', 'carsi'] }],
+    ['bolu', 3, { ilgiler: ['doga', 'muze'], tarih: '2027-07-05' }],
   ];
   it.each(durumlar)('%s · %i gün · %j', (il, gun, secenek) => {
     const { veri, girdi, sonuc } = kur(il, gun, secenek);
@@ -136,6 +140,63 @@ describe('#1570 örnek planlar · Bolu', () => {
     const { sonuc } = kur('bolu', 3, { tarih: '2027-07-05' });
     expect(plandakiler(sonuc)).toContain('bolu-2');
     expect(sonuc.mevsimUyarilari).toEqual([]);
+  });
+});
+
+describe('#1570 örnek planlar · Bolu, ilgi alanı seçimi', () => {
+  const alanlar = ornekIlgiAlanlari('bolu');
+  const alanYerleri = (...idler: string[]) => new Set(alanlar.filter((a) => idler.includes(a.id)).flatMap((a) => a.yerler.map((y) => y.oneri_id)));
+
+  it('örnek ilgi alanları il listesinin kategorilerinden; her alanda en az 2 yer, ilk 3 yer Mutlaka', () => {
+    expect(alanlar.map((a) => a.id)).toEqual(['doga', 'tarih', 'muze', 'carsi', 'aktivite']);
+    for (const a of alanlar) {
+      expect(a.yerler.length).toBeGreaterThanOrEqual(2);
+      expect(a.yerler.slice(0, 3).every((y) => y.oncelik === 'mutlaka')).toBe(true);
+    }
+    expect(alanlar[0].yerler.slice(0, 3).map((y) => y.oneri_id)).toEqual(['bolu-1', 'bolu-2', 'bolu-3']);
+  });
+
+  it('Müzeler + Doğa: plana yalnız müze ve doğa yerleri girer; müzeler bölgelerinin gününe dağılır', () => {
+    const { sonuc } = kur('bolu', 2, { ilgiler: ['muze', 'doga'] });
+    const secilen = alanYerleri('muze', 'doga');
+    expect(plandakiler(sonuc).every((id) => secilen.has(id))).toBe(true);
+    // Cami ve çarşı seçilmedi: Yıldırım Bayezid Camii ve Taşhan ne planda ne yedekte.
+    for (const id of ['bolu-9', 'bolu-8']) {
+      expect(plandakiler(sonuc)).not.toContain(id);
+      expect(yedekNedeni(sonuc, id)).toBeUndefined();
+    }
+    expect(gunu(sonuc, 'bolu-12')?.index).toBe(0);
+    const abant = gunu(sonuc, 'bolu-1')!;
+    expect(abant.bolge).toBe('abant-mudurnu');
+    expect(gezilenler(abant)).toEqual(expect.arrayContaining(['bolu-1', 'bolu-25', 'bolu-27']));
+    expect(plandakiler(sonuc)).toContain('bolu-3');
+  });
+
+  it('Müzeler + Doğa, 3 gün: üçüncü gün Yedigöller', () => {
+    const { sonuc } = kur('bolu', 3, { ilgiler: ['muze', 'doga'] });
+    expect(gunu(sonuc, 'bolu-2')?.bolge).toBe('yedigoller-mengen');
+    for (const id of ['bolu-1', 'bolu-2', 'bolu-3', 'bolu-12', 'bolu-25', 'bolu-27']) expect(plandakiler(sonuc)).toContain(id);
+  });
+
+  it('Doğa: plana yalnız doğa yerleri girer', () => {
+    const { sonuc } = kur('bolu', 2, { ilgiler: ['doga'] });
+    const secilen = alanYerleri('doga');
+    expect(plandakiler(sonuc).every((id) => secilen.has(id))).toBe(true);
+    expect(sonuc.yedekler.every((y) => secilen.has(y.yerId))).toBe(true);
+  });
+
+  it('Tarihi yapılar + Müzeler + Çarşılar: göller planda yok; şehir günü ve Mudurnu günü', () => {
+    const { sonuc } = kur('bolu', 2, { ilgiler: ['tarih', 'muze', 'carsi'] });
+    expect(bolgeler(sonuc)).toEqual(['merkez', 'abant-mudurnu']);
+    for (const id of ['bolu-1', 'bolu-2', 'bolu-3']) expect(plandakiler(sonuc)).not.toContain(id);
+    expect(gezilenler(sonuc.gunler[0])).toEqual(expect.arrayContaining(['bolu-9', 'bolu-12', 'bolu-8']));
+    expect(gezilenler(sonuc.gunler[1])).toEqual(expect.arrayContaining(['bolu-4', 'bolu-15', 'bolu-25']));
+  });
+
+  it('yalnız Müzeler: aday yalnız üç müze; hepsi planda, yedek yok', () => {
+    const { sonuc } = kur('bolu', 2, { ilgiler: ['muze'] });
+    expect([...plandakiler(sonuc)].sort()).toEqual(['bolu-12', 'bolu-25', 'bolu-27']);
+    expect(sonuc.yedekler).toEqual([]);
   });
 });
 

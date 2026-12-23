@@ -4,6 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Konum } from '@/components/harita/tipler';
 import { molaPlani, yarimGunYuku, ziyaretDk } from '@/features/yaratici/gunKur';
+import { ilgiOnceligi, type IlgiEslemesi } from '@/features/yaratici/ilgi';
 import {
   AKSAM_BAS_DK,
   OGLE_ERKEN_DK,
@@ -227,6 +228,15 @@ describe('#1570 kural 4 ve 5 · saatli iskelet, yemek ve molalar', () => {
     expect(g.duraklar[0].varisDk).toBeLessThanOrEqual(OGLE_SON_DK);
   });
 
+  it('öğle yemeğinin yeri saat aralığında varılanlardan seçilir: dönüş yolundaki uzak lokanta öğleyi ikindiye taşımaz', () => {
+    // Vadideki tek yer 13:00 sularında biter; tek lokanta şehirde, bir buçuk saat ötede. Öğle yuvası boş kalır, lokanta akşama.
+    const g = kur([yer('v1', 'vadi', km(0, 60), { dakika: 120 }), lokanta('r1', km(0.1, 0.1))]).gunler[0];
+    const ogle = tur(g, 'ogle')[0];
+    expect(ogle.yerId).toBeNull();
+    expect(ogle.varisDk).toBeLessThanOrEqual(OGLE_SON_DK);
+    expect(tur(g, 'aksam')[0].yerId).toBe('r1');
+  });
+
   it('saat kuralının koyduğu noktada lokanta yoksa öğle yemeği, saat aralığında kalan başka bir sıraya kayar', () => {
     // Tek yol üzerinde bir vadi (yol süresi = boylam farkı): v1 ile v2 dip dibe, v3 yarım saat ötede, lokanta v3'ün yanında.
     // Saat kuralı yemeği 12:15'te, yakınında lokanta olmayan v1–v2 arasına koyar; yemek v3'ün yanına kayar.
@@ -368,6 +378,44 @@ describe('#1570 kural 9 · günlerin sırası', () => {
     const orta = Array.from({ length: 3 }, (_, i) => yer(`o${i + 1}`, 'orta', km(0.2 * i, -25)));
     const s = kur([...vadi(4, { oncelik: 'mutlaka' }), ...sehir(6), ...orta], { gun: 3 });
     expect(s.gunler.map((g) => g.bolge)).toEqual(['sehir', 'vadi', 'orta']);
+  });
+});
+
+describe('#1570 ilgi alanı seçimi (#1573 Soru 1, #1574 eşleme)', () => {
+  const alanlar: IlgiEslemesi[] = [
+    {
+      id: 'doga',
+      yerler: [
+        { oneri_id: 'gol', oncelik: 'mutlaka' },
+        { oneri_id: 'park', oncelik: 'yer_kalirsa' },
+        { oneri_id: 'tabiat-muzesi', oncelik: 'tercihen' },
+      ],
+    },
+    {
+      id: 'muze',
+      yerler: [
+        { oneri_id: 'tabiat-muzesi', oncelik: 'mutlaka' },
+        { oneri_id: 'kent-muzesi', oncelik: 'tercihen' },
+      ],
+    },
+    { id: 'cami', yerler: [{ oneri_id: 'ulu-cami', oncelik: 'mutlaka' }] },
+  ];
+
+  it('yalnız seçilen alanların yerleri adaydır; birden çok alanda geçen yer en yüksek önemini alır', () => {
+    expect([...ilgiOnceligi(alanlar, ['doga', 'muze'])]).toEqual([
+      ['gol', 'mutlaka'],
+      ['park', 'kalirsa'],
+      ['tabiat-muzesi', 'mutlaka'],
+      ['kent-muzesi', 'tercihen'],
+    ]);
+    expect(ilgiOnceligi(alanlar, ['muze', 'doga']).get('tabiat-muzesi')).toBe('mutlaka');
+    expect(ilgiOnceligi(alanlar, ['doga']).get('tabiat-muzesi')).toBe('tercihen');
+    expect(ilgiOnceligi(alanlar, ['doga']).has('ulu-cami')).toBe(false);
+  });
+
+  it('seçim yoksa bütün alanlar seçili sayılır; bilinmeyen alan yok sayılır', () => {
+    expect([...ilgiOnceligi(alanlar, []).keys()].sort()).toEqual(['gol', 'kent-muzesi', 'park', 'tabiat-muzesi', 'ulu-cami']);
+    expect(ilgiOnceligi(alanlar, ['yok']).size).toBe(0);
   });
 });
 

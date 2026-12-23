@@ -173,7 +173,11 @@ function zamanla(gezi: readonly AdayYer[], gece: AdayYer | null, nedenler: Reado
    * `sonraki`nin yanında yenir (yer, `OGLE_ERKEN_DK`'dan önce varılmayanlardan seçilir; yoksa boş yuva `sonraki`nde).
    */
   const ogleEkle = (sonraki: Konum, varinca = false, enErken = 0) => {
-    const liste = b.yemekler.filter((x) => ogunUyar(x, 'ogle') && (!varinca || d.t + dk(d.konum, x.konum) >= OGLE_ERKEN_DK - 1e-6));
+    // Yer, öğle aralığı bitmeden varılanlardan seçilir (saat zaten geçtiyse `OGUN_SAPMA_DK` içindekilerden): dönüş
+    // yolundaki uzak lokanta yüzünden yemek ikindiye kalmaz.
+    const enGec = Math.max(OGLE_SON_DK, d.t + OGUN_SAPMA_DK) + 1e-6;
+    const varisi = (x: AdayYer) => d.t + dk(d.konum, x.konum);
+    const liste = b.yemekler.filter((x) => ogunUyar(x, 'ogle') && varisi(x) <= enGec && (!varinca || varisi(x) >= OGLE_ERKEN_DK - 1e-6));
     const v = mekanSec(liste, sonraki, OGUN_SAPMA_DK);
     if (v) mekanlar.push(v.id);
     else {
