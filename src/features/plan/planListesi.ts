@@ -57,10 +57,10 @@ export function planSatirlari(gunDurak: Durak[], mekanIle: Map<string, Mekan>, s
 
 /**
  * #329 KK1: konumsuz durağın alt satırı — "Konum güncellenemedi · haritada yok · 1 sa" (404'te "Konum bulunamadı · 1 sa").
- * #862 KK2: "· gezildi" yazılmaz; yeşil ✓ rozeti taşıyor, ekran okuyucu `durakEtiketi`nden okur. 320 pt'de kesilmesin.
+ * #862 KK2: "· gezildi" yazılmaz; yeşil ✓ rozeti taşıyor, ekran okuyucu `durakEtiketi`nden okur.
  */
 export function konumsuzAlt(hal: KonumsuzHal, dakika: number): string {
-  return [t(hal === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi'), sureMetni(dakika)].filter(Boolean).join(' · ');
+  return `${t(hal === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi')} · ${sureMetni(dakika)}`;
 }
 
 /** Şerit etiketindeki yürüme: yürünen bacakların (ve otele dönüşün) metresi toplamı. */
