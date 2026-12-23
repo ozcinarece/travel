@@ -304,7 +304,12 @@ describe('#920 Harita v33', () => {
     r.yeniden({ ekranOdakta: false });
     klavyeAc();
     expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    // Odakta değilken gelen kapanış da işlenir; dönüşte klavye hâlâ açıksa durum eşitlenir, kart kalır.
+    act(() => (dinleyiciler.keyboardWillHide ?? dinleyiciler.keyboardDidHide)());
+    const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
     r.yeniden({ ekranOdakta: true });
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    gorunur.mockReturnValue(false);
     klavyeAc();
     expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });

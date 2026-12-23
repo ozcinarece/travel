@@ -334,6 +334,12 @@ export function HaritaListe(p: Props) {
   const ekranOdaktaRef = useRef(ekranOdakta);
   useLayoutEffect(() => {
     ekranOdaktaRef.current = ekranOdakta;
+    // Arkadayken açılan klavye ekrana dönünce hâlâ açıksa (Android) durum eşitlenir: kabın klavyeli ölçüsü sayfa yüksekliğine
+    // yazılmaz. Kart ve sayfa yüksekliği olduğu gibi kalır (kullanıcı bu ekranda aramaya başlamadı).
+    if (ekranOdakta && !klavyeRef.current && Platform.OS !== 'web' && Keyboard.isVisible()) {
+      klavyeRef.current = true;
+      setKlavye(true);
+    }
   }, [ekranOdakta]);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
