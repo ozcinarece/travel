@@ -10,9 +10,8 @@
     "vazgec": "Vazgeç",
     "yukleniyor": "Yükleniyor…",
     "hataBaslik": "Bir şeyler ters gitti",
-    "hataMetin": "Beklenmedik bir hata oldu. Yeniden deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.",
+    "hataMetin": "Beklenmedik bir hata oldu. Tekrar deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.",
     "hataMetinWeb": "Sayfayı yenileyip tekrar dene.",
-    "yenidenDene": "Yeniden dene",
     "tekrarDene": "Tekrar dene",
     "bolumHata": "Bu bölüm şu an açılamadı; sayfanın geri kalanı çalışıyor."
   },
@@ -515,7 +514,7 @@
     "listeBaslik": "Gezilecek yerler",
     "filtreSehir": "Şehir",
     "bos": "Bu şehirde yer yok",
-    "gunlukSinir": "Bugünlük arama sınırına ulaştın, yarın yeniden dene."
+    "gunlukSinir": "Bugünlük arama sınırına ulaştın, yarın tekrar dene."
   },
   "kaydettiklerim": {
     "baslik": "Kaydettiklerim",
@@ -901,8 +900,8 @@
     "yuruyusHata": "Yürüyüş süreleri alınamadı; tahmini gösteriliyor.",
     "yolCizgisiHata": "Yol çizgisi alınamadı; tahmini gösteriliyor.",
     "yuruyusYolHata": "Süreler ve yol çizgisi alınamadı; tahmini gösteriliyor.",
-    "yuruyusYolSinir": "Bugünlük sınıra ulaştın; süreler ve yol tahmini, yarın yeniden dene.",
-    "yuruyusSinir": "Bugünlük sınıra ulaştın; süreler tahmini, yarın yeniden dene.",
+    "yuruyusYolSinir": "Bugünlük sınıra ulaştın; süreler ve yol tahmini, yarın tekrar dene.",
+    "yuruyusSinir": "Bugünlük sınıra ulaştın; süreler tahmini, yarın tekrar dene.",
     "cubuk": {
       "yuruyus": "{ad}'a {n} dk",
       "gec": "{n} dk geç",
@@ -2222,8 +2221,8 @@
     "arkadasSoru": "Birlikte planlamak mı istiyorsun?",
     "arkadasEkle": "Arkadaş ekle ›",
     "mesaj": "{baslik} · {ozet}\n{link}",
-    "hata": "Link şu an oluşturulamadı. Biraz sonra yeniden dene.",
-    "kapatHata": "Paylaşım kapatılamadı, link hâlâ açık. Biraz sonra yeniden dene.",
+    "hata": "Link şu an oluşturulamadı. Biraz sonra tekrar dene.",
+    "kapatHata": "Paylaşım kapatılamadı, link hâlâ açık. Biraz sonra tekrar dene.",
     "okumaHata": "Paylaşım durumu alınamadı.",
     "tekrarDene": "Tekrar dene",
     "logoEtiket": "Tripmate ana sayfa",
@@ -2238,14 +2237,14 @@
     "girisNot": "Giriş yapınca bu geziye geri dönersin",
     "girisNotAdlar": "Giriş yapınca durakların adlarını görür, bu geziye dönersin",
     "seyahatimeAl": "Seyahatime al",
-    "alHata": "Seyahat kurulamadı. Biraz sonra yeniden dene.",
+    "alHata": "Seyahat kurulamadı. Biraz sonra tekrar dene.",
     "kapaliBaslik": "Bu paylaşım kapatıldı",
     "kapaliMetin": "Linki gönderen kişi paylaşımı kapattı. Geziyi görmek için ondan yeni bir link isteyebilirsin.",
     "gecersizBaslik": "Bu link açılmıyor",
     "gecersizMetin": "Link eksik ya da hatalı olabilir.",
     "hazirGeziler": "Hazır gezilere bak",
     "agBaslik": "Bağlanamadık",
-    "agMetin": "Gezinin bilgileri yüklenemedi. Bağlantın düzelince tekrar dene.",
+    "agMetin": "Gezinin bilgileri yüklenemedi. Birazdan tekrar dene.",
     "og": {
       "baslik": "Tripmate · Paylaşılan gezi",
       "aciklama": "Günleri ve durakları gör, beğenirsen kendi seyahatine al.",

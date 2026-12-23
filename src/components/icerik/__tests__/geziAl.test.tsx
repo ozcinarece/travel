@@ -615,7 +615,7 @@ describe('#1058 (#574) arkadaşla geliş: yeni seyahatte seçili yol arkadaşlar
   // #1268 KK1: ret beklemesi (P0002) kendi metniyle; ayrım koddan, sunucu mesajından değil. Diğer hatalar genel metin.
   it.each([
     ['P0002', 'herhangi bir sunucu metni', 'Bu kişi daveti geri çevirdi, 7 gün sonra yeniden davet edebilirsin.'],
-    ['42501', 'geri çevrilen davet 7 gün yenilenmez', 'Beklenmedik bir hata oldu. Yeniden deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.'],
+    ['42501', 'geri çevrilen davet 7 gün yenilenmez', 'Beklenmedik bir hata oldu. Tekrar deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.'],
   ])('#1268 KK1: davet %s ile düşerse uyarı metni koddan seçilir', async (code, message, metin) => {
     const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockDb.davetHata = { code, message };

@@ -74,7 +74,7 @@ const s = StyleSheet.create({
   kart: { padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin, gap: 6 },
   metin: { fontFamily: yazi.yari, fontSize: 13, color: renk.metin },
   kod: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 15, color: renk.ikincil },
-  // 44 pt dokunma alanı; yazı satırı kadar yer kaplasın diye alan dikeyde taşar (kartın iç boşluğu içinde kalır).
-  dugmeAlan: { minHeight: minDokunma, justifyContent: 'center', alignSelf: 'flex-start', marginVertical: -12 },
+  // 44 pt dokunma alanı kartın içinde, negatif boşluk yok (#863 KK4: Android ebeveynin dışına taşan dokunuşa güvenmiyoruz).
+  dugmeAlan: { minHeight: minDokunma, justifyContent: 'center', alignSelf: 'flex-start' },
   dugme: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
 });

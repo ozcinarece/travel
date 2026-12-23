@@ -301,13 +301,13 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(await screen.findByText(mockDurum.geziler['eskisehirde-uc-gun'].baslik)).toBeTruthy();
   });
 
-  it('#809 KK2 · KK+1: linkten açılan kapalı gezi "Bu link açılmıyor", doğru sebeple; hata kodu ve "Yeniden dene" yok', async () => {
+  it('#809 KK2 · KK+1: linkten açılan kapalı gezi "Bu link açılmıyor", doğru sebeple; hata kodu ve "Tekrar dene" yok', async () => {
     mockDurum.parametreler = { link: '1', paylasim: '1' };
     ac('yayindan-kalkmis-gezi');
     expect(await screen.findByText(t('paylasim.gecersizBaslik'))).toBeTruthy();
     expect(screen.getByText('Gezi yayından kaldırılmış ya da link hatalı olabilir.')).toBeTruthy();
     expect(screen.queryByText(t('paylasim.gecersizMetin'))).toBeNull();
-    expect(screen.queryByText(t('genel.yenidenDene'))).toBeNull();
+    expect(screen.queryByText(t('genel.tekrarDene'))).toBeNull();
     expect(screen.queryByText(/PGRST116/)).toBeNull();
     fireEvent.press(screen.getByText(t('paylasim.hazirGeziler')));
     expect(router.replace).toHaveBeenCalledWith('/geziler');

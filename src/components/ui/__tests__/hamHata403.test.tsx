@@ -83,7 +83,12 @@ describe('#403 BolumSiniri', () => {
     );
     const { rerender } = render(<Sarmal />);
     const dugme = screen.getByRole('button', { name: t('genel.tekrarDene') });
-    expect(StyleSheet.flatten(dugme.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    const stil = StyleSheet.flatten(dugme.props.style);
+    expect(stil.minHeight).toBeGreaterThanOrEqual(44);
+    // #863 KK4: alan kartın içinde; negatif boşlukla dışarı taşmaz, hitSlop dikeyde yok.
+    for (const k of ['margin', 'marginVertical', 'marginTop', 'marginBottom'] as const) expect(stil[k] ?? 0).toBeGreaterThanOrEqual(0);
+    expect(dugme.props.hitSlop?.top ?? 0).toBe(0);
+    expect(dugme.props.hitSlop?.bottom ?? 0).toBe(0);
     patla = false;
     rerender(<Sarmal />);
     fireEvent.press(dugme);
