@@ -1067,6 +1067,7 @@
   "sihirbaz": {
     "geri": "Geri",
     "tekrarKaynakHata": "Gezi bilgileri alınamadı. Bağlantını kontrol edip tekrar dene.",
+    "tekrarKaynakYukleniyor": "Gezi bilgileri yükleniyor",
     "devam": "Devam",
     "adim": "{n}. adım",
     "nereye": {

@@ -102,15 +102,19 @@ export function rehberTekrarSehri(d: TekrarSatiri, sehirler: readonly Sehir[] | 
   return { place_id: d.city_place_id, ad: d.city_label, ikincil: '', lat: sehir.lat, lng: sehir.lng, tz: d.tz, country_code: d.country_code, google_fetched_at };
 }
 
-/** Tekrar kur kaynağı: adı ve şehri (seçim olarak). */
-export function useTekrarKaynagi(id: string | undefined) {
+/**
+ * Tekrar kur kaynağı: adı ve şehri (seçim olarak). #727 KK1: anahtarda giriş numarası (`n`) da var; Yeni sekmesi kurulu kaldığı
+ * için aynı kaynağa yeni bir girişle dönülünce ad önbellekten değil yeniden okunur. Aynı giriş içinde ikinci gözlemci çağrı yapmaz
+ * (giriş başına en çok 1 `hafifYerler`).
+ */
+export function useTekrarKaynagi(id: string | undefined, n?: string) {
   const { hesapli } = useOturum();
   // #897 KK4: rehber şehirleri (günlük önbellek, Google'a gitmez) gelmeden kaynak okunmaz; ilk deneme düşerse beklenmez
   // (Google yoluna düşülür).
   const sehirler = useSehirler();
   const sehirlerBekliyor = sehirler.isPending && sehirler.failureCount === 0;
   return useQuery({
-    queryKey: ['sihirbaz', 'tekrar', id],
+    queryKey: ['sihirbaz', 'tekrar', id, n ?? ''],
     enabled: hesapli && !!id && !sehirlerBekliyor,
     // #683: aynı kaynaktan Tekrar kur yeniden açıldığında yeni bir `hafifYerler` çağrısı gitmesin.
     staleTime: Infinity,
