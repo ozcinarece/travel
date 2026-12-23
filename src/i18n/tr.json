@@ -233,7 +233,8 @@
     "gorunurluk": {
       "friends": "Arkadaşlar",
       "me": "Yalnız ben",
-      "etiket": "Haritanı kimler görsün: {secim}"
+      "etiket": "Haritanı kimler görsün: {secim}",
+      "ipucu": "Değiştirmek için dokun"
     },
     "suzgec": {
       "etiket": "Haritada göster",
@@ -245,7 +246,7 @@
     "istek": {
       "baslik": "Gitmek istediği yerler",
       "baslikKendi": "Gitmek istediğin yerler",
-      "ekle": "+ Ekle",
+      "ekle": "Ekle",
       "ekleEtiket": "Gitmek istediğin il ekle",
       "ikinizDe": "İKİNİZ DE",
       "cipEtiket": "{il}, gezi planla",

@@ -36,6 +36,11 @@ RLS testleri ertelenenler uygulanmış hâli sınar.
    olmalı. Ortamın onaylayıcısı Ece; ayar GitHub'da (`ertelenen-silme` ortamı).
 4. Ardından `yonetim-yayin` ve `web-yayin` gerekmez: bu adımlar uygulama kodunu değiştirmez.
 
+## Onay kapısı (#878 KK5, #875)
+
+- Asıl kapı `ertelenen-silme` ortamının Ece onayıdır. Betikteki onay metni (`ONAY_METNI`) herkese açık repoda durur; tek başına koruma sayılmaz.
+- Ortama onaylayıcı tanımlandığında kuru (yalnız sayım) çalıştırmalar da bu onayı bekler, çünkü iş akışı ortamı her koşuda ister.
+
 ## Kural
 
 Bekçi (`scripts/veri-silen.mjs`) değişmedi. Bu klasördeki her dosya, bütün migration'lardan sonra değerlendirildiğinde veri
