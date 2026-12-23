@@ -1020,6 +1020,8 @@
     "gunIlerleme": "{n}. gün · {x} / {y} gezildi",
     "gunEtiket": "{n}. gün, {y} duraktan {x} gezildi",
     "gunEtiketHicbiri": "{n}. gün, {y} duraktan hiçbiri gezilmedi",
+    "gunEtiketHepsi": "{n}. gün, {y} durağın hepsi gezildi",
+    "gunEtiketTek": "{n}. gün, tek durak gezildi",
     "gunEtiketBos": "{n}. gün",
     "konumum": "Konumum",
     "konumumIzinIpucu": "Konum izni gerekir",

@@ -124,13 +124,18 @@ describe('#873 KK5: gün hapının ekran okuyucu etiketi', () => {
     expect(gunIlerlemesiEtiketi(2, 2, 6)).toBe("2. gün, 6 duraktan 2'si gezildi");
     expect(gunIlerlemesiEtiketi(1, 1, 3)).toBe("1. gün, 3 duraktan 1'i gezildi");
     expect(gunIlerlemesiEtiketi(3, 3, 4)).toBe("3. gün, 4 duraktan 3'ü gezildi");
-    expect(gunIlerlemesiEtiketi(4, 6, 6)).toBe("4. gün, 6 duraktan 6'sı gezildi");
     expect(gunIlerlemesiEtiketi(1, 10, 12)).toBe("1. gün, 12 duraktan 10'u gezildi");
   });
 
   it('hiçbiri gezilmediyse "hiçbiri gezilmedi"; durak yoksa yalnız gün', () => {
     expect(gunIlerlemesiEtiketi(2, 0, 6)).toBe('2. gün, 6 duraktan hiçbiri gezilmedi');
     expect(gunIlerlemesiEtiketi(3, 0, 0)).toBe('3. gün');
+  });
+
+  it('#886 KK5: hepsi gezildiyse "2. gün, 6 durağın hepsi gezildi"', () => {
+    expect(gunIlerlemesiEtiketi(2, 6, 6)).toBe('2. gün, 6 durağın hepsi gezildi');
+    expect(gunIlerlemesiEtiketi(4, 1, 1)).toBe('4. gün, tek durak gezildi');
+    expect(gunIlerlemesiEtiketi(1, 5, 6)).toBe("1. gün, 6 duraktan 5'i gezildi");
   });
 });
 

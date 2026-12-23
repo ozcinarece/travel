@@ -68,11 +68,13 @@ export function gunIlerlemesi(gunNo: number, gezilen: number, toplam: number): s
 
 /**
  * #873 KK5: gün hapının ekran okuyucu etiketi — "2. gün, 6 duraktan 2'si gezildi" (sayının iyelik eki `iyelikEkli`: 1'i, 3'ü,
- * 6'sı). Hiçbiri gezilmediyse "… hiçbiri gezilmedi", durak yoksa yalnız "2. gün".
+ * 6'sı). Hiçbiri gezilmediyse "… hiçbiri gezilmedi", hepsi gezildiyse (#886 KK5) "2. gün, 6 durağın hepsi gezildi" (tek
+ * duraklı günde "… tek durak gezildi"), durak yoksa yalnız "2. gün".
  */
 export function gunIlerlemesiEtiketi(gunNo: number, gezilen: number, toplam: number): string {
   if (toplam <= 0) return t('geziKarti.gunEtiketBos', { n: gunNo });
   if (gezilen <= 0) return t('geziKarti.gunEtiketHicbiri', { n: gunNo, y: toplam });
+  if (gezilen >= toplam) return toplam === 1 ? t('geziKarti.gunEtiketTek', { n: gunNo }) : t('geziKarti.gunEtiketHepsi', { n: gunNo, y: toplam });
   return t('geziKarti.gunEtiket', { n: gunNo, y: toplam, x: iyelikEkli(gezilen) });
 }
 
