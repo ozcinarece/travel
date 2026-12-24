@@ -92,6 +92,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   const karsilanan = useRef(0);
   // Kendiliğinden istek (madde 1): "{Gezi} hazır" çekmecesi kayarak açılırken iOS ikinci bir sayfa sunamaz; kısa bekleme.
   const otomatik = useRef(false);
+  // #714 KK2: kendiliğinden açılan paylaşımda seyahat okunamazsa Alert çıkmaz; hata düğmenin altında satır olur.
+  const [linkHataSatiri, setLinkHataSatiri] = useState<string | null>(null);
   const linkHazir = !!yeniSeyahat.data;
   const linkHatasi = yeniSeyahat.isError;
   const { paylas } = linkPaylas;
@@ -104,8 +106,9 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
     // Seyahat okunamadı: düğme kilitli kalmaz, hata söylenir (yeniden basınca yeniden denenir).
     if (linkHatasi) {
       karsilanan.current = linkIstegi;
+      if (otomatik.current) setLinkHataSatiri(t('davet.gonderildi.linkHatasi'));
+      else davetHatasi();
       otomatik.current = false;
-      davetHatasi();
       return;
     }
     if (!linkHazir) return;
@@ -120,6 +123,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   }, [linkIstegi, linkHazir, linkHatasi]);
   const linkIste = () => setLinkIstegi((n) => n + 1);
   const linkiPaylas = () => {
+    // Kullanıcı bastı: satırdaki eski hata kalkar; yeniden okunamazsa bugünkü gibi Alert.
+    setLinkHataSatiri(null);
     // Veri hazırsa paylaşım doğrudan dokunuştan açılır (web'de tarayıcı paylaşımı kullanıcı dokunuşu ister).
     if (linkHazir) return void paylas();
     if (linkHatasi) void yeniSeyahat.refetch();
@@ -201,6 +206,7 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           onKapat={() => planHazir(gonderildi.id, false)}
           onLinkiPaylas={linkiPaylas}
           linkMesgul={linkIstegi > 0 && !linkHazir && !linkHatasi}
+          linkHatasi={linkHataSatiri}
         />
         {linkPaylas.onayAcik ? <ProfilOnayi acik onKapat={linkPaylas.onayKapat} onGonder={linkPaylas.onayla} /> : null}
       </>

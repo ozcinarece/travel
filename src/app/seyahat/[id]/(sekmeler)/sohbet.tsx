@@ -38,7 +38,7 @@ import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { useMekanEkle, useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
 import { BILDIRIM_BOSLUGU } from '@/components/yerler/GuneYerlestirBildirimi';
 import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
-import { degisiklikGruplari, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
+import { degisiklikGruplari, degisiklikKimi, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
 import { useSimdi } from '@/features/program/useProgram';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useOylamaAdlari } from '@/features/sohbet/oylamaAdlari';
@@ -395,8 +395,9 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
     if (item.tur === 'ayrac') return <TarihAyraci metin={tarihEtiketi(item.tarih, bugun, { bugun: t('sohbet.bugun'), dun: t('sohbet.dun') })} />;
     if (item.tur === 'sistem') {
       const g = item.satir.gruplar[0];
-      // #383: kimi boş satır silinmiş hesabın; her yerde aynı söz ("Ayrılan üye").
-      return <SistemSatiri kim={item.satir.kim ? k.ad(item.satir.kim) : t('harcama.ayrilan')} cumle={satirCumlesi(item.satir)} geriAl={satirGeriAlinir(item.satir)} onGeriAl={() => geriAlBas(g)} />;
+      // #383: kimi boş satır silinmiş hesabın; her yerde aynı söz ("Ayrılan üye"). #714 KK5: üyelik satırında "Bir üye".
+      const kimAdi = uyeler.find((u) => item.satir.kim && u.user_id === item.satir.kim)?.display_name;
+      return <SistemSatiri kim={degisiklikKimi(g.entity, kimAdi)} cumle={satirCumlesi(item.satir)} geriAl={satirGeriAlinir(item.satir)} onGeriAl={() => geriAlBas(g)} />;
     }
     const m = item.mesaj;
     const benim = m.user_id === benId;

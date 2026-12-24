@@ -19,6 +19,7 @@ import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { GuneEkleSayfasi } from '@/components/listem/GuneEkleSayfasi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
+import { ekleyenAdi } from '@/features/mekan/ekleyenAdi';
 import { type BekleyenSilme, useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { geciciMi, useMekanEkle, useMekanGuncelle, useMekanlar, useUyeler, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
 import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
@@ -419,7 +420,8 @@ function Kesfet({
     return sonuc;
   }, [ilListesi, tumHavuz, havuzAdlariVerisi, cozulenler]);
   const ilGercek = useCallback((id: string) => ilIkizleri.get(id)?.gercek ?? id, [ilIkizleri]);
-  const uyeAdi = (uid: string | null) => uyeler.data?.find((u) => u.user_id === uid)?.display_name ?? '';
+  // #714 KK6: ekleyen ayrıldıysa ya da hesabı silindiyse "Ayrılan üye"; üyeler yüklenirken boş.
+  const uyeAdi = (uid: string | null) => ekleyenAdi(uid, uyeler.data);
   // İl listesi ya da (KK10) Google şehir listesi.
   const oneriListesi: HafifYer[] = ilHaritasi ?? yakin.yerler;
   const havuzIdleri = useMemo(() => new Set(havuz.map((m) => m.place_id)), [havuz]);

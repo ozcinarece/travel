@@ -54,6 +54,7 @@ import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle, useGunEklemeyiGeriAl, useGunKaldirmayiGeriAl, useGunler, useGunuKaldir } from '@/features/gunler/sorgular';
 import { olayYaz, sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
+import { ekleyenAdi } from '@/features/mekan/ekleyenAdi';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, konumsuzAlt, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
@@ -533,11 +534,8 @@ function ProgramSekmesi({
     const m = d ? mekanIle.get(d.place_ref) : undefined;
     return m ? adGoster(m) : '…';
   };
-  const uyeAdi = (uid: string | null) => {
-    if (!uid) return '';
-    if (uid === session?.user.id) return t('seyahatler.sen');
-    return uyeler.data?.find((u) => u.user_id === uid)?.display_name ?? '';
-  };
+  // #714 KK6: ekleyen ayrıldıysa ya da hesabı silindiyse "Ayrılan üye"; üyeler yüklenirken boş.
+  const uyeAdi = (uid: string | null) => ekleyenAdi(uid, uyeler.data, { benId: session?.user.id, metin: t('seyahatler.sen') });
 
   // #42 KK7 / #43 KK4: yalnız seyahat gününde konum (ön plan izni).
   const bugun = !!gun && gun.index === bugunIndex;
