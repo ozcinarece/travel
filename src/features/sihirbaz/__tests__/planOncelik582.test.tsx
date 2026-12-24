@@ -2,7 +2,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render } from '@testing-library/react-native';
 
-import { ALT_SATIR_YUKSEKLIK, altParcala, durakEtiketi, PlanListesi, TASI_EYLEMI, TASI_HITSLOP, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
+import { ALT_SATIR_YUKSEKLIK, altParcala, durakEtiketi, TASI_EYLEMI, TASI_HITSLOP, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
+import { PlanGunDetayi } from '@/components/plan/PlanV13';
 import { kapaliGunKisa, tasinabilirGunler } from '@/features/plan/planListesi';
 import { gundeKapali, oncelikSirasi, planKur, type PlanMekani } from '@/features/sihirbaz/planKur';
 import { planiHesapla, planOnceliginiOku, SAAT_SURESI_MS } from '@/features/sihirbaz/planUygula';
@@ -192,29 +193,23 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
     atlandi: false,
     ...ek,
   });
-  const gun = { id: 'pzt', trip_id: 't', index: 1, date: '2026-11-30', start_time: null, end_time: null, order_manual: false, start_stay_id: null, end_stay_id: null } as Gun;
   const ciz = (satirlar: PlanSatirGorunumu[], onBaskaGuneTasi?: (id: string) => void) =>
     render(
-      <PlanListesi
+      <PlanGunDetayi
+        baslik="1. gün · Pzt 30 Kasım"
+        onGeri={() => undefined}
+        onDuzenle={null}
+        harita={null}
+        ozet=""
+        otel={null}
         bugun={false}
         bosGun={null}
-        onHarita={() => undefined}
-        onDaha={() => undefined}
-        gunler={[gun]}
-        seciliGunId={gun.id}
-        sekmeEtiketi={() => 'Pzt 30'}
-        gunRengi={() => '#7B4FE0'}
-        onGunSec={() => undefined}
-        onGunUzunBas={() => undefined}
-        ozet={null}
-        otel={null}
         satirlar={satirlar}
         onDurak={() => undefined}
         onDurakUzunBas={() => undefined}
         onBaskaGuneTasi={onBaskaGuneTasi}
-        onEkle={null}
         aksam={null}
-        listem={null}
+        onDurakEkle={() => undefined}
         uyari={null}
       />,
     );

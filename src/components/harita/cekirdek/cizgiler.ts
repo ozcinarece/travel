@@ -85,11 +85,11 @@ export function gunCizgisi(b: GunBacagi): HaritaCizgisi {
 }
 
 /**
- * Bütün günlere genel bakış çizgisi (gerçek yol yok, kuş uçuşu): #667 Plan genel bakış düz 4 dp (`genel`) · #308 Gezi
- * sayfası plan modu 3 dp (`ince`). Rota tonunda, hapsız.
+ * Bütün günlere genel bakış çizgisi (gerçek yol yok, kuş uçuşu): düz 4 dp, tek katman, gölgesiz (`genel`). #667 Plan genel
+ * bakış ve (#674 KK7) Gezi sayfasının plan modu üst haritası aynı çizgiyi kullanır. Rota tonunda, hapsız.
  */
-export function genelBakisCizgisi(id: string, gunNo: number, noktalar: Konum[], kalinlik: 'genel' | 'ince'): HaritaCizgisi {
-  return kalinlik === 'genel' ? { id, noktalar, renk: rotaRengi(gunNo), genel: true } : { id, noktalar, renk: rotaRengi(gunNo), ince: true };
+export function genelBakisCizgisi(id: string, gunNo: number, noktalar: Konum[]): HaritaCizgisi {
+  return { id, noktalar, renk: rotaRengi(gunNo), genel: true };
 }
 
 /** #310 KK2 (kanvas `Harita_GeziGunu`): konumdan sıradaki durağa Mandalina 6 dp kesik çizgi, rotanın üstünde. */

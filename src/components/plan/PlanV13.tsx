@@ -5,8 +5,8 @@
 // #9AA6C8 çerçeve + "+ Doldur"). Karta dokununca gün detayı: geri + "N. gün · …" 20/800 + "Düzenle"; 190 pt numaralı harita;
 // özet satırı; otel satırı, durak ve bacak satırları (`DurakSatirlari`, sağda ekleyenin yüzü); bugünse "Akşam için yakında";
 // altta sabit turuncu "+ Durak ekle".
-import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
@@ -26,6 +26,9 @@ import type { KonumIzni } from '@/features/konum/useKonum';
 /** Kanvas: genel bakış haritası 230 pt, gün detayı haritası 190 pt. */
 export const GENEL_HARITA_BOY = 230;
 export const GUN_HARITA_BOY = 190;
+
+/** #674 KK3: yüz yığınında en çok 3 yüz; 4 ve üstünde 3 yüz + "+N" sayacı (4 kişide "+1"). */
+const YUZ_EN_COK = 3;
 
 export type YuzV13 = { id: string; ad: string; url: string | null; zemin: string; harf: string };
 
@@ -72,20 +75,28 @@ export function PlanHaritasi(p: {
         />
       </Pressable>
       {p.lejant && p.lejant.length > 0 ? (
-        <View style={s.lejant} pointerEvents="none">
+        // #674 KK4: lejant tek satır; sığmazsa yatay kayar (5+ günde haritanın üst yarısını kaplamaz). Lejant şeridinde dokunuş
+        // kaydırır, haritayı açmaz; haritanın geri kalanı eskisi gibi düğme.
+        // Şerit içerik kadar geniş: hapların sağındaki boşluğa dokunmak haritayı açmaya devam eder.
+        <ScrollView testID="planLejant" horizontal showsHorizontalScrollIndicator={false} style={s.lejant} contentContainerStyle={s.lejantIc}>
           {p.lejant.map((l) => (
             <View key={l.id} style={s.lejantHap}>
               <View style={[s.lejantNokta, { backgroundColor: l.renk }]} />
-              <Text style={s.lejantMetin}>{l.etiket}</Text>
+              <Text style={s.lejantMetin} numberOfLines={1}>
+                {l.etiket}
+              </Text>
             </View>
           ))}
-        </View>
+        </ScrollView>
       ) : null}
     </View>
   );
 }
 
 // ---------------------------------------------------------------- genel bakış (KK3)
+
+/** #674 KK1: genel bakışın kaydırma konumu; çağıran tutar (genel bakış her dönüşte yeniden kurulur). */
+export type KaydirmaDeposu = { oku: () => number; yaz: (y: number) => void };
 
 export type GunKartiGorunumu = { id: string; renk: string; baslik: string; alt: string; oran: number; bos: boolean };
 
@@ -101,10 +112,36 @@ export function PlanGenel(p: {
   onKart: (id: string) => void;
   onDoldur: (id: string) => void;
   uyari: string | null;
+  /** #674 KK1: kaydırma konumunun deposu (çağıranın ref'i). Genel bakış gün detayı ya da gün haritası açılınca çizimden kalkar;
+   * yeniden kurulunca liste bu konumda açılır (`oku`), kaydıkça konum yazılır (`yaz`). */
+  kaydirma?: KaydirmaDeposu;
 }) {
   const ust = useSafeAreaInsets().top;
+  const liste = useRef<ScrollView>(null);
+  // İçerik ilk kez boyutlanınca bir kez eski konuma gidilir (iOS'ta `contentOffset` var ama Android ve web'de yok). Depo yalnız
+  // olay içinde okunur (çizim sırasında değil).
+  const geriYuklendi = useRef(false);
+  const kaydirmaGeriYukle = (_: number, h: number) => {
+    if (geriYuklendi.current || h <= 0) return;
+    geriYuklendi.current = true;
+    const y = p.kaydirma?.oku() ?? 0;
+    if (y > 0) liste.current?.scrollTo({ y, animated: false });
+  };
+  const kaydi = (e: NativeSyntheticEvent<NativeScrollEvent>) => p.kaydirma?.yaz(e.nativeEvent.contentOffset.y);
+  const gorunenYuzler = p.yuzler.slice(0, YUZ_EN_COK);
+  const fazla = p.yuzler.length - gorunenYuzler.length;
   return (
-    <ScrollView style={s.ekran} contentContainerStyle={{ paddingTop: ust + 8, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      ref={liste}
+      testID="planGenel"
+      style={s.ekran}
+      contentContainerStyle={{ paddingTop: ust + 8, paddingBottom: 28 }}
+      showsVerticalScrollIndicator={false}
+      onContentSizeChange={kaydirmaGeriYukle}
+      onScroll={kaydi}
+      onScrollEndDrag={kaydi}
+      onMomentumScrollEnd={kaydi}
+      scrollEventThrottle={64}>
       <View style={s.genelUst}>
         <Text accessibilityRole="header" style={s.baslik}>
           {t('plan.baslik')}
@@ -112,11 +149,18 @@ export function PlanGenel(p: {
         <View style={s.sagUst}>
           {p.yuzler.length > 0 ? (
             <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(p.yuzler.length)} onPress={p.onYuzler} style={s.yuzlerDokunma}>
-              {p.yuzler.slice(0, 3).map((y, i) => (
+              {gorunenYuzler.map((y, i) => (
                 <View key={y.id} style={[s.yuzCerceve, i > 0 && { marginLeft: -8 }]}>
-                  <Avatar ad={y.ad} url={y.url} boyut={30} yuvarlak arkaPlan={y.zemin} harfRengi={y.harf} harfBoyutu={12} />
+                  <Avatar ad={y.ad} url={y.url} boyut={30} yuvarlak arkaPlan={y.zemin} harfRengi={y.harf} harfBoyutu={12} gizli />
                 </View>
               ))}
+              {fazla > 0 ? (
+                // #674 KK3: 4 ve üstü katılımcıda 3 yüz + "+N" (KatilimSayfasi'ndaki sayaç avatarının aynısı, 30 pt). Düğmenin
+                // etiketi kişi sayısını zaten okur; yüzler ve sayaç süs.
+                <View testID="yuzFazla" style={[s.yuzCerceve, { marginLeft: -8 }]}>
+                  <Avatar ad={`+${fazla}`} boyut={30} yuvarlak arkaPlan={renk.anaAcik} harfBoyutu={12} gizli />
+                </View>
+              ) : null}
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" accessibilityLabel={t('plan.diger')} onPress={p.onDaha} hitSlop={4} style={({ pressed }) => [s.yuvarlak, pressed && { opacity: 0.8 }]}>
@@ -145,6 +189,7 @@ export function PlanGenel(p: {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('planV13.kartEtiket', { baslik: k.baslik, alt: t('planV13.bosGun') })}
+                accessibilityHint={t('planV13.kartIpucu')}
                 onPress={() => p.onKart(k.id)}
                 style={({ pressed }) => [s.bosGovde, pressed && { opacity: 0.85 }]}>
                 <View style={[s.kartNokta, { backgroundColor: k.renk }]} />
@@ -158,6 +203,7 @@ export function PlanGenel(p: {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('planV13.doldurEtiket', { gun: k.baslik })}
+                accessibilityHint={t('planV13.doldurIpucu')}
                 onPress={() => p.onDoldur(k.id)}
                 hitSlop={12}
                 style={({ pressed }) => [s.doldur, pressed && { opacity: 0.8 }]}>
@@ -170,6 +216,7 @@ export function PlanGenel(p: {
               key={k.id}
               accessibilityRole="button"
               accessibilityLabel={t('planV13.kartEtiket', { baslik: k.baslik, alt: k.alt })}
+              accessibilityHint={t('planV13.kartIpucu')}
               onPress={() => p.onKart(k.id)}
               style={({ pressed }) => [s.kart, s.doluKart, pressed && { opacity: 0.85 }]}>
               <View style={s.kartSatir}>
@@ -308,7 +355,10 @@ const s = StyleSheet.create({
     elevation: 2,
   },
   harita: { marginHorizontal: 16, borderRadius: 18, overflow: 'hidden', backgroundColor: planV13.haritaZemin },
-  lejant: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6, right: 12 },
+  // #674 KK4: tek satır (bir hap yüksekliği + gölge payı), sığmazsa yatay kayar. Android yatay kaydırmada çocukları kırpar:
+  // gölge için 2 pt üst dolgu, görünen hap yine üstten 12 (kanvas 12/12).
+  lejant: { position: 'absolute', left: 0, top: 10, maxWidth: '100%', alignSelf: 'flex-start', flexGrow: 0 },
+  lejantIc: { paddingHorizontal: 12, paddingTop: 2, paddingBottom: 4, gap: 6, flexDirection: 'row' },
   lejantHap: {
     height: 26,
     paddingHorizontal: 10,

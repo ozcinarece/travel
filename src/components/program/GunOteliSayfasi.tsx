@@ -49,6 +49,8 @@ type Props = {
   /** Mesafe için referans (günün duraklarının ortası); yoksa mesafe yazılmaz. */
   referans: Konum | null;
   onKapat: () => void;
+  /** #674 KK8: "Haritadan seç" Plan'dan ayrı bir sayfaya gider (dönüşte Plan gün detayı açık kalsın diye). */
+  onSayfadanCikis?: () => void;
   onKaydet: (p: { kapsam: OtelKapsami; otel: OtelSecimiVeyaKayitli; bitis?: OtelSecimiVeyaKayitli }) => Promise<void>;
 };
 
@@ -57,7 +59,7 @@ type Props = {
  * seyahatteki oteller (radyo), Otel yok, Hangi günler? (varsayılan bu gün ve sonrası), taşınma anahtarı (bitiş oteli
  * aynı listeden). Kaydet'e kadar hiçbir şey yazılmaz.
  */
-export function GunOteliSayfasi({ acik = true, seyahat, gun, gunler, konaklamalar, referans, onKapat, onKaydet }: Props) {
+export function GunOteliSayfasi({ acik = true, seyahat, gun, gunler, konaklamalar, referans, onKapat, onSayfadanCikis, onKaydet }: Props) {
   const [secim, setSecim] = useState<Record<Uc, Secim>>(() => ({ baslangic: ilkSecim(gun.start_stay_id), bitis: ilkSecim(gun.end_stay_id) }));
   const [tasinma, setTasinma] = useState(() => !!gun.end_stay_id && gun.end_stay_id !== gun.start_stay_id);
   const [aktif, setAktif] = useState<Uc>('baslangic');
@@ -123,6 +125,7 @@ export function GunOteliSayfasi({ acik = true, seyahat, gun, gunler, konaklamala
     const hedef = uc;
     haritadanSecimBekle((otel) => setSecim((s) => ({ ...s, [hedef]: { tur: 'yeni', otel } })));
     setHaritada(true);
+    onSayfadanCikis?.();
     router.push({ pathname: '/yeni/otel', params: { trip: seyahat.id, secim: '1' } });
   };
 
