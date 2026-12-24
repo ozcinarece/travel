@@ -17,9 +17,12 @@ declare
   h public.harcamalar;
   kisiler uuid[];
 begin
+  if auth.uid() is null then
+    raise exception 'harcama bulunamadı' using errcode = '42501';
+  end if;
   -- #759 KK5: satır kilitlenir; eşzamanlı ikinci çağrı ilkini bekler, sonra taslağı kesin görür (22023).
   select * into h from public.harcamalar where id = p_id for update;
-  if h.id is null or auth.uid() is null or not public.is_member(h.trip_id) then
+  if h.id is null or not public.is_member(h.trip_id) then
     raise exception 'harcama bulunamadı' using errcode = '42501';
   end if;
   if not h.taslak then

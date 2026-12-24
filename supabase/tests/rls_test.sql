@@ -7568,9 +7568,9 @@ begin
     ('73700000-0000-4000-8000-000000000004', '73700000-0000-4000-8000-000000000005')), 'KK6: üye olmayan ve misafir taslak eklemedi';
 end $$;
 -- #759 KK5: kesinleştirme taslak satırını kilitleyerek okur (`for update`): eşzamanlı iki çağrıdan ikincisi ilkini bekler,
--- sonra satırı kesin görür ve 22023 alır; paylar iki kez yazılmaz.
+-- sonra satırı kesin görür ve 22023 alır; paylar iki kez yazılmaz. Eşzamanlılık tek psql oturumunda sınanamaz; tanım denetlenir.
 do $$ begin
-  assert pg_catalog.pg_get_functiondef('public.harcama_kesinlestir(uuid, bigint)'::regprocedure) ~* 'for\s+update', 'KK5: harcama_kesinlestir satırı kilitler';
+  assert pg_catalog.pg_get_functiondef('public.harcama_kesinlestir(uuid, bigint)'::regprocedure) ~* 'from public\.harcamalar where id = p_id for update', 'KK5: harcama_kesinlestir satırı kilitler';
 end $$;
 
 select pg_temp.as_user(:YS);

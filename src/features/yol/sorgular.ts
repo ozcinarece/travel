@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 
 import { harcamaAnahtari, harcamaListesiniBekle } from '@/features/harcama/sorgular';
+import { GunlukSinir, birKezDene, hataDurumu } from '@/features/yerler/api';
 import { YOL_CIFTI_ALANLARI, type YolAyarlari, type YolCifti } from '@/features/yonetim/yolFiyat';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
@@ -91,10 +92,11 @@ export function useYolMesafesi(seyahatId: string | undefined, kalkisPlaceId: str
     enabled: !!session && !!seyahatId && !!kalkisPlaceId,
     staleTime: 24 * SAAT,
     gcTime: 24 * SAAT,
-    retry: 1,
+    // #759 KK5: günlük `yol` sınırı (429) yeniden denenmez; ekranda kendi metni çıkar.
+    retry: birKezDene,
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke<MesafeCevabi>('route-legs', { body: { trip_id: seyahatId, yol: { kalkis_place_id: kalkisPlaceId } } });
-      if (error) throw error;
+      if (error) throw hataDurumu(error) === 429 ? new GunlukSinir() : error;
       return data ?? { yol: null, eksik: true };
     },
   });

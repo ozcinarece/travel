@@ -415,7 +415,9 @@ describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
       const oncekiFetch = globalThis.fetch;
       globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
         const url = typeof girdi === 'string' ? girdi : girdi instanceof URL ? girdi.href : girdi.url;
-        if (url.endsWith('/rest/v1/rpc/places_sinir_artir')) return Response.json(false);
+        // Yalnız `yol` dolu: değişiklik geri alınıp `rota` sayılsaydı geçer ve test düşerdi.
+        if (url.endsWith('/rest/v1/rpc/places_sinir_artir') && (JSON.parse(String(secenek?.body)) as { p_kategori?: string }).p_kategori === 'yol')
+          return Response.json(false);
         return oncekiFetch(girdi, secenek);
       }) as typeof fetch;
       const googleCagrisi = jest.fn(() => Response.json({ routes: [] }));
