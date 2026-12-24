@@ -115,6 +115,15 @@ export type DegisiklikGrubu = {
   eksik?: true;
 };
 
+/**
+ * #714 KK5: değişikliği yapanın adı. `ad` üyenin bulunan adı (bulunamadıysa boş). Seyahatten ayrılan ya da hesabı silinen kişide
+ * her yerdeki söz "Ayrılan üye"; üyelik satırında ise özne tekrarı olmasın diye "Bir üye" ("Bir üye ayrıldı", "Bir üye katıldı").
+ */
+export function degisiklikKimi(entity: string, ad: string | null | undefined): string {
+  if (ad) return ad;
+  return t(entity === 'members' ? 'degisiklik.birUye' : 'harcama.ayrilan');
+}
+
 /** #160 KK1: profilde ad değişince her seyahatin üyelik satırı güncellenir; bu kayıt akışta görünmez. */
 export function akistaGorunur(d: Degisiklik): boolean {
   return !(d.entity === 'members' && d.field === 'display_name');

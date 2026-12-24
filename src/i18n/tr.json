@@ -316,7 +316,7 @@
     "sahipYok": "Sahibi olduğun seyahat yok.",
     "devir": "Sahipliği {ad} alır",
     "silinir": "Silinir (başka üye yok)",
-    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar, notlar, mesajlar ve harcamalar planlarda kalır. Paylaştığın linkler kapanır.",
+    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar, notlar, mesajlar ve harcamalar planlarda kalır. Paylaştığın gezi linkleri kapanır.",
     "onayBaslik": "Hesabın silinsin mi?",
     "onayMetin": "Bu işlem geri alınamaz.",
     "onayla": "Sil",
@@ -429,7 +429,8 @@
       },
       "geziyeGit": "Geziye git",
       "kapat": "Kapat",
-      "linkiPaylas": "Linki de paylaş"
+      "linkiPaylas": "Linki de paylaş",
+      "linkHatasi": "Link hazırlanamadı. Tekrar denemek için Linki de paylaş'a dokun."
     }
   },
   "harita": {
@@ -2186,6 +2187,7 @@
     "otelEkledi": "bir otel ekledi",
     "otelKaldirdi": "bir oteli kaldırdı",
     "otelDegistirdi": "bir oteli değiştirdi",
+    "birUye": "Bir üye",
     "uyeKatildi": "katıldı",
     "uyeAyrildi": "ayrıldı",
     "uyelikDegisti": "üyeliği değişti",

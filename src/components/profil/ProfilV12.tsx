@@ -229,6 +229,9 @@ function ProfilIcerigi({ o, ilkSekme, itilen }: { o: ProfilOzeti; ilkSekme?: Pro
   // görünüp kaybolmasın); liste okunamazsa düğme kalır.
   const arkadaslar = useArkadaslarim(!o.kendi);
   const planlaGorunur = !o.kendi && (arkadaslar.isError || (!!arkadaslar.data && !arkadaslar.data.some((a) => a.user_id === o.id && a.misafir)));
+  // #714 KK3: liste gelene kadar düğmenin yeri (alt boşluk) tutulur; düğme sonradan belirince içerik boyu değişip sayfa kaymaz.
+  // Yer yalnız profil sahibinin misafir olduğu kesinleşince bırakılır.
+  const planlaYeri = !o.kendi && (planlaGorunur || (!arkadaslar.data && !arkadaslar.isError));
 
   const ad = ilkAd(o.ad) ?? o.ad;
   // KK1: "şehir · N yol arkadaşı"; profilde şehir alanı yok (rapor: ürün sorusu), yalnız yol arkadaşı sayısı.
@@ -241,7 +244,7 @@ function ProfilIcerigi({ o, ilkSekme, itilen }: { o: ProfilOzeti; ilkSekme?: Pro
     if (o.gizlilik && gorunenGizlilik(o.gizlilik) === g) return;
     profilGuncelle.mutate({ map_visibility: g }, { onError: kaydedilemedi });
   };
-  const altBosluk = !planlaGorunur ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
+  const altBosluk = !planlaYeri ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
   const sekmeBasligi = (k: ProfilSekmesi) =>
     k === 'ozet'
       ? t('profilV12.sekmeler.ozet')

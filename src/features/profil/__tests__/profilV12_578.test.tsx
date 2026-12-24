@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { geziOlusturParametreleri, ProfilV12 } from '@/components/profil/ProfilV12';
 import { ILLER, istekSirasi, ozetRozetleri, rozetListesi, type ProfilGezisi, type ProfilOzeti } from '@/features/profil/profilV12';
@@ -26,7 +27,9 @@ jest.mock('@/features/profil/sorgular', () => ({ useProfilGuncelle: () => ({ mut
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 // #614 madde 11: profil sahibinin misafir olup olmadığı ortak seyahat listesinden (`arkadaslarim`).
 let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] = [];
-jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar }) }));
+// #714 KK3: liste yüklenirken `data` yok.
+let mockArkadaslarYukleniyor = false;
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslarYukleniyor ? undefined : mockArkadaslar, isError: false }) }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ece' } } }) }));
 let mockHata = false;
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => ({ PaylasimCekmecesi: () => null }));
@@ -223,6 +226,28 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: false }];
     const n = ciz(arkadas);
     await waitFor(() => expect(n.getByText('Deniz ile gezi planla')).toBeTruthy());
+    mockArkadaslar = [];
+  });
+
+  it('#714 KK3: liste gelene kadar düğmenin yeri tutulur; düğme sonradan belirince alt boşluk (içerik boyu) değişmez', async () => {
+    const altBosluk = (e: ReturnType<typeof ciz>) => StyleSheet.flatten(e.getByTestId('profil-ozet').props.contentContainerStyle).paddingBottom;
+    mockArkadaslarYukleniyor = true;
+    const y = ciz(arkadas);
+    await waitFor(() => expect(y.getByText('Deniz Kaya')).toBeTruthy());
+    expect(y.queryByTestId('profil-planla')).toBeNull();
+    const yuklenirken = altBosluk(y);
+    y.unmount();
+    mockArkadaslarYukleniyor = false;
+    mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: false }];
+    const n = ciz(arkadas);
+    await waitFor(() => expect(n.getByTestId('profil-planla')).toBeTruthy());
+    expect(altBosluk(n)).toBe(yuklenirken);
+    n.unmount();
+    // Misafir kesinleşince yer bırakılır (kendi profilindeki boşluk).
+    mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: true }];
+    const m = ciz(arkadas);
+    await waitFor(() => expect(m.getByText('Deniz Kaya')).toBeTruthy());
+    expect(altBosluk(m)).toBeLessThan(yuklenirken as number);
     mockArkadaslar = [];
   });
 

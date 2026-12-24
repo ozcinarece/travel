@@ -3,7 +3,7 @@
 // arka plandaki "Kapat" (madde 7–8).
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
@@ -237,12 +237,60 @@ describe('#614 öz-inceleme', () => {
     const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockSeyahatHata = true;
     await olusturVeGonder(true, true);
-    await waitFor(() => expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('genel.hataMetin')));
+    // #714 KK2: kendiliğinden açılan paylaşımda Alert yok; hata düğmenin altında satır.
+    await waitFor(() => expect(screen.getByTestId('davet-link-hatasi')).toBeTruthy());
+    expect(uyari).not.toHaveBeenCalled();
     expect(screen.getByTestId('davet-linki-paylas').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
     fireEvent.press(screen.getByTestId('davet-linki-paylas'));
     expect(mockRefetch).toHaveBeenCalled();
     expect(mockPaylas).not.toHaveBeenCalled();
     uyari.mockRestore();
+  });
+});
+
+describe('#714 KK2: kendiliğinden link paylaşımı okunamazsa', () => {
+  it('Alert çıkmaz; hata "Linki de paylaş"ın altında satır olarak yazılır (ekran okuyucu duyurur)', async () => {
+    const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockSeyahatHata = true;
+    await olusturVeGonder(true, true);
+    const satir = await waitFor(() => screen.getByTestId('davet-link-hatasi'));
+    expect(satir.props.children).toBe(t('davet.gonderildi.linkHatasi'));
+    expect(satir.props.accessibilityLiveRegion).toBe('polite');
+    expect(uyari).not.toHaveBeenCalled();
+    uyari.mockRestore();
+  });
+
+  it('kullanıcı basınca satır kalkar ve bugünkü davranış kalır: okunamazsa Alert', async () => {
+    const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockSeyahatHata = true;
+    await olusturVeGonder(true, true);
+    await waitFor(() => expect(screen.getByTestId('davet-link-hatasi')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('davet-linki-paylas'));
+    await waitFor(() => expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('genel.hataMetin')));
+    expect(screen.queryByTestId('davet-link-hatasi')).toBeNull();
+    uyari.mockRestore();
+  });
+
+  it('yalnız kişi seçiliyken (kendiliğinden paylaşım yok) basınca okunamazsa Alert, satır yok', async () => {
+    const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockSeyahatHata = true;
+    await olusturVeGonder(true, false);
+    expect(screen.queryByTestId('davet-link-hatasi')).toBeNull();
+    fireEvent.press(screen.getByTestId('davet-linki-paylas'));
+    await waitFor(() => expect(uyari).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('davet-link-hatasi')).toBeNull();
+    uyari.mockRestore();
+  });
+});
+
+describe('#714 KK1: "{Gezi} hazır"da yüz rengi kimlikten', () => {
+  it('"Kimlerle?"de seçilen kişi "{Gezi} hazır"da aynı zemin ve harf rengiyle görünür', async () => {
+    await olusturVeGonder(true, false);
+    const [zemin, harf] = kisiYuzu('u-mert');
+    const yuz = screen.getByTestId('gonderilen-yuz-u-mert');
+    expect(StyleSheet.flatten(yuz.props.style).backgroundColor).toBe(zemin);
+    const harfEl = yuz.props.children as { props: { style: unknown } };
+    expect((StyleSheet.flatten(harfEl.props.style as never) as { color?: string }).color).toBe(harf);
   });
 });
 

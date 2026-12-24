@@ -14,7 +14,7 @@ import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { useHarcamalar } from '@/features/harcama/sorgular';
 import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
-import { degisiklikGruplari, degisiklikYok, geriAlinabilir, geriAlmaYetkisi, grupMetni, zamanMetni } from '@/features/program/degisiklikMetni';
+import { degisiklikGruplari, degisiklikKimi, degisiklikYok, geriAlinabilir, geriAlmaYetkisi, grupMetni, zamanMetni } from '@/features/program/degisiklikMetni';
 import { SON_DEGISIKLIK_SINIRI, useDegisiklikler } from '@/features/program/sorgular';
 import { useSimdi } from '@/features/program/useProgram';
 import { silmeMetni } from '@/features/seyahatler/silme';
@@ -56,7 +56,6 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
   const benim = (uid: string | null) => !!session && uid === session.user.id;
   const sahipMi = uyeler.some((u) => u.user_id === session?.user.id && u.role === 'owner');
   // #383: silinmiş hesap (kimi boş) ya da gruptan ayrılmış kişi; Sohbet ve Harcama ile aynı söz ("Ayrılan üye").
-  const uyeAdi = (uid: string | null) => uyeler.find((u) => uid && u.user_id === uid)?.display_name ?? t('harcama.ayrilan');
   const mekanAdi = (placesId: string | null | undefined) => {
     const m = mekanlar.find((x) => x.id === placesId);
     return m ? (yerler.data?.[m.place_id]?.ad ?? '…') : '';
@@ -192,10 +191,10 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
           const geriAlinir = sonMu(g.entity, g.entity_id) && geriAlinabilir(g) && geriAlmaYetkisi(g, session?.user.id ?? null, sahipMi);
           return (
             <View key={g.id} style={s.degisiklik}>
-              <Avatar ad={uyeAdi(g.kim)} url={uyeler.find((u) => u.user_id === g.kim)?.photo_url} boyut={28} arkaPlan={renk.anaAcik} />
+              <Avatar ad={degisiklikKimi(g.entity, uyeler.find((u) => g.kim && u.user_id === g.kim)?.display_name)} url={uyeler.find((u) => u.user_id === g.kim)?.photo_url} boyut={28} arkaPlan={renk.anaAcik} />
               <View style={{ flex: 1 }}>
                 <Text style={s.degisiklikMetin} numberOfLines={2}>
-                  <Text style={s.kim}>{uyeAdi(g.kim)}</Text> {grupMetni(g, metinKaynagi)}
+                  <Text style={s.kim}>{degisiklikKimi(g.entity, uyeler.find((u) => g.kim && u.user_id === g.kim)?.display_name)}</Text> {grupMetni(g, metinKaynagi)}
                 </Text>
                 <Text style={s.zaman}>{zamanMetni(g.at)}</Text>
               </View>
