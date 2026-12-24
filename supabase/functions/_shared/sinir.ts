@@ -9,8 +9,11 @@
 import { hataTuru } from './arkaPlan.ts';
 import { hata, type Kullanici } from './http.ts';
 
-/** `metin`: Autocomplete boş dönünce denenen Text Search yedeği (#118). `rota`: Routes elemanı (#246). */
-export type SinirKategorisi = 'details' | 'photo' | 'nearby' | 'autocomplete' | 'metin' | 'link' | 'rota';
+/**
+ * `metin`: Autocomplete boş dönünce denenen Text Search yedeği (#118). `rota`: Routes elemanı (#246). `yol`: route-legs'in
+ * şehirler arası araç yolu (#759 KK5; kalkış serbest şehir olduğu için `rota`dan ayrı, küçük sınır).
+ */
+export type SinirKategorisi = 'details' | 'photo' | 'nearby' | 'autocomplete' | 'metin' | 'link' | 'rota' | 'yol';
 
 /** Tek çağrıda sayılabilecek en çok adet (route-matrix 25 × 25 nokta); `places_sinir_artir` ile aynı. */
 export const EN_FAZLA_ADET = 625;
@@ -24,6 +27,7 @@ export const GUNLUK_SINIR: Record<SinirKategorisi, { kullanici: number; misafir:
   metin: { kullanici: 50, misafir: 15 },
   link: { kullanici: 30, misafir: 10 },
   rota: { kullanici: 2000, misafir: 625 },
+  yol: { kullanici: 20, misafir: 5 },
 };
 
 /** Bütün misafirlerin toplamı için gün başına tavan. */
@@ -35,6 +39,7 @@ export const MISAFIR_TOPLAM: Record<SinirKategorisi, number> = {
   metin: 150,
   link: 100,
   rota: 3000,
+  yol: 100,
 };
 
 /** Sınırı dolan kullanıcı bu izolatta günün sonuna kadar RPC'siz reddedilir. */
