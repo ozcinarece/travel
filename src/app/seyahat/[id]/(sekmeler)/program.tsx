@@ -59,6 +59,7 @@ import { aksamBoslugu, kapaliGunKisa, kmMetni, konumsuzAlt, planSatirlari, REHBE
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunHataMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
+import { useAcilisBekle } from '@/features/plan/acilisBekle';
 import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
@@ -2084,7 +2085,10 @@ function ProgramSekmesi({
         });
 
   // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
-  const hazirAcik = planHazirAcik && gunler.length > 0;
+  // #689 KK3: üye listesi (davet satırı) ve kapak kararı (şehir kapakları listesi; kapak yoksa yer tutucu) gelince açılır; en çok
+  // ~1 sn beklenir, sonra mevcut halle. Böylece kart açılışta boy değiştirmez, kapak yer tutucudan fotoğrafa atlamaz.
+  const hazirVerisi = !uyeler.isPending && !sehirKapaklari.isPending;
+  const hazirAcik = useAcilisBekle(planHazirAcik && gunler.length > 0, hazirVerisi);
   // #1267 KK5: ekrandaki çubuklar Plan gün kartıyla aynı kaynaktan (`kartSureleri`); sunucuya yazılan davetiye saatsiz kalır.
   const { cubuklar: hazirGunleri, davetiye: davetiyeGunleri } = planHazirCubuklari({
     gunler,
@@ -2102,8 +2106,14 @@ function ProgramSekmesi({
   const davetEden = ben?.display_name && benIlkAd ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(benIlkAd, seyahat.city_label) } : null;
   // Ekran göründü (Modal `onShow`; iOS'ta kayma animasyonu bitti): paylaşım ancak bundan sonra açılır.
   const [hazirGorundu, setHazirGorundu] = useState(false);
+  // #689 KK2: ekran kapalıyken "göründü" sayılmaz (kapanış hareketinde gelen geç `onShow` dahil): bağlantı gelince paylaşım
+  // yalnız ekran hâlâ açıksa açılır.
+  if (!hazirAcik && hazirGorundu) setHazirGorundu(false);
   // X ve "Plana geç" (Android geri dahil): Plan genel bakış.
   const genelBakisaGec = () => {
+    // #689 KK2: parametreler her durumda temizlenir (çevrimdışıyken paylaşım effect'i temizlemeden dönüyordu): sekme yeniden
+    // kurulunca ekran ve paylaşım tekrar açılmaz. Bağlantı gelince paylaşım yalnız ekran hâlâ açıksa açılır (`hazirGorundu`).
+    if (planKuruldu || davetAc) router.setParams({ davet: undefined, planKuruldu: undefined });
     setPlanHazirAcik(false);
     setHazirGorundu(false);
     setGunDetayi(false);
