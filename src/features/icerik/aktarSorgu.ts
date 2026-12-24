@@ -4,6 +4,7 @@ import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-q
 
 import { yeniGunUclari } from '@/features/konaklama/plan';
 import { sehirKonumu } from '@/features/sihirbaz/sihirbaz';
+import { izBirak } from '@/lib/hataRaporu';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 import { tarihEkle } from '@/lib/takvim';
@@ -68,13 +69,16 @@ async function rotayiKopyala(qc: QueryClient, seyahatId: string, gunler: GeziGun
 async function gelisiYaz(seyahatId: string, gezi: Pick<GeziDetay, 'gezi_gunleri'>, diziler: GeziDuragi[][], kimlik: Map<string, string | null>): Promise<void> {
   const satirlar = gelisBacakModlari(gezi, diziler, kimlik);
   if (satirlar.length === 0) return;
+  // #725 KK4: supabase-js hatayı fırlatmaz, `{ error }` döner; ikisi de loga (yalnız kod, #1426 KK2). Kullanıcıya gösterilmez.
   try {
-    await supabase.from('bacak_modlari').upsert(
+    const { error } = await supabase.from('bacak_modlari').upsert(
       satirlar.map((b) => ({ trip_id: seyahatId, ...b })),
       { onConflict: 'trip_id,from_key,to_key', ignoreDuplicates: true },
     );
+    if (error) izBirak('icerik', `geliş bacak modu yazılamadı: ${error.code ?? 'kodsuz'}`, 'error');
   } catch {
     // seçim yazılamazsa bacak bugünkü kuralla; aktarma tamam.
+    izBirak('icerik', 'geliş bacak modu yazılamadı: istisna', 'error');
   }
 }
 

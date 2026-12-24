@@ -147,9 +147,10 @@ describe('#311 önbellek tamlığı (istemci)', () => {
 });
 
 describe('#311 A1 sütun yok (migration uygulanmadan giden JS)', () => {
-  it('gömme `gelis`i adıyla istemez (PostgREST 42703 olmaz); duraklar `*` ile', () => {
-    expect(GEZI_GUNLERI_GOMME).toContain('gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(*)');
-    expect(GEZI_GUNLERI_GOMME).not.toMatch(/gelis/);
+  it('#725 KK3: gelis canlıda; gömme durakları açık listeyle ister (gelis dahil, `*` yok)', () => {
+    expect(GEZI_GUNLERI_GOMME).toContain('gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(id, ');
+    expect(GEZI_GUNLERI_GOMME).toContain('gelis');
+    expect(GEZI_GUNLERI_GOMME).not.toContain('(*)');
   });
   it('durakta gelis alanı hiç yoksa bugünkü davranış: satırın modu (40 dk kuralı), rota yoksa yürüyüş tahmini', () => {
     const yalin = [A, B, C, D].map((x) => ({ id: x.id, lat: x.lat, lng: x.lng, sure_dk: x.sure_dk }));

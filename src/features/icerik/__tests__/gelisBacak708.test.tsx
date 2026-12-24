@@ -14,6 +14,14 @@ import { gelisBacakModlari, yeniSeyahatGovdesi, yeniSeyahatPlani } from '../seya
 type Cagri = { tablo: string; islem: string; satir: unknown; secenek?: unknown };
 const mockCagrilar: Cagri[] = [];
 const mockRpc: { ad: string; arg: unknown }[] = [];
+// #725 KK4: bacak_modlari upsert'i `{ error }` dönerse log yazılır, aktarım sürer.
+const mockIzler: { kategori: string; mesaj: string; seviye?: string }[] = [];
+let mockUpsertHata: { code: string; message: string } | null = null;
+
+jest.mock('@/lib/hataRaporu', () => ({
+  izBirak: (kategori: string, mesaj: string, seviye?: string) => mockIzler.push({ kategori, mesaj, seviye }),
+  hataBildir: () => undefined,
+}));
 
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } } }) }));
 jest.mock('@/features/icerik/sorgular', () => ({
@@ -44,7 +52,7 @@ jest.mock('@/lib/supabase', () => {
         },
         upsert: (satir: unknown, secenek: unknown) => {
           mockCagrilar.push({ tablo, islem: 'upsert', satir, secenek });
-          return Promise.resolve({ error: null });
+          return Promise.resolve({ error: tablo === 'bacak_modlari' ? mockUpsertHata : null });
         },
       }),
       rpc: (ad: string, arg: unknown) => {
@@ -141,6 +149,8 @@ describe('#708 aktarım bacak seçimini yazar (KK2: var olan seçim ezilmez; KK5
   beforeEach(() => {
     mockCagrilar.length = 0;
     mockRpc.length = 0;
+    mockIzler.length = 0;
+    mockUpsertHata = null;
   });
   const upsertler = () => mockCagrilar.filter((c) => c.tablo === 'bacak_modlari');
 
@@ -166,6 +176,27 @@ describe('#708 aktarım bacak seçimini yazar (KK2: var olan seçim ezilmez; KK5
     expect(upsertler()).toHaveLength(1);
     expect(upsertler()[0].satir).toEqual(BEKLENEN.slice(0, 2).map((b) => ({ trip_id: 'T1', ...b })));
     expect(upsertler()[0].secenek).toEqual({ onConflict: 'trip_id,from_key,to_key', ignoreDuplicates: true });
+  });
+
+  it('#725 KK4: upsert `{ error }` dönerse log yazılır (yalnız kod), aktarım yine biter', async () => {
+    mockUpsertHata = { code: '42501', message: 'new row violates row-level security policy for "Gizli"' };
+    const { result } = renderHook(() => useGeziAktar(), { wrapper: sarmal() });
+    const plan = { duraklar: G1.gezi_duraklari, atamalar: [{ gunId: 'D1', duraklar: G1.gezi_duraklari }], listeyeKalan: [] };
+    await act(async () => {
+      await result.current.mutateAsync({ seyahatId: 'T1', geziId: 'gezi1', sehirAdi: 'Nevşehir', plan, secenek: 'gunler', gunler: gezi.gezi_gunleri });
+    });
+    expect(mockCagrilar.filter((c) => c.tablo === 'stops')).toHaveLength(5);
+    expect(mockIzler).toEqual([{ kategori: 'icerik', mesaj: expect.stringContaining('42501'), seviye: 'error' }]);
+    expect(mockIzler[0].mesaj).not.toContain('Gizli');
+  });
+
+  it('upsert hatasızsa log yok', async () => {
+    const { result } = renderHook(() => useGeziAktar(), { wrapper: sarmal() });
+    const plan = { duraklar: G1.gezi_duraklari, atamalar: [{ gunId: 'D1', duraklar: G1.gezi_duraklari }], listeyeKalan: [] };
+    await act(async () => {
+      await result.current.mutateAsync({ seyahatId: 'T1', geziId: 'gezi1', sehirAdi: 'Nevşehir', plan, secenek: 'gunler', gunler: gezi.gezi_gunleri });
+    });
+    expect(mockIzler.filter((i) => i.mesaj.includes('bacak modu'))).toEqual([]);
   });
 
   it('gelis\'siz gezide bacak_modlari\'na hiç yazılmaz (bugünkü davranış)', async () => {

@@ -5,7 +5,7 @@ import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { okunurAyrac } from '@/lib/okunur';
+import { okunurAyrac, okunurSure } from '@/lib/okunur';
 import { anaV5, kose, renk, yazi } from '@/theme';
 import { hareketiAzaltMi, SURE } from '@/ui/hareketTemel';
 
@@ -401,6 +401,8 @@ export function SiralaListesi({ satirlar, bas, son, alt, yukseklik, onTasi, onSa
                     <View style={s.ara}>
                       <Pressable
                         accessibilityRole="button"
+                        // #725 KK2: "~6 dk · 450 m" → "Yürüyerek yaklaşık 6 dakika, 450 m" ("~" "tilde" okunmasın; mod Plan'daki gibi).
+                        accessibilityLabel={`${t(x.bacak.ikon === 'araba' ? 'plan.bacakArac' : 'plan.bacakYuru')} ${okunurAyrac(okunurSure(x.bacak.metin))}`}
                         accessibilityState={{ expanded: !!x.bacak.id && acikBacakId === x.bacak.id }}
                         disabled={!x.bacak.id || !onBacakBas}
                         onPress={() => x.bacak?.id && onBacakBas?.(x.bacak.id)}
