@@ -28,6 +28,8 @@ import { icerikHafif, useIcerikCanli, type IcerikHafif } from '@/features/icerik
 import { useIcerikMekanlari } from '@/features/icerik/mekanBilgileri';
 import { rehberKartIdleri, rehberMekanIdleri } from '@/features/icerik/rehber';
 import { cozumSebebi, olayYaz, useGezi, useGeziAlinma } from '@/features/icerik/sorgular';
+import { gunHapKaydirmaY } from '@/features/icerik/gunHapKaydirma';
+import { erisimOdagi } from '@/lib/erisimOdagi';
 import { hedefSeyahatler, useYereEkle, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { mekanIdBul, useMekanGuncelle, useMekanlar, useMekanlariYenile, useMekanSil } from '@/features/mekanlar/sorgular';
@@ -97,7 +99,13 @@ export default function GeziEkrani() {
   // #680 KK1: gün hapı listeyi o günün başlığına kaydırır. Haritaya giden geri çağrı sabit kalsın diye ölçüler ref'te.
   const planY = useRef(0);
   const gunY = useRef<Record<number, number>>({});
-  const kaydirma = useRef({ planAcik: true, ustOrtu: 0, icerikH: 0, gorunurH: 0 });
+  const kaydirma = useRef({ planAcik: true, ustOrtu: 0, icerikH: 0, gorunurH: 0, y: 0, altOrtu: 88 });
+  // #702: hapla gidilen günün başlığı ekran okuyucu odağını alır.
+  const gunBasliklari = useRef<Record<number, Text | null>>({});
+  const odakZamani = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (odakZamani.current) clearTimeout(odakZamani.current);
+  }, []);
   // #388 KK5 (kanvas 23c): bağlantı yokken + düğmeleri pasif.
   const cevrimdisi = useCevrimdisi();
   // #1050 KK1: kapak kartla aynı kuraldan (`hazirGeziKapagi`); şehir kapakları kartların önbelleğe aldığı aynı sorgu.
@@ -178,11 +186,14 @@ export default function GeziEkrani() {
     setGunSira(i);
     const y = gunY.current[i];
     if (!kaydirma.current.planAcik || y === undefined) return;
-    // Başlık, kaydırınca üstte duran sabit satırın (ve sekmelerin) hemen altına gelir.
-    // Kısa son günde hedef, kaydırılabilecek en alt noktayı geçmesin (iOS'ta boşluk kalmasın).
-    const { ustOrtu, icerikH, gorunurH } = kaydirma.current;
-    const enAlt = icerikH > 0 && gorunurH > 0 ? Math.max(0, icerikH - gorunurH) : Infinity;
-    kaydirici.current?.scrollTo({ y: Math.max(0, Math.min(enAlt, planY.current + y - ustOrtu)), animated: true });
+    // Başlık, kaydırınca üstte duran sabit satırın (ve sekmelerin) hemen altına gelir; kısa son günde en alt noktayı
+    // geçmez (iOS'ta boşluk kalmasın). #702: başlık zaten görünüyorsa (ör. sayfa başında 1. gün) kaydırma yok.
+    const { ustOrtu, icerikH, gorunurH, y: kaydirmaY, altOrtu } = kaydirma.current;
+    const hedef = gunHapKaydirmaY({ planY: planY.current, gunY: y, ustOrtu, icerikH, gorunurH, kaydirmaY, altOrtu });
+    if (hedef !== null) kaydirici.current?.scrollTo({ y: hedef, animated: true });
+    // #702: odak gün başlığına; kaydırma varsa yay oturunca (odak, kayan başlığı ekranın dışında yakalamasın).
+    if (odakZamani.current) clearTimeout(odakZamani.current);
+    odakZamani.current = setTimeout(() => erisimOdagi(gunBasliklari.current[i] as unknown as View | null), hedef === null ? GUN_ODAK_KISA_MS : GUN_ODAK_GECIKMESI_MS);
   }, []);
   const paylas = useCallback(() => {
     const g = gezi.data;
@@ -408,6 +419,7 @@ export default function GeziEkrani() {
         onContentSizeChange={(_, h) => (kaydirma.current.icerikH = h)}
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
+          kaydirma.current.y = y;
           const yeni = sekmeY > 0 && y >= yapismaY;
           if (yeni !== yapisik) setYapisik(yeni);
         }}>
@@ -446,6 +458,7 @@ export default function GeziEkrani() {
                 onDurakEkle={durakArti}
                 eklePasif={cevrimdisi}
                 onGunY={(i, y) => (gunY.current[i] = y)}
+                onGunBaslik={(i, b) => (gunBasliklari.current[i] = b)}
                 onDurak={(d) => {
                   const pid = kimlik(d);
                   if (pid) paneliAc(pid, icerikHafif(pid, d), listedeki(pid)?.default_minutes ?? d.sure_dk);
@@ -497,7 +510,10 @@ export default function GeziEkrani() {
         </View>
       ) : null}
 
-      <View style={[s.altCubuk, { paddingBottom: Math.max(kenar.bottom, ALT_BOSLUK) }]} onLayout={(e) => setAltCubukH(e.nativeEvent.layout.height)}>
+      <View style={[s.altCubuk, { paddingBottom: Math.max(kenar.bottom, ALT_BOSLUK) }]} onLayout={(e) => {
+          setAltCubukH(e.nativeEvent.layout.height);
+          kaydirma.current.altOrtu = e.nativeEvent.layout.height;
+        }}>
         {/* #388 inceleme: çevrimdışıyken + / ✓ pasif; nedeni aynı satırda. */}
         {alAcik ? null : alHata ? <EklemeDurumSatiri durum={alHata} metinStili={s.hata} /> : cevrimdisi ? <EklemeDurumSatiri durum={cevrimdisiDurumu()} metinStili={s.hata} /> : null}
         {/* KK5: solda "Tek bir gününü de alabilirsin" (tek günlük gezide yok), sağda turuncu "Seyahatime al". */}
@@ -710,6 +726,10 @@ function eklendiMetni(sy: Pick<SeyahatOzet, 'name' | 'city_label'>): string {
 
 /** Sabit satırın yüksekliği (kanvas `Sayfa_v5_HazirGezi_Kayik`). */
 const USTSATIR = 52;
+/** #702: animasyonlu kaydırmanın oturma süresi; gün başlığına odak ondan sonra. */
+const GUN_ODAK_GECIKMESI_MS = 400;
+/** Kaydırma yokken de kısa bekleme: TalkBack, seçili hali değişen hapa odağı geri vermesin. */
+const GUN_ODAK_KISA_MS = 150;
 /** Sekmeler: 42 px + 1 px alt çizgi. */
 const SEKMELER_H = 43;
 /** #680 KK2: alt çubuğun alt boşluğu, güvenli alan dahil 30 px (pano; Profil'deki sabit düğmeyle aynı kural). */

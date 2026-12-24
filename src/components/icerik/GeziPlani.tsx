@@ -6,7 +6,7 @@
 // hesaplanır, 30 gün saklanır); yol gelene kadar kestirim. Mini harita, gün çipleri ve gün özeti kalktı (harita üstte, KK1).
 import { Foto } from '@/components/ui/Foto';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InceEkle, Kamera } from '@/components/ortak/YerSatiri';
 import type { IcerikCanli } from '@/features/icerik/fotolar';
@@ -30,28 +30,42 @@ type Props = {
   onDurak?: (d: GeziDuragi) => void;
   /** #680 KK1: günün başlığının listedeki yeri (gün sırası `gezi_gunleri` dizinidir); gün hapı listeyi oraya kaydırır. */
   onGunY?: (gunDizini: number, y: number) => void;
+  /** #702: günün başlık metni; gün hapından sonra ekran okuyucu odağı buraya taşınır. */
+  onGunBaslik?: (gunDizini: number, baslik: Text | null) => void;
 };
 
-export function GeziPlani({ gezi, onGunY, ...p }: Props) {
+const WEB_ODAKLANIR = Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : {};
+
+export function GeziPlani({ gezi, onGunY, onGunBaslik, ...p }: Props) {
   return (
     <View style={s.kap}>
       {gezi.gezi_gunleri.map((g, i) => (
         <View key={g.id} onLayout={onGunY ? (e) => onGunY(i, e.nativeEvent.layout.y) : undefined}>
-          <GunBolumu gun={g} {...p} />
+          <GunBolumu gun={g} {...p} baslikRef={onGunBaslik ? (b) => onGunBaslik(i, b) : undefined} />
         </View>
       ))}
     </View>
   );
 }
 
-function GunBolumu({ gun, canli, listede, mesgulId, onDurakEkle, eklePasif, onDurak }: Omit<Props, 'gezi' | 'onGunY'> & { gun: GeziGunu }) {
+function GunBolumu({
+  gun,
+  canli,
+  listede,
+  mesgulId,
+  onDurakEkle,
+  eklePasif,
+  onDurak,
+  baslikRef,
+}: Omit<Props, 'gezi' | 'onGunY' | 'onGunBaslik'> & { gun: GeziGunu; baslikRef?: (b: Text | null) => void }) {
   const { rotalar } = useGeziRotasi(gun);
   const ozet = useMemo(() => geziGunOzeti(gun.gezi_duraklari, rotalar), [gun, rotalar]);
   const rengi = yeniGunRengi(gun.sira);
   return (
     <View>
       <View style={s.gunBaslik}>
-        <Text style={s.gunAd} accessibilityRole="header" numberOfLines={1}>
+        {/* #702: web'de odak alabilsin (sekme sırasına girmeden). */}
+        <Text ref={baslikRef} style={s.gunAd} accessibilityRole="header" numberOfLines={1} {...WEB_ODAKLANIR}>
           {`${t('gezi.gunKisa', { n: gun.sira })}${gun.baslik ? ` · ${gun.baslik}` : ''}`}
         </Text>
         <Text style={s.gunSayi}>{t('gezi.v6.gunDurak', { n: gun.gezi_duraklari.length })}</Text>

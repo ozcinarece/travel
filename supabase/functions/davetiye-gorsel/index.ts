@@ -18,7 +18,7 @@ import satori from 'npm:satori@0.18.3';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 
 import { GORSEL, kartAgaci, kartModeli, onbellekGirdisi, type OzetGirdisi } from '../_shared/davetiyeKarti.ts';
-import { davetiyeGorseli } from '../_shared/davetiyeOnbellek.ts';
+import { davetiyeGorseli, kapakBoyutuUygun, LISTE_SAYFASI, sayfaliListele } from '../_shared/davetiyeOnbellek.ts';
 
 const KOVA = 'davetiye';
 /** Davet token'ı (trips.invite_token) biçimi; başka her şey 404 (veritabanına gitmeden). */
@@ -119,7 +119,8 @@ async function kapakVerisi(url: string): Promise<string | null> {
       return null;
     }
     const veri = await sinirliOku(c, KAPAK_EN_COK);
-    if (!veri) return null;
+    // #702: piksel sınırı da (küçük dosyada dev çözünürlük çözümde belleği taşırmasın); aşarsa yer tutucu çizilir.
+    if (!veri || !kapakBoyutuUygun(veri)) return null;
     let ikili = '';
     for (let i = 0; i < veri.length; i += 0x8000) ikili += String.fromCharCode(...veri.subarray(i, i + 0x8000));
     return `data:${tur};base64,${btoa(ikili)}`;
@@ -173,9 +174,11 @@ Deno.serve(async (istek) => {
           if (yazmaHatasi) console.error('davetiye-gorsel: önbelleğe yazılamadı');
           return !yazmaHatasi;
         },
-        listele: async (klasor) => (await kova.list(klasor, { limit: 100 })).data,
+        // #702: sayfalı; klasörde 100'den çok eski görsel olsa da hepsi silinir.
+        listele: (klasor) => sayfaliListele(async (offset, limit) => (await kova.list(klasor, { limit, offset })).data),
         sil: async (yollar) => {
-          await kova.remove(yollar);
+          // #702: sayfalı listeyle gelen uzun liste parça parça silinir (tek istekte sınırsız yol gönderilmez).
+          for (let i = 0; i < yollar.length; i += LISTE_SAYFASI) await kova.remove(yollar.slice(i, i + LISTE_SAYFASI));
         },
       },
     });

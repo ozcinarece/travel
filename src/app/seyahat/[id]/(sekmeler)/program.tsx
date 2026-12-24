@@ -46,7 +46,7 @@ import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { otelUcSatirlari, type Konaklama } from '@/features/konaklama/plan';
-import { useDavetPaylas } from '@/features/davet/paylas';
+import { useDavetPaylas, useTekSeferde } from '@/features/davet/paylas';
 import { useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import { useGunOteliKaydet, useKonaklamalar, useTumGunlereOtel } from '@/features/konaklama/sorgular';
@@ -273,6 +273,7 @@ function ProgramSekmesi({
   const [planHazirAcik, setPlanHazirAcik] = useState(!!planKuruldu);
   // #667 KK1: "Planın hazır"daki paylaşım; web'de link kopyalanınca ekranın altında "Link kopyalandı" (Gezi sayfasıyla aynı).
   const [hazirBildirim, setHazirBildirim] = useState<string | null>(null);
+  const hazirGonderTekSeferde = useTekSeferde();
   const davet = useDavetPaylas(seyahat, (sonuc) => {
     if (sonuc === 'kopyalandi') setHazirBildirim(t('davet.linkKopyalandi'));
   });
@@ -2568,11 +2569,14 @@ function ProgramSekmesi({
         cubuklar={hazirGunleri}
         davetEden={davetEden}
         bosMetni={bosGunMetni(hazirGunleri)}
-        onGonder={() => {
+        onGonder={() =>
           // #396 KK7: ölçüm; paylaşma sayfası davet linkiyle (davet_paylasildi ayrıca yazılır). Ekran açık kalır ("Plana geç").
-          olayYaz('plan_hazir_davet', seyahat.id);
-          void davet.paylas();
-        }}
+          // #702: ölçüm de tek seferde korumasında; paylaşım sürerken çift dokunuş olayı iki kez yazmaz.
+          void hazirGonderTekSeferde(async () => {
+            olayYaz('plan_hazir_davet', seyahat.id);
+            await davet.paylas();
+          })
+        }
         onPlanaGec={genelBakisaGec}
         onKapat={genelBakisaGec}
         onGorundu={() => setHazirGorundu(true)}

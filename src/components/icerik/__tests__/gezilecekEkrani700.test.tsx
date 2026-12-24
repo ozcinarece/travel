@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { AccessibilityInfo } from 'react-native';
 
 import { t } from '@/i18n';
 
@@ -24,7 +25,7 @@ jest.mock('@/components/icerik/GezilecekYerler', () => ({
   ...jest.requireActual<object>('@/components/icerik/GezilecekYerler'),
   GezilecekYerler: () => null,
 }));
-type IlSorgu = { data: unknown[] | undefined; isLoading: boolean; isError: boolean; isFetching: boolean; refetch: () => void };
+type IlSorgu = { data: unknown[] | undefined; isLoading: boolean; isError: boolean; isFetching: boolean; refetch: () => void; errorUpdatedAt?: number };
 const mockRefetch = jest.fn();
 let mockIl: IlSorgu;
 jest.mock('@/features/icerik/ilOnerileri', () => ({
@@ -45,6 +46,21 @@ describe('#700 Gezilecek yerler ekranı', () => {
     expect(mockRefetch).toHaveBeenCalled();
     expect(router.back).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('#702: hata metni uyarı rolünde ve bir kez duyurulur; yeni hata yeniden duyurulur', () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    mockIl = { data: undefined, isLoading: false, isError: true, isFetching: false, refetch: mockRefetch, errorUpdatedAt: 1 };
+    const r = render(<GezilecekYerlerEkrani />);
+    expect(screen.getByText(t('ilOneri.listeHata')).props.accessibilityRole).toBe('alert');
+    expect(duyur).toHaveBeenCalledTimes(1);
+    expect(duyur).toHaveBeenCalledWith(t('ilOneri.listeHata'));
+    r.rerender(<GezilecekYerlerEkrani />);
+    expect(duyur).toHaveBeenCalledTimes(1);
+    mockIl = { ...mockIl, errorUpdatedAt: 2 };
+    r.rerender(<GezilecekYerlerEkrani />);
+    expect(duyur).toHaveBeenCalledTimes(2);
+    duyur.mockRestore();
   });
 
   it('hata halinde üstte "Şehir rehberine dön" var ve geri götürür', () => {

@@ -78,3 +78,61 @@ export async function davetiyeGorseli(p: {
   }
   return { veri: cizim, sure: kapakInmedi ? KAPAKSIZ_ONBELLEK_SURESI_S : ONBELLEK_SURESI_S };
 }
+
+/** #702 (#696 incelemesi): Storage `list` sayfası; eski görsel silme bütün klasörü görsün (100'ün ötesi de). */
+export const LISTE_SAYFASI = 100;
+/** Bir istekte en çok bu kadar sayfa (2000 nesne); klasör bundan büyükse kalanı sonraki çizimde silinir. */
+export const LISTE_EN_COK_SAYFA = 20;
+
+/** Klasörü sayfa sayfa okur; ilk sayfa alınamazsa null, sonraki bir sayfa alınamazsa o ana kadar okunanlar. */
+export async function sayfaliListele(sayfa: (offset: number, limit: number) => Promise<DepoNesnesi[] | null>): Promise<DepoNesnesi[] | null> {
+  const hepsi: DepoNesnesi[] = [];
+  for (let i = 0; i < LISTE_EN_COK_SAYFA; i++) {
+    const parca = await sayfa(i * LISTE_SAYFASI, LISTE_SAYFASI);
+    if (!parca) return i === 0 ? null : hepsi;
+    hepsi.push(...parca);
+    if (parca.length < LISTE_SAYFASI) break;
+  }
+  return hepsi;
+}
+
+/**
+ * #702 (#696 incelemesi): kapak fotoğrafının piksel boyutu, dosyanın başlığından (çözmeden). PNG'de IHDR, JPEG'de ilk SOF
+ * işareti. Okunamazsa null. Bayt sınırı (4 MB) küçük ama çok yüksek çözünürlüklü bir görselin çözümde belleği taşırmasını önler.
+ */
+export function gorselBoyutu(v: Uint8Array): { en: number; boy: number } | null {
+  const u32 = (i: number) => ((v[i] << 24) | (v[i + 1] << 16) | (v[i + 2] << 8) | v[i + 3]) >>> 0;
+  const u16 = (i: number) => (v[i] << 8) | v[i + 1];
+  // PNG: 8 bayt imza, sonra IHDR (uzunluk 4 + tür 4 + en 4 + boy 4).
+  if (v.length >= 24 && v[0] === 0x89 && v[1] === 0x50 && v[2] === 0x4e && v[3] === 0x47) {
+    if (v[12] !== 0x49 || v[13] !== 0x48 || v[14] !== 0x44 || v[15] !== 0x52) return null;
+    return { en: u32(16), boy: u32(20) };
+  }
+  // JPEG: FFD8, sonra işaret blokları; SOF0–SOF15 (C4, C8, CC hariç) boyutu taşır.
+  if (v.length >= 4 && v[0] === 0xff && v[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < v.length) {
+      if (v[i] !== 0xff) return null;
+      const isaret = v[i + 1];
+      if (isaret === 0xff) {
+        i += 1;
+        continue;
+      }
+      if (isaret >= 0xc0 && isaret <= 0xcf && isaret !== 0xc4 && isaret !== 0xc8 && isaret !== 0xcc) {
+        return { boy: u16(i + 5), en: u16(i + 7) };
+      }
+      if (isaret === 0xd9 || isaret === 0xda) return null;
+      i += 2 + u16(i + 2);
+    }
+  }
+  return null;
+}
+
+/** Kapağın en çok piksel sayısı (≈ 24 MP; ör. 6000×4000). Kart 1080 px genişlikte çizilir; fazlası yalnız bellek yer. */
+export const KAPAK_EN_COK_PIKSEL = 24_000_000;
+
+/** Boyutu okunabilir ve sınırın içindeyse true. Okunamayan dosya çizime gitmez (yer tutucu). */
+export function kapakBoyutuUygun(v: Uint8Array): boolean {
+  const b = gorselBoyutu(v);
+  return !!b && b.en > 0 && b.boy > 0 && b.en * b.boy <= KAPAK_EN_COK_PIKSEL;
+}
