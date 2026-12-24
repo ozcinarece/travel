@@ -9,7 +9,7 @@ import type { GeziDetay, GeziDuragi } from '@/lib/tipler';
 import { kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
 
 import { geziGunOzeti } from '../gezi';
-import { GEZI_GUNLERI_GOMME } from '../gommeler';
+import { GEZI_DURAK_SUTUNLARI, GEZI_GUNLERI_GOMME } from '../gommeler';
 import { geziRotaAnahtari, type GeziRotaBacagi, type GeziRotalari } from '../geziRota';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -73,6 +73,15 @@ describe('#709 KK1 tahmini bacak "~" ile', () => {
     expect(e.getByText(t('gezi.arac', { n: `~${dk(kestirimTaksiSn(B, C))}` }))).toBeTruthy();
   });
 
+  it('#725 KK2: tahmini bacak ekran okuyucuda "yaklaşık N dakika yürüyüş" ("~" okunmaz), görünen metin aynı', () => {
+    mockRotalar = new Map();
+    const e = ciz();
+    const n = dk(kestirimYuruyusSn(A, B));
+    expect(e.getByLabelText(`${t('harita.yaklasik')} ${t('harita.dakika', { n })} yürüyüş`)).toBeTruthy();
+    expect(e.getByLabelText(`${t('harita.yaklasik')} ${t('harita.dakika', { n: dk(kestirimTaksiSn(B, C)) })} araçla`)).toBeTruthy();
+    expect(e.getByText(t('gezi.yuruyus', { n: `~${n}` }))).toBeTruthy();
+  });
+
   it('rota gelen bacakta "~" yok', () => {
     mockRotalar = new Map([
       ['A>B', satir('A', 'B', { saniye: 420 })],
@@ -91,8 +100,13 @@ describe('#709 KK2 durak sütunları açık liste', () => {
     expect(sutunlar).toEqual(expect.arrayContaining(['id', 'sira', 'lat', 'lng', 'gelis']));
     expect(sutunlar).not.toContain('*');
   });
-  it('istemci gömmesi sütun canlıya çıkana dek `*` ile kalır (#644; migration\'sız giden JS kırılmasın)', () => {
-    expect(GEZI_GUNLERI_GOMME).not.toMatch(/gelis/);
+  it('#725 KK3: istemci gömmesi de `*` değil, gelis dahil açık liste (#644 sonrası sütun canlıda)', () => {
+    const ic = /gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey\(([^)]*)\)/.exec(GEZI_GUNLERI_GOMME)?.[1] ?? '';
+    const sutunlar = ic.split(',').map((s) => s.trim());
+    expect(sutunlar).not.toContain('*');
+    // Tablonun bugünkü bütün sütunları (BO gezi editörü de bu gömmeyi okur).
+    expect(sutunlar).toEqual(['id', 'gezi_gun_id', 'sira', 'place_id', 'ad', 'kategori', 'sure_dk', 'lat', 'lng', 'konum_kaynagi', 'osm_id', 'google_fetched_at', 'gelis']);
+    expect(GEZI_DURAK_SUTUNLARI.split(',').map((s) => s.trim())).toEqual(sutunlar);
   });
 });
 

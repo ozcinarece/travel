@@ -12,7 +12,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import type { KonumsuzHal } from '@/lib/konum';
 import type { Gun } from '@/lib/tipler';
-import { okunurAyrac } from '@/lib/okunur';
+import { okunurAyrac, okunurSure } from '@/lib/okunur';
 import { altMenuRenk, anaV5, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
 
 /** #582: satırın ekran okuyucu özel eylemi. */
@@ -243,7 +243,7 @@ export function DurakSatirlari(p: {
               </View>
             ) : null}
             {r.gelis ? (
-              <View style={s.bacak} accessible accessibilityLabel={`${t(r.gelis.araba ? 'plan.bacakArac' : 'plan.bacakYuru')} ${r.gelis.metin}`}>
+              <View style={s.bacak} accessible accessibilityLabel={`${t(r.gelis.araba ? 'plan.bacakArac' : 'plan.bacakYuru')} ${okunurAyrac(okunurSure(r.gelis.metin))}`}>
                 <View style={s.saatSutunu} />
                 <View style={s.kesikSutun}>
                   {[0, 1, 2, 3].map((i) => (

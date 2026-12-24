@@ -14,6 +14,7 @@ import { geziGunOzeti } from '@/features/icerik/gezi';
 import { useGeziRotasi } from '@/features/icerik/geziRota';
 import { t } from '@/i18n';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
+import { okunurSure } from '@/lib/okunur';
 import type { GeziDetay, GeziDuragi, GeziGunu } from '@/lib/tipler';
 import { anaV5, renk, yazi, yeniGunRengi } from '@/theme';
 
@@ -62,13 +63,19 @@ function GunBolumu({ gun, canli, listede, mesgulId, onDurakEkle, eklePasif, onDu
         const icinde = listede(d);
         const mesgul = mesgulId === d.id;
         const eylemVar = !!c?.place_id && !mesgul && !eklePasif;
+        const bacakMetni = (): string => {
+          if (dk === null) return t('gezi.yolBilinmiyor');
+          const n = ozet.bacakKestirim[i - 1] ? t('gezi.tahmini', { n: dk ?? 0 }) : (dk ?? 0);
+          return t(ozet.bacakMod[i - 1] === 'DRIVE' ? 'gezi.arac' : 'gezi.yuruyus', { n });
+        };
         return (
           <View key={d.id}>
             {i > 0 ? (
               // #205 Parça 1: bir ucu konumsuz bacak — süre yok, "Yol süresi bilinmiyor".
-              <View style={s.bacak} testID={dk === null ? 'gezi-bacak-bilinmiyor' : undefined}>
+              // #725 KK2: kestirimli bacak "~12 dk yürüyüş" ekran okuyucuda "yaklaşık 12 dakika yürüyüş" (görünen metin aynı).
+              <View style={s.bacak} testID={dk === null ? 'gezi-bacak-bilinmiyor' : undefined} accessible accessibilityLabel={okunurSure(bacakMetni())}>
                 <View style={s.bacakCizgi} />
-                <Text style={s.bacakMetin}>{dk === null ? t('gezi.yolBilinmiyor') : t(ozet.bacakMod[i - 1] === 'DRIVE' ? 'gezi.arac' : 'gezi.yuruyus', { n: ozet.bacakKestirim[i - 1] ? t('gezi.tahmini', { n: dk ?? 0 }) : (dk ?? 0) })}</Text>
+                <Text style={s.bacakMetin}>{bacakMetni()}</Text>
               </View>
             ) : null}
             {/* #172 KK7: satır DB'den çizilir; panel için yalnız Google kimliği gerekir. #443 (YerSatiri gibi): iOS'ta satırın
