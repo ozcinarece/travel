@@ -62,7 +62,8 @@ export function ustHaritaVerisi(p: {
     for (const g of [...p.gunler].sort((a, b) => a.index - b.index)) {
       const gun = gununPinleri(g, p.duraklar, mekanIle);
       pinler.push(...gun.pinler);
-      if (gun.noktalar.length > 1) cizgiler.push(genelBakisCizgisi(`ust:${g.id}`, g.index, gun.noktalar, 'ince'));
+      // #674 KK7: Plan genel bakışıyla aynı kuş uçuşu çizgi: 4 dp, tek katman, gölgesiz (`genel`, kanvas `Plan_v13_Genel`).
+      if (gun.noktalar.length > 1) cizgiler.push(genelBakisCizgisi(`ust:${g.id}`, g.index, gun.noktalar));
     }
   } else if (p.hal === 'gezi') {
     const bugun = p.gunler.find((g) => g.id === p.bugunGunId);

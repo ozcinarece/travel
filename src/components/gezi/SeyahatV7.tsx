@@ -326,8 +326,8 @@ export function GecikmeBandi({ metin, onKaydir, pasif }: { metin: string; onKayd
 }
 
 /**
- * #579 KK4 (kanvas `Dalga1_GeziModu`): "Bugüne yer ekle" satırı — Plan'daki "Bu güne yer ekle" ile aynı biçim (`PlanListesi`
- * `ekle`): 28 pt çerçeveli (1,5 Gece) daire içinde 15 pt +, 15/700 Gece metin, aralık 12; dokunma alanı en az 48 pt.
+ * #579 KK4 (kanvas `Dalga1_GeziModu`): "Bugüne yer ekle" satırı — eski Plan v7p "Bu güne yer ekle" satırının biçimi (o satır #674'te
+ * kalktı): 28 pt çerçeveli (1,5 Gece) daire içinde 15 pt +, 15/700 Gece metin, aralık 12; dokunma alanı en az 48 pt.
  */
 export function ArtiSatiri({ metin, onPress }: { metin: string; onPress: () => void }) {
   return (
