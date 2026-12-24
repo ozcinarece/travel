@@ -4,7 +4,7 @@ import { degisiklikGruplari } from '@/features/program/degisiklikMetni';
 import type { Degisiklik } from '@/lib/tipler';
 import { yerelAn } from '@/lib/zaman';
 
-import { enYakinGun, kapanisSecenekleri, kapanisZamani, okunduMu, oylamaOzeti, sistemSatirlari, tarihEtiketi, taslagiEkle, zamanCizelgesi, type Mesaj, type Oylama } from '../sohbet';
+import { enYakinGun, kapanisSecenekleri, kapanisZamani, kutuyaGeriKoy, okunduMu, oylamaOzeti, sistemSatirlari, tarihEtiketi, taslagiEkle, zamanCizelgesi, type Mesaj, type Oylama } from '../sohbet';
 
 const IST = 'Europe/Istanbul';
 const d = (id: number, at: string, ek: Partial<Degisiklik> = {}): Degisiklik => ({ id, user_id: 'mert', entity: 'stops', entity_id: `s${id}`, field: 'day_id', old: 'g1', new: 'g2', at, ...ek });
@@ -133,5 +133,24 @@ describe('#779 KK1 taslagiEkle', () => {
   });
   it('aynı hazır metin ikinci kez eklenmez', () => {
     expect(taslagiEkle('Selam\nIBAN atar mısın?', 'IBAN atar mısın?')).toBe('Selam\nIBAN atar mısın?');
+  });
+});
+
+describe('#834 KK5 kutuyaGeriKoy: gönderilemeyen ya da vazgeçilen metin tek kuralla kutuya döner', () => {
+  it('kutu boşsa (ya da yalnız boşluksa) geri gelen metin konur', () => {
+    expect(kutuyaGeriKoy('', 'Burası güzel')).toBe('Burası güzel');
+    expect(kutuyaGeriKoy('  ', 'Burası güzel')).toBe('Burası güzel');
+  });
+  it('kutuya bu arada yazılan metin silinmez', () => {
+    expect(kutuyaGeriKoy('yeni yazı', 'Burası güzel')).toBe('yeni yazı');
+  });
+  it('geri gelen metin boşsa kutuya dokunulmaz (notsuz mekan)', () => {
+    expect(kutuyaGeriKoy('', '')).toBe('');
+    expect(kutuyaGeriKoy('yeni yazı', '  ')).toBe('yeni yazı');
+  });
+  it('ön dolumla: kutu hâlâ ön dolumsa not gelir, not ön dolumla aynıysa dokunulmaz', () => {
+    expect(kutuyaGeriKoy('Selam', 'Selam, bak', 'Selam')).toBe('Selam, bak');
+    expect(kutuyaGeriKoy('Selam', 'Selam', 'Selam')).toBe('Selam');
+    expect(kutuyaGeriKoy('başka', 'Selam, bak', 'Selam')).toBe('başka');
   });
 });

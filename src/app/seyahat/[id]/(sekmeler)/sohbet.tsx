@@ -46,6 +46,7 @@ import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import {
   kapanisZamani,
+  kutuyaGeriKoy,
   okunduMu,
   oylamaOzeti,
   saatMetni,
@@ -475,7 +476,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       {
         onError: () => {
           // #868 KK3: gönderim sürerken kutuya yazılan yeni metin silinmez; kutu boşsa gönderilen metin geri gelir.
-          setMetin((m) => (m.trim() ? m : temiz));
+          setMetin((m) => kutuyaGeriKoy(m, temiz));
           bildir(t('sohbet.gonderilemedi'));
         },
       },
@@ -489,7 +490,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       { tur: 'mekan', place_id: placeId, metin: not.slice(0, 2000) },
       {
         onError: () => {
-          setMetin((m) => m || not);
+          setMetin((m) => kutuyaGeriKoy(m, not));
           bildir(t('sohbet.gonderilemedi'));
         },
       },
@@ -675,10 +676,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
             setSecilenFoto(null);
             // #785 KK2, #827 KK1: Vazgeç notu kaybetmez (hatadan sonra da, hatasız da). Not boşsa ya da ön dolumla aynıysa
             // kutuya dokunulmaz. Ana kutuda başka metin varsa üzerine yazılmaz; kutu hâlâ notun ön dolumuysa yerine not gelir.
-            const aktarilacak = not.trim();
-            if (aktarilacak && aktarilacak !== onizlemeOnDolum) {
-              setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
-            }
+            setMetin((m) => kutuyaGeriKoy(m, not, onizlemeOnDolum));
           }}
           onGonder={(not) => {
             // Kapanırken (foto seçimi boşaldıysa) gönderilmez.
