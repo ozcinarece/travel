@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryState } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { cantamiEtkiler, ortagiEtkiler, type CantaMaddesi } from '@/features/canta/canta';
-import { cantaAnahtari, ortakAnahtari } from '@/features/canta/sorgular';
+import { ayirtEdilenOrtakIdleri, cantamiEtkiler, ortagiEtkiler, type CantaMaddesi } from '@/features/canta/canta';
+import { cantaAnahtari, ortakAnahtari, ortakSayiAnahtari } from '@/features/canta/sorgular';
 import { olayYaz } from '@/features/icerik/sorgular';
 import { varsayilanDakika } from '@/lib/kategori';
 import { useOturum } from '@/lib/oturum';
@@ -210,9 +210,8 @@ export function useSeyahatCanli(seyahatId: string | undefined) {
       // KK+P2-8: benim çantam yalnız kayıt kişiselse ya da getireni bensem yenilenir (silmede kimlik çantamdaysa). #826 KK4:
       // silme süzgeçsiz gelir; kimlik önbellekteki ortak maddelerde yoksa (başka gezi) ortak liste yenilenmez.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'canta_maddeleri', filter: `trip_id=eq.${seyahatId}` }, (olay) => {
-        // Önbellek yalnız taze ve boştaysa ayırt eder (geçersiz ya da yükleniyorsa eksik olabilir, yenilenir).
-        const durum = qc.getQueryState<CantaMaddesi[]>(ortakAnahtari(seyahatId));
-        const idler = durum?.data && !durum.isInvalidated && durum.fetchStatus === 'idle' ? durum.data.map((m) => m.id) : undefined;
+        // Önbellek yalnız taze, boşta ve sayıdan eski değilse ayırt eder (geçersiz, yükleniyor ya da sayı daha yeniyse yenilenir).
+        const idler = ayirtEdilenOrtakIdleri(qc.getQueryState<CantaMaddesi[]>(ortakAnahtari(seyahatId)), qc.getQueryState(ortakSayiAnahtari(seyahatId)));
         if (ortagiEtkiler(olay, idler)) yenile('canta-ortak', 'canta-ortak-sayi')();
         const benId = session.user.id;
         const cantam = qc.getQueryData<CantaMaddesi[]>(cantaAnahtari(seyahatId, benId)) ?? [];

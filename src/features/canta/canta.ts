@@ -522,6 +522,23 @@ export function cantamiEtkiler(
   return false;
 }
 
+/** Liste ve sayı birlikte yenilenince (`ortakYenile`, Realtime) sayının birkaç ms sonra gelmesi "sayı daha yeni" sayılmaz. */
+const BIRLIKTE_YENILEME_PAYI_MS = 1000;
+
+/**
+ * #834 KK4: silme olayında ortak liste önbelleğinin kimlikleri ancak liste taze, boşta ve menüdeki ortak sayıdan eski değilse
+ * ayırt etmeye yarar. Sayı listeden yeni ise (ör. kaçırılmış bir eklemeden sonra sayı yenilendi, liste yenilenmedi) silinen madde
+ * listede olmayabilir ama sayıda vardır; o zaman kimlik verilmez (`undefined`) ve `ortagiEtkiler` her şeyi yeniler.
+ */
+export function ayirtEdilenOrtakIdleri(
+  liste: { data?: readonly Pick<CantaMaddesi, 'id'>[]; isInvalidated: boolean; fetchStatus: string; dataUpdatedAt: number } | undefined,
+  sayi: { isInvalidated: boolean; fetchStatus: string; dataUpdatedAt: number } | undefined,
+): string[] | undefined {
+  if (!liste?.data || liste.isInvalidated || liste.fetchStatus !== 'idle') return undefined;
+  if (sayi && (sayi.isInvalidated || sayi.fetchStatus !== 'idle' || sayi.dataUpdatedAt > liste.dataUpdatedAt + BIRLIKTE_YENILEME_PAYI_MS)) return undefined;
+  return liste.data.map((m) => m.id);
+}
+
 /**
  * #826 KK4: Realtime `canta_maddeleri` olayı ortak liste sorgularını (`'canta-ortak'`, `'canta-ortak-sayi'`) yenilesin mi?
  * Silme olayları süzgeçsiz gelir (Supabase DELETE'te `trip_id` filtresi uygulamaz), yani her gezinin silmesi her istemciye

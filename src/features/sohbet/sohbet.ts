@@ -187,3 +187,15 @@ export function taslagiEkle(mevcut: string, taslak: string): string {
   if (mevcut.trimEnd().endsWith(taslak)) return mevcut;
   return `${mevcut.replace(/\s+$/, '')}\n${taslak}`;
 }
+
+/**
+ * #834 KK5: gönderilemeyen ya da vazgeçilen metnin ana kutuya dönüş kuralı (metin, mekan notu, fotoğraf notu tek kural).
+ * Geri gelen metin boşsa ya da ön dolumla aynıysa kutuya dokunulmaz. Kutuda kullanıcının yazdığı başka metin varsa (boşluk değil,
+ * ön dolum değil) üzerine yazılmaz. Kutu boşsa ya da hâlâ ön dolumsa geri gelen metin konur. Ön dolum yoksa `''`.
+ */
+export function kutuyaGeriKoy(mevcut: string, geriGelen: string, onDolum = ''): string {
+  const gelen = geriGelen.trim();
+  if (!gelen || gelen === onDolum) return mevcut;
+  const kutu = mevcut.trim();
+  return kutu && kutu !== onDolum ? mevcut : gelen;
+}
