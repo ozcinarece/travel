@@ -438,7 +438,14 @@ describe('#681 KK1: "Değiştir" — seçici açık gelir, seçilen seyahat bild
     mevcutSeyahat();
     const onSeyahatSec = jest.fn<(id: string) => void>();
     ac('t1', { seciciAcik: true, onSeyahatSec });
-    expect(screen.getByRole('button', { expanded: true, name: /Eskişehir Gezisi · 17–18 May/ })).toBeTruthy();
+    // #759 KK8: bu modda seyahat satırı seçiciyi kapatmaz, düğme okunmaz; dokununca çipler yerinde kalır.
+    expect(screen.queryByRole('button', { expanded: true })).toBeNull();
+    const satir = screen.getAllByLabelText(/Eskişehir Gezisi · 17–18 May/).find((e) => e.props.accessibilityRole === undefined)!;
+    expect(satir).toBeTruthy();
+    expect(satir.props.accessibilityHint).toBeUndefined();
+    expect(satir.props.focusable).toBe(false);
+    fireEvent.press(satir);
+    expect(screen.getByRole('button', { selected: true, name: /Eskişehir Gezisi/ })).toBeTruthy();
     // İnceleme 2–3: yer taşıma çekmecesinde yalnız seyahat seçici; yeni seyahat ve "N durağı al" yok.
     expect(screen.queryByRole('button', { name: /Yeni seyahat/ })).toBeNull();
     expect(screen.queryByText(/durağı al/)).toBeNull();

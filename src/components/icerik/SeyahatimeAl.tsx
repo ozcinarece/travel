@@ -135,8 +135,9 @@ export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik
                 {/* #277 KK4: kullanıcının seyahati yoksa seyahat satırı yok; yalnız yeni seyahatin tarihi sorulur. */}
                 {seyahatler.length > 0 ? (
                   <>
-                    <SeyahatSatiri hedef={hedef} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} />
-                    {seciciAcik ? (
+                    {/* #759 KK8: "Değiştir" modunda (onSeyahatSec) çekmece hep seçiciyle kalır; satır seçiciyi kapatmaz. */}
+                    <SeyahatSatiri hedef={hedef} acik={seciciAcik || !!onSeyahatSec} onPress={onSeyahatSec ? undefined : () => setSeciciAcik((a) => !a)} />
+                    {seciciAcik || onSeyahatSec ? (
                       <HedefSeridi
                         seyahatler={seyahatler}
                         hedefId={hedef?.id ?? null}
@@ -177,18 +178,20 @@ export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik
 }
 
 /** Seyahat satırı (kanvas): satır zemini, ad · tarih (16/700), altında yüzler ve "Ayşe ve Mert de görecek" (13), sağda ›. */
-function SeyahatSatiri({ hedef, acik, onPress }: { hedef: SeyahatOzet | null; acik: boolean; onPress: () => void }) {
+function SeyahatSatiri({ hedef, acik, onPress }: { hedef: SeyahatOzet | null; acik: boolean; onPress?: () => void }) {
   const { session } = useOturum();
   const gorecek = hedef ? goreceklerSatiri(hedef.members ?? [], session?.user.id ?? null) : null;
   const ad = hedef ? [seyahatAdi(hedef), hedef.start_date && hedef.end_date ? kisaAralik(hedef.start_date, hedef.end_date) : null].filter(Boolean).join(' · ') : t('gezi.yeniSeyahat');
   return (
     <Pressable
-      accessibilityRole="button"
+      // #759 KK8: dokunuşu olmayan satır düğme okunmaz, eylem bildirmez.
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={[ad, gorecek?.metin].filter(Boolean).join(', ')}
-      accessibilityHint={t('gezi.v6.seyahatDegistir')}
-      accessibilityState={{ expanded: acik }}
+      accessibilityHint={onPress ? t('gezi.v6.seyahatDegistir') : undefined}
+      accessibilityState={onPress ? { expanded: acik } : undefined}
       onPress={onPress}
-      style={({ pressed }) => [s.seyahat, pressed && { opacity: 0.85 }]}>
+      focusable={!!onPress}
+      style={({ pressed }) => [s.seyahat, pressed && !!onPress && { opacity: 0.85 }]}>
       <View style={s.seyahatMetin}>
         <Text style={s.seyahatAd} numberOfLines={1}>
           {ad}

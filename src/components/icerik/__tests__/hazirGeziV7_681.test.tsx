@@ -59,7 +59,9 @@ const SEYAHATLER = [
   { id: 't1', name: 'Eskişehir Gezisi', city_label: 'Eskişehir', start_date: null, end_date: null, tz: 'Europe/Istanbul', members: [], places: [] },
   { id: 't2', name: 'Hafta sonu', city_label: 'Eskişehir', start_date: null, end_date: null, tz: 'Europe/Istanbul', members: [], places: [] },
 ];
-jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => ({ data: SEYAHATLER }) }));
+// #759 KK7: liste yüklenmemiş ya da tek seyahat durumları için değiştirilebilir.
+const mockSeyahatler: { data: typeof SEYAHATLER | undefined } = { data: SEYAHATLER };
+jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => mockSeyahatler }));
 jest.mock('@/features/icerik/yerEkle', () => ({
   hedefSeyahatler: (l: unknown[] | undefined) => l ?? [],
   useYereEkle: () => ({ mutateAsync: mockEkle }),
@@ -159,6 +161,7 @@ beforeEach(() => {
   mockYenile.mockClear();
   mockOnbellek.bayat = false;
   mockAlProps.son = null;
+  mockSeyahatler.data = SEYAHATLER;
   mockGezi = geziKur();
   mockSehirKapaklari = { data: [] };
 });
@@ -376,5 +379,17 @@ describe('#681 KK3: Yazı sekmesinde mekan Plan satırı', () => {
     fireEvent.press(within(satirlar[1]).getByLabelText(t('ui.ekle.ekle')));
     await bekle();
     expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ seyahatId: 't1', place_id: 'p2' }));
+  });
+});
+
+describe('#759 KK7: "Değiştir" yalnız taşınacak başka seyahat varken', () => {
+  it('tek seyahatli kullanıcıda bant yalnız "{seyahat} gezine eklendi" der, düğme yok', async () => {
+    mockSeyahatler.data = [SEYAHATLER[0]];
+    render(<GeziEkrani />);
+    fireEvent.press(screen.getByLabelText('plan-Atlıhan'));
+    await bekle();
+    const bant = within(screen.getByTestId('geri-al-bandi'));
+    expect(bant.getByText('Eskişehir gezine eklendi')).toBeTruthy();
+    expect(bant.queryByRole('button')).toBeNull();
   });
 });
