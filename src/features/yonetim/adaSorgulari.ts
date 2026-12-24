@@ -1,5 +1,5 @@
 // #1574 B6b (#1599 Ece kararı B): 3B ada sayfasını BO'dan `ada` kovasına yükleme. RLS: kova herkese açık okunur, yazma ve
-// `il_adalari` yalnız admin (migration 20270220100000). Yükleme her seferinde yeni dosyadır (`<il>/<damga>.html`), taslak
+// `il_adalari` yalnız admin (migration 20270222100000). Yükleme her seferinde yeni dosyadır (`<il>/<damga>.html`), taslak
 // olur; "Yayınla" taslağı yayına alır. Önceki dosyayı (taslak ya da yayın) fonksiyon döndürür, burada kovadan silinir.
 //
 // Varsayılan *.supabase.co alan adı HTML'i sayfa olarak sunmuyor; dosya `text/plain` yüklenir ve gösterilirken metni
