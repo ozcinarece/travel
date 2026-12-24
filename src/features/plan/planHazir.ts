@@ -103,7 +103,8 @@ export function cagiriyorMetni(ad: string, sehir: string): string {
 export function bosGunMetni(cubuklar: Pick<HazirCubugu, 'index' | 'bos'>[]): string | null {
   const nolar = cubuklar.filter((c) => c.bos).map((c) => `${c.index}.`);
   if (nolar.length === 0) return null;
-  const gunler = nolar.length === 1 ? nolar[0] : `${nolar.slice(0, -1).join(', ')} ve ${nolar[nolar.length - 1]}`;
+  // #689 KK1: ayıraç ve bağlaç tr.json'da.
+  const gunler = nolar.length === 1 ? nolar[0] : `${nolar.slice(0, -1).join(t('planV13.hazir.gunAyiraci'))}${t('planV13.hazir.gunBaglaci')}${nolar[nolar.length - 1]}`;
   return t('planV13.hazir.bosGunler', { gunler });
 }
 

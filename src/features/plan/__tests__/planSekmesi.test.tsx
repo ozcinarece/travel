@@ -1134,6 +1134,51 @@ describe('#667 KK1: Planın hazır tam ekranı', () => {
     expect(router.setParams).toHaveBeenCalledWith({ davet: undefined, planKuruldu: undefined });
   });
 
+  it('#689 KK2: çevrimdışıyken X parametreleri temizler; bağlantı gelince ekran kapalıysa paylaşım açılmaz, yeniden kurulumda ekran açılmaz', async () => {
+    mockCevrimdisi = true;
+    const r = await hazirCiz({ planKuruldu: '1', davet: '1' });
+    goster(r);
+    expect(router.setParams).not.toHaveBeenCalled();
+    fireEvent.press(within(r.getByTestId('plan-hazir')).getByRole('button', { name: 'Kapat, plana geç' }));
+    expect(router.setParams).toHaveBeenCalledWith({ davet: undefined, planKuruldu: undefined });
+    await waitFor(() => expect(r.queryByTestId('plan-hazir')).toBeNull());
+    // Bağlantı geldi; ekran kapalı: paylaşım açılmaz.
+    mockCevrimdisi = false;
+    r.rerender(<ProgramEkrani />);
+    await sakinles(r.qc);
+    expect(mockPaylas).not.toHaveBeenCalled();
+    // Sekme yeniden kurulur (parametreler temizlenmiş): ekran ve paylaşım açılmaz.
+    r.unmount();
+    mockParametreler = {};
+    const yeni = ciz();
+    await waitFor(() => yeni.getByLabelText(t('plan.diger')));
+    await sakinles(yeni.qc);
+    expect(yeni.queryByTestId('plan-hazir')).toBeNull();
+    expect(mockPaylas).not.toHaveBeenCalled();
+  });
+
+  it('#689 KK2: kapanışta gelen geç onShow ekranı "göründü" saymaz; bağlantı gelince paylaşım açılmaz', async () => {
+    mockCevrimdisi = true;
+    const r = await hazirCiz({ planKuruldu: '1', davet: '1' });
+    const modal = hazirModali(r);
+    act(() => modal.props.onShow!());
+    fireEvent.press(within(r.getByTestId('plan-hazir')).getByRole('button', { name: 'Kapat, plana geç' }));
+    // Kapanış hareketi sürerken yerel onShow yeniden gelir.
+    act(() => modal.props.onShow?.());
+    mockCevrimdisi = false;
+    r.rerender(<ProgramEkrani />);
+    await sakinles(r.qc);
+    expect(mockPaylas).not.toHaveBeenCalled();
+  });
+
+  it('#689 KK2: çevrimdışıyken "Plana geç" de parametreleri temizler', async () => {
+    mockCevrimdisi = true;
+    const r = await hazirCiz({ planKuruldu: '1', davet: '1' });
+    goster(r);
+    fireEvent.press(r.getByRole('button', { name: 'Plana geç' }));
+    expect(router.setParams).toHaveBeenCalledWith({ davet: undefined, planKuruldu: undefined });
+  });
+
   it('link yoksa paylaşım açılmaz; göründükten sonra planKuruldu temizlenir (yeniden kurulumda ekran açılmaz)', async () => {
     const r = await hazirCiz();
     goster(r);

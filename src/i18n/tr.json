@@ -1732,6 +1732,8 @@
       "cagiriyor": "{ad} seni {sehire} çağırıyor",
       "cagiriyorSehirsiz": "{ad} seni çağırıyor",
       "bosGunler": "{gunler} günü birlikte dolduralım",
+      "gunAyiraci": ", ",
+      "gunBaglaci": " ve ",
       "gorecek": "Arkadaşların bu kartı görecek",
       "gonder": "Davetiyeyi gönder",
       "planaGec": "Plana geç",
