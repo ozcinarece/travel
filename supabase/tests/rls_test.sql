@@ -949,7 +949,7 @@ select pg_temp.as_email(:E, 'yonetici@example.com');
 update public.sehir_rehberi set sira = case sira when 1 then 2 when 2 then 1 else sira end where sehir_id = '11111111-1111-4111-8111-000000000001';
 select pg_temp.hata_bekle($$update public.sehir_rehberi set sira = 1 where sehir_id = '11111111-1111-4111-8111-000000000001' and bolum = 'ipucu'$$, '23505');
 insert into public.sehir_rehberi (sehir_id, bolum, baslik, sira) values ('11111111-1111-4111-8111-000000000099', 'ulasim', 'Gizli ulaşım', 2);
-update public.sehirler set genis_kapak_url = 'sehirler/x.webp' where slug = 'eskisehir';
+update public.sehirler set genis_kapak_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/sehirler/x.webp' where slug = 'eskisehir';
 -- Mekan bağlama: rehber bölümüne kart + satır; bilinmeyen place_id taslak yer olarak açılır, bilinen tekrar açılmaz.
 do $$
 declare
@@ -981,7 +981,7 @@ do $$
 begin
   assert (select count(*) from public.sehir_rehberi where sehir_id = '11111111-1111-4111-8111-000000000099') = 0, 'yayınsız şehrin rehberi uygulamada yok';
   assert (select string_agg(bolum, ',' order by sira) from public.sehir_rehberi where sehir_id = '11111111-1111-4111-8111-000000000001') = 'yemek,ulasim,mahalle,ipucu', 'uygulama yeni sırayla okur';
-  assert (select genis_kapak_url from public.sehirler where slug = 'eskisehir') = 'sehirler/x.webp', 'geniş kapak okunur';
+  assert (select genis_kapak_url from public.sehirler where slug = 'eskisehir') like 'https://xwqeobelyeuzoxyuvauw.supabase.co/%/icerik/sehirler/x.webp', 'geniş kapak okunur';
   assert (select count(*) from public.icerik_mekanlari) = 1, 'mekan bağlantıları herkese açık';
   assert not exists (select 1 from public.yerler where place_id = 'ChIJ-met-helva-00002'), 'taslak yer uygulamada yok';
   -- #172 KK7: yayınlı içerikte geçen taslak yer ve yayınlı yer adıyla okunur; artık hiçbir yazıda geçmeyen taslak yer okunmaz.
@@ -9006,16 +9006,38 @@ do $$ begin
   assert (select count(*) from pg_constraint where conname in ('sehirler_kapak_url_izinli', 'geziler_kapak_url_izinli', 'yerler_kapak_url_izinli') and convalidated) = 3,
     '#928 KK1: ihlal yokken üç kısıt da doğrulanmış';
 end $$;
--- #928 KK1 yedek yolu: uyumsuz eski satır varken konan tetikleyici yalnız değişen kapağı denetler (öteki alanlar yazılır).
-create temp table kapak928 (id int primary key, ad text, kapak_url text);
-insert into kapak928 values (1, 'eski', 'https://lh3.googleusercontent.com/p/eski');
-create trigger kapak928_izinli before insert or update of kapak_url on kapak928 for each row execute function public.kapak_adresi_denetle();
-update kapak928 set ad = 'yeni' where id = 1;
-update kapak928 set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/a.jpg' where id = 1;
-select pg_temp.hata_bekle($$update kapak928 set kapak_url = 'https://lh3.googleusercontent.com/p/x' where id = 1$$, '23514');
-select pg_temp.hata_bekle($$insert into kapak928 values (2, 'x', 'https://maps.googleapis.com/x')$$, '23514');
-do $$ begin assert (select ad = 'yeni' from kapak928 where id = 1), '#928: tetikleyici öteki alan yazımını durdurmaz'; end $$;
-drop table kapak928;
+-- #928 KK1 yedek yolu (#946 KK4: gerçek tabloda, `yerler`): uyumsuz eski satır varken konan tetikleyici yalnız değişen
+-- kapağı denetler (öteki alanlar yazılır). Kısıt kalkar, tetikleyici konur; `begin; … rollback;` hepsini geri alır.
+begin;
+alter table public.yerler drop constraint yerler_kapak_url_izinli;
+update public.yerler set kapak_url = 'https://lh3.googleusercontent.com/p/eski' where id = '92800000-0000-4000-8000-000000000003';
+create trigger yerler_kapak_url_izinli before insert or update of kapak_url on public.yerler
+  for each row execute function public.kapak_adresi_denetle();
+update public.yerler set ad = 'Balıklıgöl 928 yeni' where id = '92800000-0000-4000-8000-000000000003';
+select pg_temp.hata_bekle($$update public.yerler set kapak_url = 'https://lh3.googleusercontent.com/p/x' where id = '92800000-0000-4000-8000-000000000003'$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yerler (sehir_id, ad, lat, lng, yayin, kapak_url) values ('92800000-0000-4000-8000-000000000001', 'x928', 37.1, 38.7, false, 'https://maps.googleapis.com/x')$$, '23514');
+update public.yerler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/a.jpg' where id = '92800000-0000-4000-8000-000000000003';
+do $$ begin
+  assert (select ad = 'Balıklıgöl 928 yeni' and kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/a.jpg'
+          from public.yerler where id = '92800000-0000-4000-8000-000000000003'),
+    '#928 · #946 KK4: tetikleyici öteki alan yazımını durdurmaz, izinli adresi kabul eder';
+end $$;
+rollback;
+do $$ begin
+  assert (select count(*) from pg_constraint where conname = 'yerler_kapak_url_izinli' and convalidated) = 1
+     and not exists (select 1 from pg_trigger where tgname = 'yerler_kapak_url_izinli')
+     and (select ad = 'Balıklıgöl 928' from public.yerler where id = '92800000-0000-4000-8000-000000000003'),
+    '#946 KK4: tetikleyici denemesi geri alındı, kısıt yerinde';
+end $$;
+-- #946 KK2: geniş kapak da karo kapakla aynı adres kuralından geçer.
+select pg_temp.hata_bekle($$update public.sehirler set genis_kapak_url = 'https://lh3.googleusercontent.com/places/abc=w800' where slug = 'sanliurfa-928'$$, '23514');
+select pg_temp.hata_bekle($$update public.sehirler set genis_kapak_url = 'sehirler/x.webp' where slug = 'sanliurfa-928'$$, '23514');
+update public.sehirler set genis_kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/b/b1/UrfaGenis.jpg' where slug = 'sanliurfa-928';
+update public.sehirler set genis_kapak_url = null where slug = 'sanliurfa-928';
+do $$ begin
+  assert (select count(*) from pg_constraint where conname = 'sehirler_genis_kapak_url_izinli' and convalidated) = 1,
+    '#946 KK2: geniş kapak kısıtı doğrulanmış';
+end $$;
 -- #928 ek: davet özeti şehir kapağını `sehir_kapaklari()` kuralıyla alır: rehberi taslaktaki şehrin atıflı kapağı, aksansız
 -- ad eşleşmesiyle de ("Sanliurfa" = "Şanlıurfa"; konum 25 km dışında). Atıfsız kapak dönmez.
 insert into auth.users (id, is_anonymous) values (:U928, false);
@@ -9042,24 +9064,38 @@ end $$;
 reset role;
 -- #940 Ürün değişiklik 1: okuma süzgeci. Kısıt/tetikleyiciden önce yazılmış (tetikleyici yedeğinde tabloda kalan) Google
 -- adresli atıflı kapak `sehir_kapaklari()`'ndan ve davet özetinden dönmez. Eski satırı taklit etmek için kısıt geçici kalkar.
+-- #946 KK4: kısıt elle yeniden yazılmaz; `begin; … rollback;` geri alır, migration'daki tanım değişirse test ayrışmaz.
+-- Paylaşım önizlemesi de aynı kuralla (`seyahat_sehir_kapagi`) süzülür.
+begin;
 alter table public.sehirler drop constraint sehirler_kapak_url_izinli;
 update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/eski928', kapak_atif = '{"yazar": "Tripmate"}' where slug = 'sanliurfa-928';
-set role anon;
+insert into public.gezi_paylasim (trip_id, olusturan) values ('92800000-0000-4000-8000-0000000000b1', :U928);
+select set_config('test.p928', (select token from public.gezi_paylasim where trip_id = '92800000-0000-4000-8000-0000000000b1'), true);
+set local role anon;
 do $$
-declare o jsonb := public.davet_ozeti(current_setting('test.t928'));
+declare
+  o jsonb := public.davet_ozeti(current_setting('test.t928'));
+  p jsonb := public.paylasim_onizleme(current_setting('test.p928'));
 begin
   assert not exists (select 1 from public.sehir_kapaklari() k where k.slug = 'sanliurfa-928'), '#940: Google adresli eski kapak sehir_kapaklari()''ndan dönmez';
   assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#940: Google adresli eski kapak davet özetinde dönmez: ' || o::text;
+  assert p is not null and p ->> 'sehir' = 'Sanliurfa' and p -> 'kapak_url' = 'null'::jsonb and p -> 'kapak_atif' = 'null'::jsonb
+     and position('googleusercontent' in p::text) = 0,
+    '#946 KK4: Google adresli eski kapak paylaşım önizlemesinde dönmez: ' || coalesce(p::text, 'null');
 end $$;
-reset role;
-update public.sehirler set kapak_url = null, kapak_atif = null where slug = 'sanliurfa-928';
-alter table public.sehirler add constraint sehirler_kapak_url_izinli
-  check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
-alter table public.sehirler validate constraint sehirler_kapak_url_izinli;
+rollback;
+do $$ begin
+  assert (select count(*) from pg_constraint where conname = 'sehirler_kapak_url_izinli' and convalidated) = 1
+     and not exists (select 1 from public.gezi_paylasim where trip_id = '92800000-0000-4000-8000-0000000000b1'),
+    '#946 KK4: deneme geri alındı, kısıt yerinde';
+end $$;
 do $$ begin
   assert not has_function_privilege('anon', 'public.seyahat_sehir_kapagi(text, double precision, double precision)', 'execute')
      and not has_function_privilege('authenticated', 'public.seyahat_sehir_kapagi(text, double precision, double precision)', 'execute'),
     '#928: yardımcı fonksiyon istemciye kapalı';
+  assert not has_function_privilege('anon', 'public.sehir_adi_sade(text)', 'execute')
+     and not has_function_privilege('authenticated', 'public.sehir_adi_sade(text)', 'execute'),
+    '#946 KK3: sehir_adi_sade istemciye kapalı';
   assert public.sehir_adi_sade(' Eskişehir ') = public.sehir_adi_sade('Eskisehir') and public.sehir_adi_sade('İstanbul') = 'istanbul', '#928: sade ad';
 end $$;
 delete from public.trips where id = '92800000-0000-4000-8000-0000000000b1';
