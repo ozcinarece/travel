@@ -273,8 +273,8 @@ describe('#199 önerilen gezi ekranı', () => {
       await bekle();
       expect(screen.getAllByText(/dk okuma/).length).toBeGreaterThan(0);
       expect(screen.queryByTestId(/^bolum-hata/)).toBeNull();
-      // #291 KK5 (Ekran 17): yazar logosu 18×11, kesik çizgi.
-      const logo = screen.UNSAFE_getAllByType(Svg).find((x) => x.props.accessibilityLabel === 'Tripmate');
+      // #291 KK5 (Ekran 17): yazar logosu 18×11, kesik çizgi. #325 KK4: süs, etiketsiz; yazar satırında aranır.
+      const logo = within(screen.getByTestId('gezi-yazar-satiri')).UNSAFE_getByType(Svg);
       expect([logo?.props.width, logo?.props.height]).toEqual([18, 10.8]);
       expect(logo?.findByType(Path).props.strokeDasharray).toBe('7 4.5');
       expect(mockDurum.olaylar).toEqual([expect.objectContaining({ tur: 'gezi_goruntulendi', hedef_id: g.id })]);
