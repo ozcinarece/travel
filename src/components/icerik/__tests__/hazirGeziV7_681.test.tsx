@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { StyleSheet } from 'react-native';
 
 import { GeziKarti } from '@/components/icerik/GeziKarti';
+import { Logo } from '@/components/ui/Logo';
 import { InceEkle } from '@/components/ortak/YerSatiri';
 import { hazirGeziKapagi, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import type { Gezi } from '@/lib/tipler';
@@ -391,5 +392,16 @@ describe('#759 KK7: "Değiştir" yalnız taşınacak başka seyahat varken', () 
     const bant = within(screen.getByTestId('geri-al-bandi'));
     expect(bant.getByText('Eskişehir gezine eklendi')).toBeTruthy();
     expect(bant.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('#325 KK4: yazar satırındaki logo süs', () => {
+  it('logo ekran okuyucudan gizli, satır tek öğe ve "Tripmate" ayrıca okunmaz', () => {
+    render(<GeziEkrani />);
+    fireEvent.press(screen.getByText(t('gezi.sekmeYazi')));
+    const satir = screen.getByTestId('gezi-yazar-satiri');
+    expect(satir.props.accessible).toBe(true);
+    expect(within(satir).queryByLabelText(t('marka.ad'))).toBeNull();
+    expect(within(satir).UNSAFE_getByType(Logo).props.gizli).toBe(true);
   });
 });

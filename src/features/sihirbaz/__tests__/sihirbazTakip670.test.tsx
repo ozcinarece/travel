@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { AdimNeZaman, gunEtiketi } from '@/components/sihirbaz/AdimNeZaman';
 import { TarihSecici } from '@/components/ui/TarihSecici';
 import { t } from '@/i18n';
+import { baslikStili } from '@/theme';
 
 import SihirbazEkrani from '../../../app/(tabs)/yeni';
 
@@ -211,6 +212,13 @@ describe('#670 KK4 tarih seçicide "bugün" seyahatin saatiyle', () => {
     render(<TarihSecici acik deger={null} onKapat={jest.fn()} onSec={jest.fn()} tz="UTC" />);
     expect(gunRengi('2027-01-14')).not.toBe(gunRengi('2027-01-13'));
     expect(gunRengi('2027-01-15')).toBe(gunRengi('2027-01-16'));
+  });
+});
+
+describe('#325 KK2: takvim başlığı ölçekte', () => {
+  it('başlık bölüm ölçeği: Figtree 800, 20 / −0,3', () => {
+    render(<TarihSecici acik deger={null} onKapat={jest.fn()} onSec={jest.fn()} />);
+    expect(StyleSheet.flatten(screen.getByText(t('takvim.baslikGidis')).props.style)).toMatchObject(baslikStili(20));
   });
 });
 

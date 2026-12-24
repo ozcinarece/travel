@@ -456,10 +456,11 @@ export default function GeziEkrani() {
         ) : (
           <View style={s.yazi}>
             <BolumSiniri key="yazi" ad="gezi-yazi">
-              <View style={s.yazar}>
+              {/* #325 KK4: logo süs; satır ekran okuyucuda tek öğe (yazar · tarih · okuma süresi). */}
+              <View style={s.yazar} accessible testID="gezi-yazar-satiri">
                 <View style={s.yazarKare}>
                   {/* #291 KK5 (Ekran 17): 18×11, kesik çizgi. */}
-                  <Logo boyut={18} koyuZemin kesik />
+                  <Logo boyut={18} koyuZemin kesik gizli />
                 </View>
                 <Text style={s.yazarMetin}>
                   {[g.yazar_ad, `${tarih.gun} ${AYLAR[tarih.ay - 1]}`, t('gezi.okuma', { n: okumaSuresiDk(g.yazi_md) }), alinmaSayisi > 0 ? t('gezi.alindi', { n: alinmaSayisi }) : null].filter(Boolean).join(' · ')}

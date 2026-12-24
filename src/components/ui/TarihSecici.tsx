@@ -8,7 +8,7 @@ import { Buton } from '@/components/ui/Buton';
 import { t } from '@/i18n';
 import { AYLAR, GUNLER_KISA, ayIzgarasi, ayKaydir, okunurGun, parcala, type Tarih } from '@/lib/takvim';
 import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
-import { bosluk, minDokunma, renk, yazi } from '@/theme';
+import { baslikStili, bosluk, minDokunma, renk, yazi } from '@/theme';
 
 export type TarihAraligi = { gidis: Tarih; donus: Tarih } | null;
 
@@ -151,7 +151,8 @@ const s = StyleSheet.create({
     paddingBottom: 34,
     gap: 10,
   },
-  baslik: { fontFamily: yazi.ekstra, fontSize: 20, letterSpacing: -0.6, color: renk.metin },
+  // #325 KK2: bölüm başlığı ölçeği (20 / −0,3, kanvas Temel).
+  baslik: { ...baslikStili(20), color: renk.metin },
   ayBasi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ok: { width: minDokunma, height: minDokunma, alignItems: 'center', justifyContent: 'center' },
   okIsaret: { fontFamily: yazi.kalin, fontSize: 26, lineHeight: 28, color: renk.metin },
