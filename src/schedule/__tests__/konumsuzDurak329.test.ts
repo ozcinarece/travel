@@ -41,7 +41,8 @@ describe('#329 KK3 · bacak: konumsuz durağın ardı', () => {
     const [s1, s2, s3, s4] = p.satirlar;
     expect(s1.varisDk).toBe(540);
     expect(s2.yuruyus).toBeNull();
-    expect(s2.yolBilinmiyor).toBeUndefined();
+    // #862 KK1: konumsuz durağa gelen bacak da "Yol süresi bilinmiyor".
+    expect(s2.yolBilinmiyor).toBe(true);
     expect(s2.varisDk).toBe(600);
     // d3: konumsuz d2'nin ayrılışında (11:00), bacak eklenmez.
     expect(s3.yuruyus).toBeNull();

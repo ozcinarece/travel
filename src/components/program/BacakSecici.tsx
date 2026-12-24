@@ -5,6 +5,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import type { SeciciSecenegi } from '@/features/program/bacakSecimi';
 import { t } from '@/i18n';
 import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
+import { okunurSure } from '@/lib/okunur';
 import type { BacakSecimi } from '@/schedule/tempo';
 import { renk, yazi } from '@/theme';
 
@@ -39,6 +40,11 @@ export function sigacakBoyut(metin: string, segmentGenislik: number | null): num
 
 const etiket = (mod: SeciciSecenegi['mod']) => (mod === 'yurume' ? t('program.bacak.yurume') : mod === 'araba' ? t('program.bacak.araba') : t('program.bacak.toplu'));
 const sure = (o: SeciciSecenegi) => (o.pasif ? t('program.bacak.yakinda') : o.dk === null ? null : `${o.kestirim ? '~' : ''}${o.dk} dk`);
+/** #725 KK2: seçeneğin ekran okuyucu metni — "Yürüme, yaklaşık 12 dakika" ("~" okunmaz); süre gelirken "hesaplanıyor…". */
+const okunus = (o: SeciciSecenegi) => {
+  const metin = sure(o);
+  return `${etiket(o.mod)}, ${metin === null ? t('program.liste.hesaplaniyor') : okunurSure(metin)}`;
+};
 
 /**
  * #101 KK2 (kanvas LegMode17 ekran 1): haritada hapın üstünde 200 px seçici — başlık "4 → 5 · SAZOVA → PORSUK KAFE",
@@ -54,6 +60,7 @@ export function BacakSecici({ baslik, secenekler, onSec }: Ortak & { baslik: str
         <Pressable
           key={o.mod}
           accessibilityRole="button"
+          accessibilityLabel={okunus(o)}
           accessibilityState={{ selected: o.secili, disabled: o.pasif }}
           disabled={o.pasif}
           onPress={() => o.mod !== 'toplu' && onSec(o.mod)}
@@ -83,6 +90,7 @@ export function BacakSegmenti({ mesafe, secenekler, onSec }: Ortak & { mesafe: s
           <Pressable
             key={o.mod}
             accessibilityRole="button"
+            accessibilityLabel={okunus(o)}
             accessibilityState={{ selected: o.secili, disabled: o.pasif }}
             disabled={o.pasif}
             onPress={() => o.mod !== 'toplu' && onSec(o.mod)}

@@ -38,7 +38,7 @@ import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { useMekanEkle, useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
 import { BILDIRIM_BOSLUGU } from '@/components/yerler/GuneYerlestirBildirimi';
 import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
-import { degisiklikGruplari, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
+import { degisiklikGruplari, degisiklikKimi, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
 import { useSimdi } from '@/features/program/useProgram';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useOylamaAdlari } from '@/features/sohbet/oylamaAdlari';
@@ -46,6 +46,7 @@ import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import {
   kapanisZamani,
+  kutuyaGeriKoy,
   okunduMu,
   oylamaOzeti,
   saatMetni,
@@ -384,16 +385,19 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
   const yolKartiVar = useMemo(() => mesajlar.some((m) => m.tur === 'yol' && !m.silindi_at), [mesajlar]);
   const yolOylari = useYolOylari(seyahat.id, yolKartiVar);
   useYolCanli(seyahat.id, yolKartiVar, 'yol-sohbet');
-  // Oylar yüklenmeden (ya da okunamazsa) "Henüz oy yok" denmez: özet null, kartın alt satırı boş kalır.
+  // Oylar yüklenmeden "Henüz oy yok" denmez: özet null, alt satır boş; okunamazsa (#797 KK1) "Oylar yüklenemedi".
   const yolOzeti = useMemo(() => (yolOylari.data ? sohbetYolOzeti(yolOylari.data, uyeIdleri) : null), [yolOylari.data, uyeIdleri]);
+  // #797 KK1: veri yokken yeniden çekme hatayı silip `pending`'e döner; sayaç sıfırlanmadığı için metin denemeler sırasında kaybolmaz.
+  const yolOyHata = !yolOylari.data && yolOylari.errorUpdateCount > 0;
   const bugun = yerelTarih(an, seyahat.tz);
 
   const ogeCiz = ({ item }: { item: CizelgeOgesi }) => {
     if (item.tur === 'ayrac') return <TarihAyraci metin={tarihEtiketi(item.tarih, bugun, { bugun: t('sohbet.bugun'), dun: t('sohbet.dun') })} />;
     if (item.tur === 'sistem') {
       const g = item.satir.gruplar[0];
-      // #383: kimi boş satır silinmiş hesabın; her yerde aynı söz ("Ayrılan üye").
-      return <SistemSatiri kim={item.satir.kim ? k.ad(item.satir.kim) : t('harcama.ayrilan')} cumle={satirCumlesi(item.satir)} geriAl={satirGeriAlinir(item.satir)} onGeriAl={() => geriAlBas(g)} />;
+      // #383: kimi boş satır silinmiş hesabın; her yerde aynı söz ("Ayrılan üye"). #714 KK5: üyelik satırında "Bir üye".
+      const kimAdi = uyeler.find((u) => item.satir.kim && u.user_id === item.satir.kim)?.display_name;
+      return <SistemSatiri kim={degisiklikKimi(g.entity, kimAdi)} cumle={satirCumlesi(item.satir)} geriAl={satirGeriAlinir(item.satir)} onGeriAl={() => geriAlBas(g)} />;
     }
     const m = item.mesaj;
     const benim = m.user_id === benId;
@@ -431,7 +435,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       ek = <FotoMesaji yol={m.foto_yolu} not={m.metin} benim={benim} />;
     } else if (m.tur === 'yol') {
       // #780 KK1–KK4: balon yerine oylama kartı ailesinden yol kartı (kanvas `Yol_v15_SohbetKarti`). Silinmişse "silindi" balonu.
-      ek = <YolSohbetKarti ozet={yolOzeti} k={k} />;
+      ek = <YolSohbetKarti ozet={yolOzeti} k={k} hata={yolOyHata} />;
     }
     const fotoMu = m.tur === 'foto' && !!m.foto_yolu;
     const yolKarti = m.tur === 'yol' && !silindi;
@@ -456,7 +460,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
           // #737 KK10 · #780 KK4: kartın tamamına dokununca yol ekranı; ekran okuyucu kartın özetini okur.
           onPress={yolKarti ? () => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } }) : undefined}
           ipucu={yolKarti ? t('yol.sohbetKartiIpucu') : undefined}
-          etiket={yolKarti ? yolKartiErisim(yolOzeti) : undefined}
+          etiket={yolKarti ? yolKartiErisim(yolOzeti, benim ? t('sohbet.sen') : ad, saatMetni(m.created_at, seyahat.tz), yolOyHata) : undefined}
           alt={m.id === ipucuMesajId ? <UzunBasIpucu onTamam={ipucuKapat} /> : undefined}
         />
       </View>
@@ -472,7 +476,8 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       { tur: 'metin', metin: temiz.slice(0, 2000) },
       {
         onError: () => {
-          setMetin(temiz);
+          // #868 KK3: gönderim sürerken kutuya yazılan yeni metin silinmez; kutu boşsa gönderilen metin geri gelir.
+          setMetin((m) => kutuyaGeriKoy(m, temiz));
           bildir(t('sohbet.gonderilemedi'));
         },
       },
@@ -486,7 +491,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
       { tur: 'mekan', place_id: placeId, metin: not.slice(0, 2000) },
       {
         onError: () => {
-          setMetin((m) => m || not);
+          setMetin((m) => kutuyaGeriKoy(m, not));
           bildir(t('sohbet.gonderilemedi'));
         },
       },
@@ -672,10 +677,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
             setSecilenFoto(null);
             // #785 KK2, #827 KK1: Vazgeç notu kaybetmez (hatadan sonra da, hatasız da). Not boşsa ya da ön dolumla aynıysa
             // kutuya dokunulmaz. Ana kutuda başka metin varsa üzerine yazılmaz; kutu hâlâ notun ön dolumuysa yerine not gelir.
-            const aktarilacak = not.trim();
-            if (aktarilacak && aktarilacak !== onizlemeOnDolum) {
-              setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
-            }
+            setMetin((m) => kutuyaGeriKoy(m, not, onizlemeOnDolum));
           }}
           onGonder={(not) => {
             // Kapanırken (foto seçimi boşaldıysa) gönderilmez.

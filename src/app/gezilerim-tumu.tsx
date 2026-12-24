@@ -16,7 +16,7 @@ import { biten, siniflandir } from '@/features/seyahatler/siniflandir';
 import { useSeyahatEylemleri } from '@/features/seyahatler/eylemler';
 import { useKaydirmaYeri } from '@/features/seyahatler/kaydirmaYeri';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
-import { useTopluSecim } from '@/features/seyahatler/topluSecim';
+import { useOdakDonusu, useTopluSecim } from '@/features/seyahatler/topluSecim';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
@@ -48,6 +48,8 @@ export default function GezilerimTumuEkrani() {
   // #607 KK5: "Geri al" bandı çizildiği sürece (seçim modunda bant yok) gelen bildirim bant kapanınca gösterilir.
   useBantVarkenBeklet(bildirim.askida, !!davet.bekleyen && !secim.acik);
   const kaydirma = useKaydirmaYeri(secim.acik);
+  // #840 KK4: ✕ / "Seçimi kaldır" ile moddan çıkınca ekran okuyucu odağı modu açan karta döner.
+  const odakRef = useOdakDonusu(secim);
   const alan = useSafeAreaInsets();
   if (secim.acik)
     return (
@@ -64,7 +66,7 @@ export default function GezilerimTumuEkrani() {
         {davetler ? (
           <DavetlerBolumu davetler={davet.davetler} onHayir={davet.reddet} onKatil={davet.katil} katilan={davet.katilan} />
         ) : seyahatler.data ? (
-          <SeyahatlerimListesi yaklasan={[]} gecmis={gecmis} onBildirim={bildirim.goster} gecmisBasligi={false} bosMetin={t('gezilerimV14.gecmisBos')} onUzunBas={(sy) => secim.baslat(sy.id)} />
+          <SeyahatlerimListesi yaklasan={[]} gecmis={gecmis} onBildirim={bildirim.goster} gecmisBasligi={false} bosMetin={t('gezilerimV14.gecmisBos')} onUzunBas={(sy) => secim.baslat(sy.id)} odakRef={odakRef} />
         ) : (
           <ActivityIndicator color={renk.ana} style={s.yukleniyor} accessibilityLabel={t('seyahatlerim.yukleniyor')} />
         )}

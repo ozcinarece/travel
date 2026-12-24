@@ -241,7 +241,7 @@ function BaslikHapi({ baslik }: { baslik: string }) {
   );
 }
 
-/** #53 §3: 36 px yuvarlak geri + büyük şehir adı (22 px) + altında gün özeti. */
+/** #53 §3: 36 px yuvarlak geri + büyük şehir adı + altında gün özeti. #325 KK2: ad kart ölçeğinde (24 / −0,5; eski 22). */
 function BuyukBaslik({ baslik, alt, onGeri }: { baslik: string; alt: string; onGeri: () => void }) {
   return (
     <View style={s.buyukBaslik}>
@@ -249,7 +249,7 @@ function BuyukBaslik({ baslik, alt, onGeri }: { baslik: string; alt: string; onG
         <Ikon ad="geri" boyut={20} renk={renk.metin} kalinlik={2.4} />
       </Pressable>
       <View style={{ flexShrink: 1 }}>
-        <Text style={s.sehir} numberOfLines={1}>
+        <Text style={s.sehir} numberOfLines={1} accessibilityRole="header">
           {baslik}
         </Text>
         {alt ? (
@@ -303,7 +303,7 @@ const s = StyleSheet.create({
   gecis: { position: 'absolute', left: 0, right: 0, top: 0, height: GECIS_YUKSEKLIK },
   buyukBaslik: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   geriDaire: { width: 36, height: 36, borderRadius: 18, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
-  sehir: { fontFamily: yazi.ekstra, fontSize: 22, lineHeight: 28, color: renk.metin },
+  sehir: { ...baslikStili(24), lineHeight: 28, color: renk.metin },
   sehirAlt: { fontFamily: yazi.yari, fontSize: 12, color: renk.ikincil },
   golge: {
     shadowColor: renk.metin,

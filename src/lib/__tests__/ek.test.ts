@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ILLER } from '@/features/icerik/ilTablosu';
 
-import { ayrilmaEkli, belirtmeEkli, bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
+import { ayrilmaEkli, belirtmeEkli, bulunmaEkli, ilgiEkli, iyelikEkli, yalinBelirtmeEkli, yonelmeEkli } from '../ek';
 
 describe('iyelikEkli (#143)', () => {
   it('son okunan sayının sesine göre ek', () => {
@@ -223,5 +223,52 @@ describe('belirtmeEkli (#1095 KK2)', () => {
   });
   it('harfle bitmeyen adda karar verilemez', () => {
     expect(belirtmeEkli('R2')).toBeNull();
+  });
+  it('#890: iyelikli adda -n- (yönelme ile aynı kural); iyeliksiz ve yabancı adda -y- kalır', () => {
+    expect(['Beyoğlu', 'Tepebaşı', 'Odunpazarı', 'Kuşadası', 'Eminönü', 'Güneş gözlüğü', 'Diş fırçası', 'Ağrı Dağı'].map(belirtmeEkli)).toEqual([
+      "Beyoğlu'nu",
+      "Tepebaşı'nı",
+      "Odunpazarı'nı",
+      "Kuşadası'nı",
+      "Eminönü'nü",
+      "Güneş gözlüğü'nü",
+      "Diş fırçası'nı",
+      "Ağrı Dağı'nı",
+    ]);
+    expect(['Bolu', 'Mudurnu', 'Abu Dabi', 'Doğu Anadolu', 'Kuta Bali', 'Burcu', 'Ece'].map(belirtmeEkli)).toEqual([
+      "Bolu'yu",
+      "Mudurnu'yu",
+      "Abu Dabi'yi",
+      "Doğu Anadolu'yu",
+      "Kuta Bali'yi",
+      "Burcu'yu",
+      "Ece'yi",
+    ]);
+  });
+});
+
+describe('yalinBelirtmeEkli (#890, #1377 KK2)', () => {
+  it('tamlama kuralı yok: kişi soyadı ve eşya adı -y- alır', () => {
+    expect(['Karaoğlu', 'Ayşe Karaoğlu', 'Spor ayakkabı', 'Mini ütü', 'Ece', 'Deniz', 'Okan'].map(yalinBelirtmeEkli)).toEqual([
+      "Karaoğlu'yu",
+      "Ayşe Karaoğlu'yu",
+      "Spor ayakkabı'yı",
+      "Mini ütü'yü",
+      "Ece'yi",
+      "Deniz'i",
+      "Okan'ı",
+    ]);
+    expect(yalinBelirtmeEkli('R2')).toBeNull();
+  });
+});
+
+describe('#890 ek not: "-adası" ve "-önü" bitişik iyelikli adlar', () => {
+  it('bulunma, ayrılma ve yönelme -n- alır', () => {
+    expect(['Kuşadası', 'Eminönü', 'Sarayönü'].map(bulunmaEkli)).toEqual(["Kuşadası'nda", "Eminönü'nde", "Sarayönü'nde"]);
+    expect(['Kuşadası', 'Eminönü'].map(ayrilmaEkli)).toEqual(["Kuşadası'ndan", "Eminönü'nden"]);
+    expect(['Kuşadası', 'Eminönü'].map(yonelmeEkli)).toEqual(["Kuşadası'na", "Eminönü'ne"]);
+  });
+  it('bileşenin kendisi ya da onunla bitmeyen ad değişmez', () => {
+    expect(['Ada', 'Bozcaada', 'Büyükada'].map(bulunmaEkli)).toEqual(["Ada'da", "Bozcaada'da", "Büyükada'da"]);
   });
 });

@@ -18,7 +18,7 @@ type Props = {
   alt: string;
   foto: string | null | undefined;
   /** Verilmezse sağda düğme yok (yer eklenemez: kimlik ya da konum yok). */
-  ekle?: { listede: boolean; mesgul: boolean; onPress: () => void; bekliyor?: boolean };
+  ekle?: { listede: boolean; mesgul: boolean; onPress: () => void; bekliyor?: boolean; pasif?: boolean };
   onPress?: () => void;
   ayrac?: boolean;
 };
@@ -68,14 +68,16 @@ export function YerEkleSatiri({ no, ad, alt, foto, ekle, onPress, ayrac }: Props
   );
 }
 
-/** #758 KK6 · KK10: satırın ve yüzen kartın "+ Ekle" / "✓ Eklendi" hapı (34 pt). */
+/** #758 KK6 · KK10: satırın ve yüzen kartın "+ Ekle" / "✓ Eklendi" hapı (34 pt). #874 KK2: `pasif` — dokunuş bir şey yapmaz
+ *  (seçili günde zaten olan yer); görünüm aynı, ekran okuyucu düğmeyi devre dışı okur. */
 export function V18EkleDugmesi({ ekle, etiket }: { ekle: NonNullable<Props['ekle']>; etiket: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiket}
-      accessibilityState={{ selected: ekle.listede, busy: ekle.mesgul }}
-      disabled={ekle.mesgul}
+      accessibilityState={{ selected: ekle.listede, busy: ekle.mesgul, disabled: ekle.mesgul || !!ekle.pasif }}
+      // Pressable `disabled` verilince erişilebilirlik durumunu ezer; yalnız meşgulken verilir (pasif ✓ dokunuşu yutar, satıra geçmez).
+      disabled={ekle.mesgul || undefined}
       onPress={ekle.onPress}
       hitSlop={5}
       style={({ pressed }) => [s.dugme, ekle.listede ? s.eklendi : s.ekle, pressed && { opacity: 0.7 }]}>

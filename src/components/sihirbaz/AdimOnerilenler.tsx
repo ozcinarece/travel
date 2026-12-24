@@ -32,6 +32,8 @@ type Props = {
   altPay?: number;
   /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
   geriRef?: { current: (() => boolean) | null };
+  /** #948 KK1: sihirbaz sekmesi odakta mı (başka sekmenin klavyesi bu sayfayı kısaya indirmesin). */
+  ekranOdakta?: boolean;
   /**
    * #848 inceleme: öneriler alınamadı (hata ya da günlük sınır; liste "Öneriler alınamadı. Haritadan devam edebilirsin.") —
    * sihirbaz alt çubuğu o sırada "Haritaya geç"li eski çubuğa döner. Adım kapanınca false.
@@ -47,8 +49,14 @@ type Props = {
 /** KK10: `useOnerilenler` listedekileri süzmez (sabit boş küme); #964 KK4: listedekileri `HaritaListe` gizler. */
 const GIZLENEN_YOK: Set<string> = new Set();
 
-export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef, listeHazir }: Props) {
-  const [cip, setCip] = useState<OnerilenCipi>('gormen');
+export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef, ekranOdakta, listeHazir }: Props) {
+  const [seciliCip, setCip] = useState<OnerilenCipi>('gormen');
+  const merkezVar = !!konumu(seyahat);
+  // #883 KK2: merkez yokken Google çipleri (Yemek · Kafe · Manzara) boş kalır, çizilmez. "Görmen gerekenler" rehberli şehirde rehber
+  // yerlerini taşır, rehbersiz şehirde merkezsiz boş metni gösterir; rehber merkezi yedek yapılmaz (yeni Google isteği doğurur).
+  const cipler = CIPLER.filter((c) => (c === 'rehber' ? !!rehberSehir : c === 'gormen' || merkezVar));
+  // Seçili çip artık çizilmiyorsa (merkez sonradan boşaldı) ilk çip.
+  const cip: OnerilenCipi = cipler.includes(seciliCip) ? seciliCip : 'gormen';
   const { liste, yukleniyor, hata, tamami = true, merkezsizBos = false } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
   // #854 KK1: merkezsiz seyahatte öneri yoksa da çıkış yolu ("Haritaya geç"li eski çubuk) açılır.
   const cikmaz = hata || merkezsizBos;
@@ -56,7 +64,6 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
     onOneriHata?.(cikmaz);
   }, [cikmaz, onOneriHata]);
   useEffect(() => () => onOneriHata?.(false), [onOneriHata]);
-  const cipler = CIPLER.filter((c) => c !== 'rehber' || !!rehberSehir);
   // KK10 → #850 KK2 (kanvas `YerEkle_v24_BolgeKategori`: sekmede numara değişmez): numara adım boyu ilk görülme sırası (ilk
   // çipte rehber + öne çıkanlar + puan sırası); başka çipe geçince eldeki numaralar korunur, yeni yerler sona eklenir.
   const [numaralar, setNumaralar] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -128,7 +135,9 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         .map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? onbellekAdlari.get(m.place_id) ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })),
     [havuz, adlar, onbellekAdlari, cip],
   );
-  const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length === 0 ? t('sihirbaz.onerilenler.bos') : null;
+  // #883 KK1: merkez yokken boş liste sebebi konumun olmaması; "Bu kategoride öneri bulunamadı" merkez varken (ve konuma bağlı
+  // olmayan "Rehberden" çipinde).
+  const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length > 0 ? null : merkezVar || cip === 'rehber' ? t('sihirbaz.onerilenler.bos') : t('sihirbaz.onerilenler.konumYok');
 
   return (
     <View style={s.kap}>
@@ -164,6 +173,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         tz={seyahat.tz}
         listeAltPay={altPay}
         geriRef={geriRef}
+        ekranOdakta={ekranOdakta}
         // #909: haritadaki Google yerine dokunup ekleme / çıkarma (sihirbazda gün yok: "Hangi güne koyalım?" çıkmaz, #903 kapsamı).
         haritadan={{
           onEkle: (y) => void degistir(tamdanOnerilen(y), 'harita'),

@@ -1,7 +1,7 @@
 // #193 (kanvas 19b · 19c): "Seyahatime al" — yeni seyahat akışın içinde ve "Yalnız mekanlar" seçimi. Saf hesaplar (ekrandan ve
 // ağdan bağımsız; test edilir): yeni seyahatin günleri ve planı, tek işlem RPC'sinin gövdesi, mekan seçim listesi.
 import { t } from '@/i18n';
-import { belirtmeEkli, dahiBaglaci, yonelmeEkli } from '@/lib/ek';
+import { dahiBaglaci, kisiYonelmeEkli, yalinBelirtmeEkli } from '@/lib/ek';
 import { tarihEkle } from '@/lib/takvim';
 import { pinKategorisi } from '@/lib/pinIkonu';
 import type { GeziDetay, GeziDuragi, GeziGunu, Gun } from '@/lib/tipler';
@@ -111,14 +111,15 @@ export function yeniSeyahatBilgisi(ad: string, ozet: YeniSeyahatOzeti, mekanSeci
 
 /**
  * #1095: kalın adlar, ek sonuncunun ardında (kanvas 19d · 19e): "**Deniz**’e", "**Deniz** ve **Ece**’yi", "**A**, **B** ve **C**’yi".
- * Ek adın son kelimesine göre; karar verilemezse (harfle bitmeyen ad) ek yok. Kimse yoksa boş.
+ * Ek adın son kelimesine göre; karar verilemezse (harfle bitmeyen ad) ek yok. Kimse yoksa boş. Kişi adı tamlama kuralına
+ * girmez (#1377 KK2, #890): "Ayşe Karaoğlu’na", "Ayşe Karaoğlu’yu".
  */
 export function davetliAdlari(adlar: readonly string[], ek: 'yonelme' | 'belirtme'): string {
   const temiz = adlar.map((a) => a.trim()).filter(Boolean);
   if (temiz.length === 0) return '';
   const sonAd = temiz[temiz.length - 1];
   const sonKelime = sonAd.split(/\s+/).pop()!;
-  const ekli = ek === 'yonelme' ? yonelmeEkli(sonKelime) : belirtmeEkli(sonKelime);
+  const ekli = ek === 'yonelme' ? kisiYonelmeEkli(sonKelime) : yalinBelirtmeEkli(sonKelime);
   const sonek = ekli ? ekli.slice(sonKelime.length).replace("'", '’') : '';
   const kalin = temiz.map((a) => `**${a}**`);
   const liste = kalin.length === 1 ? kalin[0] : `${kalin.slice(0, -1).join(', ')} ${t('davet.gonderildi.ve')} ${kalin[kalin.length - 1]}`;

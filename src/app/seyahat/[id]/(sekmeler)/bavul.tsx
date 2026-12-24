@@ -458,6 +458,8 @@ function Bavul({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   ) : null;
   const altBosluk = 24 + (bildirim ? BILDIRIM_BOSLUGU : 0);
   const verilecekKisiler = kisiler.filter((k) => !k.ben);
+  // #834 KK3: verilecek kimse kalmadıysa (son öteki üye ayrıldı) sayfa açılmaz; durum da dolu kalmaz, üye gelince kendiliğinden açılmaz.
+  if (verilecek && verilecekKisiler.length === 0) setVerilecek(null);
   const ekleKipi = ekleAcik?.kip ?? kip;
 
   return (

@@ -6,20 +6,16 @@
 // "Gelemiyor" (kırmızı yok): ad ve durum `#5B6178`, yüz %50 soluk. Özet cümlesi duruma göre (`gonderildiOzeti`).
 // Bileşen yalnız görünüş; #574 "Geziyi oluştur" sonrası bağlar: kişiler `arkadaslarim()` adları + `useGonderilenDavetler`
 // durumları (`kisiDurumu`), "Linki de paylaş" mevcut davet linkiyle sistem paylaşım menüsü (`useDavetPaylas`).
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { kisiYuzu } from '@/components/geziKur/RotaKarti';
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Avatar } from '@/components/ui/Avatar';
 import { durumMetni, gonderildiOzeti, type GosterilenDurum } from '@/features/davet/uygulamaIci';
 import { t } from '@/i18n';
 import { anaV5, renk, yazi } from '@/theme';
-
-/** Kanvastaki yüz sırası: açık mavi (Gece harf), açık yeşil (koyu yeşil harf). */
-const YUZLER = [
-  { zemin: renk.anaAcik, harf: renk.ana },
-  { zemin: '#E3F4EC', harf: '#0E7A52' },
-] as const;
 
 export type GonderilenKisi = { id: string; ad: string; foto?: string | null; durum: GosterilenDurum };
 
@@ -33,9 +29,15 @@ type Props = {
   onKapat: () => void;
   /** #614 madde 2: seyahat verisi gelene kadar "Linki de paylaş" meşgul görünür; veri gelince paylaşım kendiliğinden açılır. */
   linkMesgul?: boolean;
+  /** #714 KK2: kendiliğinden açılan link paylaşımı seyahati okuyamadı; hata "Linki de paylaş"ın altında satır olarak yazılır. */
+  linkHatasi?: string | null;
 };
 
-export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPaylas, onKapat, linkMesgul = false }: Props) {
+export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPaylas, onKapat, linkMesgul = false, linkHatasi = null }: Props) {
+  // #714 KK2: yeni çizilen satırın canlı bölgesi iOS'ta yok, Android'de çoğu zaman okunmuyor; hata ayrıca duyurulur.
+  useEffect(() => {
+    if (linkHatasi) AccessibilityInfo.announceForAccessibility(linkHatasi);
+  }, [linkHatasi]);
   return (
     <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('davet.gonderildi.kapat')} gorunus="davet">
       <Text accessibilityRole="header" style={s.baslik}>
@@ -43,8 +45,9 @@ export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPayla
       </Text>
       <Text style={s.metin}>{gonderildiOzeti(kisiler)}</Text>
       <View style={s.liste}>
-        {kisiler.map((k, i) => {
-          const y = YUZLER[i % YUZLER.length];
+        {kisiler.map((k) => {
+          // #714 KK1: yüz rengi kimlikten (`kisiYuzu`); "Kimlerle?"de seçilen kişi burada da aynı renkte.
+          const [zemin, harf] = kisiYuzu(k.id);
           const gelemiyor = k.durum === 'reddetti';
           return (
             <View key={k.id} style={s.satir} accessible accessibilityLabel={`${k.ad}, ${durumMetni(k.durum)}`} testID={`gonderilen-${k.id}`}>
@@ -53,8 +56,8 @@ export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPayla
                   <Avatar ad={k.ad} url={k.foto} boyut={40} yuvarlak />
                 </View>
               ) : (
-                <View style={[s.yuz, { backgroundColor: y.zemin }, gelemiyor && s.soluk]} testID={`gonderilen-yuz-${k.id}`}>
-                  <Text style={[s.yuzHarf, { color: y.harf }]}>{k.ad.trim().charAt(0).toLocaleUpperCase('tr') || '?'}</Text>
+                <View style={[s.yuz, { backgroundColor: zemin }, gelemiyor && s.soluk]} testID={`gonderilen-yuz-${k.id}`}>
+                  <Text style={[s.yuzHarf, { color: harf }]}>{k.ad.trim().charAt(0).toLocaleUpperCase('tr') || '?'}</Text>
                 </View>
               )}
               <Text style={[s.ad, gelemiyor && s.adSoluk]} numberOfLines={1}>
@@ -97,6 +100,11 @@ export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPayla
         )}
         <Text style={s.ikincilMetin}>{t('davet.gonderildi.linkiPaylas')}</Text>
       </Pressable>
+      {linkHatasi ? (
+        <Text style={s.hata} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="davet-link-hatasi">
+          {linkHatasi}
+        </Text>
+      ) : null}
     </AltPencere>
   );
 }
@@ -121,4 +129,6 @@ const s = StyleSheet.create({
   // Gösterge ikonun 18 pt yerinde durur; metin kaymaz.
   ikonYeri: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   ikincilMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
+  // #714 KK2: beyaz zeminde 12/600 hata satırı (#B42318, kontrast ≥ 4,5:1; paylaşım çekmecesindeki hata satırıyla aynı), ortalı.
+  hata: { marginTop: 4, fontFamily: yazi.yari, fontSize: 12, lineHeight: 17, color: renk.uyariMetin, textAlign: 'center' },
 });

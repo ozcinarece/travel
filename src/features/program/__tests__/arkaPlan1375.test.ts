@@ -385,6 +385,21 @@ describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
       expect(loglar()).not.toContain('eyJ');
     });
 
+    it('#759 KK5: Google\'a gitmeden önce ayrı `yol` sayacından geçer (kullanıcı başına 20), `rota` sayılmaz', async () => {
+      yolGezisi();
+      const sayaclar: Record<string, unknown>[] = [];
+      const oncekiFetch = globalThis.fetch;
+      globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
+        const url = typeof girdi === 'string' ? girdi : girdi instanceof URL ? girdi.href : girdi.url;
+        if (url.endsWith('/rest/v1/rpc/places_sinir_artir')) sayaclar.push(JSON.parse(String(secenek?.body)) as Record<string, unknown>);
+        return oncekiFetch(girdi, secenek);
+      }) as typeof fetch;
+      google = () => Response.json({ routes: [{ duration: '3600s', distanceMeters: 90000 }] });
+      const r = await isleyici(yolIstegi());
+      expect(await r.json()).toEqual({ yol: { metre: 90000, saniye: 3600 }, onbellek: false });
+      expect(sayaclar).toEqual([expect.objectContaining({ p_kategori: 'yol', p_sinir: 20, p_adet: 1, p_toplam_sinir: null })]);
+    });
+
     it('yol_mesafeleri yazılamazsa cevap döner; loga yalnız kod', async () => {
       yolGezisi({ error: { code: '23514', message: GIZLI } });
       google = () => Response.json({ routes: [{ duration: '3600s', distanceMeters: 90000 }] });
@@ -392,6 +407,24 @@ describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
       expect(await r.json()).toEqual({ yol: { metre: 90000, saniye: 3600 }, onbellek: false });
       expect(hata).toHaveBeenCalledWith('yol_mesafeleri upsert', '23514');
       expect(loglar()).not.toContain('ChIJ');
+    });
+
+    // Sona: dolan sayaç bu izolatta günün sonuna kadar işaretli kalır (sinir.ts `dolu`); ardından gelen yol testi 429 alırdı.
+    it('#759 KK5: `yol` sayacı doluysa Google\'a gidilmez (429)', async () => {
+      yolGezisi();
+      const oncekiFetch = globalThis.fetch;
+      globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
+        const url = typeof girdi === 'string' ? girdi : girdi instanceof URL ? girdi.href : girdi.url;
+        // Yalnız `yol` dolu: değişiklik geri alınıp `rota` sayılsaydı geçer ve test düşerdi.
+        if (url.endsWith('/rest/v1/rpc/places_sinir_artir') && (JSON.parse(String(secenek?.body)) as { p_kategori?: string }).p_kategori === 'yol')
+          return Response.json(false);
+        return oncekiFetch(girdi, secenek);
+      }) as typeof fetch;
+      const googleCagrisi = jest.fn(() => Response.json({ routes: [] }));
+      google = googleCagrisi;
+      const r = await isleyici(yolIstegi());
+      expect(r.status).toBe(429);
+      expect(googleCagrisi).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,8 +1,8 @@
 // #717 KK1–KK3: Tekrar kur kaynağı (ya da şehrin yeniden seçimi) beklenirken boş "Nereye" yerine çark; düşerse hata kutusu ve
 // yalnız bu sorguyu yeniden çalıştıran "Tekrar dene"; kaynak gelince plan her zaman kurulur (kopya yapılır). Sorgu sahte.
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { ActivityIndicator } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform } from 'react-native';
 
 import { t } from '@/i18n';
 
@@ -24,10 +24,11 @@ const mockSehir = { place_id: 'p-bolu', ad: 'Bolu', ikincil: '', lat: 40.7, lng:
 type KaynakDurumu = { data?: { id: string; sehir: typeof mockSehir; ad: string }; isError: boolean; isFetching: boolean; fetchStatus: 'fetching' | 'idle'; refetch: jest.Mock };
 const mockRefetch = jest.fn();
 let mockKaynakDurumu: KaynakDurumu;
+let mockKaynakArgs: unknown[] = [];
 const mockKopyala = jest.fn<(k: string, h: string) => Promise<number>>();
 jest.mock('@/features/sihirbaz/girisler', () => ({
   seyahatiKopyala: (k: string, h: string) => mockKopyala(k, h),
-  useTekrarKaynagi: () => mockKaynakDurumu,
+  useTekrarKaynagi: (...a: unknown[]) => { mockKaynakArgs = a; return mockKaynakDurumu; },
   useIcerikSehirSecimi: () => ({ data: undefined }),
 }));
 const mockOlustur = jest.fn(async () => 'yeni');
@@ -141,5 +142,49 @@ describe('#717 Tekrar kur kaynağı beklenirken', () => {
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
     await waitFor(() => expect(mockKopyala).toHaveBeenCalledWith('kaynak', 'yeni'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni' } }));
+  });
+});
+
+describe('#727 Tekrar kur bekleme ve hata ekran okuyucuda', () => {
+  const ilkPlatform = Platform.OS;
+  const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  beforeEach(() => { duyur.mockClear(); });
+  afterEach(() => { Platform.OS = ilkPlatform; });
+
+  it('KK2: bekleme çarkının adı "Gezi bilgileri yükleniyor"', () => {
+    mockKaynakDurumu = bekliyor();
+    render(<SihirbazEkrani />);
+    expect(screen.UNSAFE_getByType(ActivityIndicator).props.accessibilityLabel).toBe(t('sihirbaz.tekrarKaynakYukleniyor'));
+    expect(t('sihirbaz.tekrarKaynakYukleniyor')).toBe('Gezi bilgileri yükleniyor');
+  });
+
+  it('KK1: ekran kaynağı giriş numarasıyla ister', () => {
+    mockKaynakDurumu = bekliyor();
+    render(<SihirbazEkrani />);
+    expect(mockKaynakArgs).toEqual(['kaynak', '1']);
+  });
+
+  it('KK3: iOS\'ta hata görününce bir kez duyurulur; yeniden çizimde tekrar okunmaz', () => {
+    Platform.OS = 'ios';
+    mockKaynakDurumu = dustu();
+    const ekran = render(<SihirbazEkrani />);
+    expect(duyur).toHaveBeenCalledTimes(1);
+    expect(duyur).toHaveBeenCalledWith(t('sihirbaz.tekrarKaynakHata'));
+    ekran.rerender(<SihirbazEkrani />);
+    expect(duyur).toHaveBeenCalledTimes(1);
+    // Yeniden denemede çark, sonra yine hata: yeni görünüş yeniden duyurulur.
+    mockKaynakDurumu = bekliyor();
+    ekran.rerender(<SihirbazEkrani />);
+    mockKaynakDurumu = dustu();
+    ekran.rerender(<SihirbazEkrani />);
+    expect(duyur).toHaveBeenCalledTimes(2);
+  });
+
+  it('KK3: Android\'de duyuru yok, canlı bölge kalır (iki kez okunmaz)', () => {
+    Platform.OS = 'android';
+    mockKaynakDurumu = dustu();
+    render(<SihirbazEkrani />);
+    expect(duyur).not.toHaveBeenCalled();
+    expect(screen.getByText(t('sihirbaz.tekrarKaynakHata')).props.accessibilityLiveRegion).toBe('polite');
   });
 });

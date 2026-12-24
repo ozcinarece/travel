@@ -33,7 +33,7 @@ import {
   yaklasanAltV14,
 } from '@/features/seyahatler/gezilerim';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
-import { useTopluSecim } from '@/features/seyahatler/topluSecim';
+import { useOdakDonusu, useTopluSecim } from '@/features/seyahatler/topluSecim';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
@@ -88,6 +88,8 @@ export default function GezilerimEkrani() {
   // #607 KK5: "Geri al" bandı çizildiği sürece (seçim modunda bant yok) gelen bildirim bant kapanınca gösterilir.
   useBantVarkenBeklet(bildirim.askida, !!davet.bekleyen && !secim.acik);
   const kaydirma = useKaydirmaYeri(secim.acik);
+  // #840 KK4: ✕ / "Seçimi kaldır" ile moddan çıkınca ekran okuyucu odağı modu açan karta döner.
+  const odakRef = useOdakDonusu(secim);
   const alan = useSafeAreaInsets();
   const gezinme = useNavigation();
   // Boyamadan önce: mod açıldığı ilk karede menü görünmesin.
@@ -180,6 +182,7 @@ export default function GezilerimEkrani() {
                       eylemler={eylemler(sy, false)}
                       onAc={() => ac(sy.id)}
                       onUzunBas={() => secim.baslat(sy.id)}
+                      odakRef={odakRef(sy.id)}
                     />
                   ))}
 
@@ -198,6 +201,7 @@ export default function GezilerimEkrani() {
                             eylemler={eylemler(sy, false)}
                             onAc={() => ac(sy.id)}
                             onUzunBas={() => secim.baslat(sy.id)}
+                            odakRef={odakRef(sy.id)}
                           />
                         ))}
                       </Izgara>
@@ -231,6 +235,7 @@ export default function GezilerimEkrani() {
                             eylemler={eylemler(sy, true)}
                             onAc={() => ac(sy.id)}
                             onUzunBas={() => secim.baslat(sy.id)}
+                            odakRef={odakRef(sy.id)}
                             eylem={eylem}
                           />
                         );

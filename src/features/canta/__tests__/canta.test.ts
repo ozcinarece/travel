@@ -12,6 +12,7 @@ import {
   adaGoreTekil,
   cantaKisileri,
   cantamiEtkiler,
+  ayirtEdilenOrtakIdleri,
   ortagiEtkiler,
   ortakBolumleri,
   ortakOzeti,
@@ -301,5 +302,29 @@ describe('#826 KK4 Realtime: ortak listeyi etkileyen olay', () => {
     expect(ortagiEtkiler({ eventType: 'DELETE', old: {} }, ['o1'])).toBe(true);
     expect(ortagiEtkiler({ eventType: 'INSERT', old: {} }, ['o1'])).toBe(true);
     expect(ortagiEtkiler({ eventType: 'UPDATE', old: { id: 'x9' } }, ['o1'])).toBe(true);
+  });
+});
+
+describe('#834 KK4 silmede ortak sayı: sayı listeden yeniyse kimlikle ayırt edilmez', () => {
+  const liste = (ek: Partial<{ isInvalidated: boolean; fetchStatus: string; dataUpdatedAt: number }> = {}) => ({ data: [{ id: 'o1' }], isInvalidated: false, fetchStatus: 'idle', dataUpdatedAt: 100, ...ek });
+  const sayi = (ek: Partial<{ isInvalidated: boolean; fetchStatus: string; dataUpdatedAt: number }> = {}) => ({ isInvalidated: false, fetchStatus: 'idle', dataUpdatedAt: 100, ...ek });
+  it('liste taze ve sayı ondan eski ya da aynı yaşta: kimlikler verilir (başka gezinin silmesi yenilemez)', () => {
+    expect(ayirtEdilenOrtakIdleri(liste(), sayi({ dataUpdatedAt: 90 }))).toEqual(['o1']);
+    expect(ayirtEdilenOrtakIdleri(liste(), sayi())).toEqual(['o1']);
+    expect(ayirtEdilenOrtakIdleri(liste(), undefined)).toEqual(['o1']);
+    // Birlikte yenilemede sayı birkaç ms sonra gelir: daha yeni sayılmaz.
+    expect(ayirtEdilenOrtakIdleri(liste(), sayi({ dataUpdatedAt: 140 }))).toEqual(['o1']);
+  });
+  it('kaçırılmış eklemeden sonra sayı listeden yeni: silinen madde listede yok ama sayıda; her silme yeniler', () => {
+    const idler = ayirtEdilenOrtakIdleri(liste(), sayi({ dataUpdatedAt: 5000 }));
+    expect(idler).toBeUndefined();
+    expect(ortagiEtkiler({ eventType: 'DELETE', old: { id: 'o-yeni' } }, idler)).toBe(true);
+  });
+  it('liste ya da sayı geçersiz veya yükleniyorsa ayırt edilmez', () => {
+    expect(ayirtEdilenOrtakIdleri(liste({ isInvalidated: true }), sayi())).toBeUndefined();
+    expect(ayirtEdilenOrtakIdleri(liste({ fetchStatus: 'fetching' }), sayi())).toBeUndefined();
+    expect(ayirtEdilenOrtakIdleri(liste(), sayi({ isInvalidated: true }))).toBeUndefined();
+    expect(ayirtEdilenOrtakIdleri(liste(), sayi({ fetchStatus: 'fetching' }))).toBeUndefined();
+    expect(ayirtEdilenOrtakIdleri(undefined, sayi())).toBeUndefined();
   });
 });

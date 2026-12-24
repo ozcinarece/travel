@@ -1,4 +1,4 @@
-// #907 (KK1, KK4): tek harita çekirdeği. Sekiz harita ekranı haritayı bununla çizer; ekran yalnız hangi katmanları açacağını
+// #907 (KK1, KK4): tek harita çekirdeği. Yedi harita ekranı haritayı bununla çizer; ekran yalnız hangi katmanları açacağını
 // (gün durakları, diğer günler, otel, konum, öneriler, gün çizgisi, konum çizgisi) ve kadrajı seçer. Katmanların içeriği
 // `cekirdek/` üreticilerinden gelir (pin türleri, gün rengi, rota çizgisi kuralı, kamera). Platform haritası (`Harita.native` /
 // `Harita.web`) aynı kalır: pin görünümü, seçili durum, kümeleme yokluğu ve kamera geçişleri orada.

@@ -11,6 +11,7 @@ import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import { anaV5 } from '@/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/icerik/ilOnerileri', () => ({ useIlFotolari: () => ({ data: {} }) }));
 let mockGenislik = 390;
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -94,5 +95,41 @@ describe('#445 alt çubuk taşma hali', () => {
     const gunler = [{ id: 'g1', index: 1 }, { id: 'g2', index: 2 }] as unknown as Gun[];
     const plan = planiHesapla({ mekanlar, gunler, duraklar: [] as Durak[] });
     expect(plan.atanmamis.length).toBe(1);
+  });
+});
+
+// #635 KK1 · KK3: öncelik yüklenirken (`sigmayan` undefined) çubuk "dolu" ya da "sığmıyor" demez; sayı gelince bugünkü hal.
+describe('#635 yüklenirken doluluk metni yok', () => {
+  it('KK1: eski çubuk: yalnız "N yer"; doluluk, taşma metni ve çubuk etiketi yok; sayı gelince taşma hali', () => {
+    mockGenislik = 390;
+    const r = render(cubuk({ gun: 2, dolu: 2.6, cubuklar: [1, 0.6] }));
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetYer', { n: 9 }))).toBeTruthy();
+    expect(r.queryByText(t('sihirbaz.onerilenler.ozetDolulukTam', { gun: 2 }))).toBeNull();
+    expect(r.queryByText(/gün doldu/)).toBeNull();
+    expect(r.queryByText(/sığmıyor/)).toBeNull();
+    expect(r.queryByText(/ sa$/)).toBeNull();
+    expect(r.getByTestId('gun-cubuklari', { includeHiddenElements: true }).props.accessibilityLabel).toBeUndefined();
+    expect(r.queryByTestId('tasma-parcasi')).toBeNull();
+    r.rerender(cubuk({ gun: 2, dolu: 2.6, cubuklar: [1, 0.6], sigmayan: 3 }));
+    expect(r.getByText('3 yer sığmıyor')).toBeTruthy();
+    expect(r.getByTestId('gun-cubuklari').props.accessibilityLabel).toBe('2 gün doldu, 3 yer sığmıyor');
+  });
+
+  it('KK1: v24 çubuğu: yüklenirken yalnız "N yer"; sayı 0 gelince "G gün dolu"', () => {
+    const v24 = (sigmayan?: number) => (
+      <PlanCubugu ozet={{ mekan: 4, bolge: 1, saat: 16 }} doluluk={{ gun: 2, dolu: 2, saat: 16, cubuklar: [1, 1], sigmayan }} v24={{ secilenler: [{ id: 'p1', tip: null }] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />
+    );
+    const r = render(v24(undefined));
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetYer', { n: 4 }))).toBeTruthy();
+    expect(r.queryByText(t('sihirbaz.onerilenler.ozetDolulukTam', { gun: 2 }))).toBeNull();
+    // Satırın yeri tutulur (sayı gelince "N yer" kaymaz), ekran okuyucuya gizli.
+    expect(r.getByTestId('doluluk-yer-tutucu', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    r.rerender(v24(0));
+    expect(r.queryByTestId('doluluk-yer-tutucu', { includeHiddenElements: true })).toBeNull();
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetDolulukTam', { gun: 2 }))).toBeTruthy();
+  });
+
+  it('KK2: il listesi metni dağıtım kuralını söyler', () => {
+    expect(t('sihirbaz.onerilenler.altIl', { il: 'Bolu' })).toBe('Bolu · seçtiklerini oylara ve yakınlığa göre günlere biz dağıtalım.');
   });
 });

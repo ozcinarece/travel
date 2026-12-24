@@ -181,18 +181,73 @@ export function secimGecti(once, sonra, hedef, eski) {
 /** Uygulamanın hata sınırı (`HataSiniri.tsx`) konsola `hata-siniri` önekiyle yazar (`hataBildir`). */
 export const HATA_SINIRI_ONEKI = 'hata-siniri';
 
+/** #1078 KK1: bölüm hata sınırı (`src/components/ui/BolumSiniri.tsx` `componentDidCatch`) konsola `bolum: <ad>` diye yazar. */
+export const BOLUM_SINIRI_DESENI = /^bolum: /;
+
 /**
  * #1070 KK2: "tamam" biten bir adım, sayfa hata sınırına düştüyse hata sayılır. Koşu 7'de Plan › 1. gün ekranda
  * "Bir şeyler ters gitti" iken adım tamam yazılmıştı. Kanıt: adım sırasında konsolda `hata-siniri` satırı ya da sayfada
  * hata sınırının başlığı (`genel.hataBaslik`). Hata yoksa null; varsa adımın hata metni.
+ * #1078 KK1: bölüm sınırı da hata: konsolda `bolum:` önekli satır ya da sayfada bölüm kartının metni (`genel.bolumHata`).
+ * Sayfanın geri kalanı çalışsa da adımın baktığı bölüm açılmamıştır.
  * @param {readonly string[]} konsol adım sırasındaki konsol hataları
  * @param {boolean} baslikGorunur sayfada hata sınırı başlığı görünüyor mu
+ * @param {boolean} [bolumGorunur] sayfada bölüm hata kartının metni görünüyor mu
  * @returns {string | null}
  */
-export function hataSiniriHatasi(konsol, baslikGorunur) {
+export function hataSiniriHatasi(konsol, baslikGorunur, bolumGorunur = false) {
   const satir = konsol.find((k) => k.includes(HATA_SINIRI_ONEKI));
   if (satir) return `hata sınırı: ${satir.split('\n')[0].slice(0, 200)}`;
-  return baslikGorunur ? 'hata sınırı: sayfada hata başlığı (genel.hataBaslik)' : null;
+  if (baslikGorunur) return 'hata sınırı: sayfada hata başlığı (genel.hataBaslik)';
+  const bolum = konsol.find((k) => BOLUM_SINIRI_DESENI.test(k));
+  if (bolum) return `bölüm sınırı: ${bolum.split('\n')[0].slice(0, 200)}`;
+  return bolumGorunur ? 'bölüm sınırı: sayfada bölüm hata kartı (genel.bolumHata)' : null;
+}
+
+/** #1078 KK2: adım sonunda ağ en az bu kadar süre boş kalınca biter (eski sabit bekleme 150 ms idi; alt sınır aynı). */
+export const AG_SESSIZ_MS = 150;
+/** #1078 KK2: ağ boşalmasa da (harita karoları, açık kalan istek) adım sonu beklemesi en çok bu kadar sürer. */
+export const ADIM_SONU_SINIRI_MS = 1000;
+
+/**
+ * #1078 KK2: yanıtı gelmemiş istekler. Playwright `request` → `requestfinished` | `requestfailed` (yönlendirmede eski istek
+ * biter, yenisi `request` olur). Kapanan sayfanın açık istekleri için bitiş olayı gelmeyebilir: sayfa kapanınca onunkiler düşer,
+ * yoksa sonraki her adım 1 sn'yi doldururdu. Sayı değil küme: eşsiz bitiş olayı gerçek bir bekleyeni silmez.
+ * @returns {{ dinle: (page: { on: Function }) => void; bekleyen: () => number }}
+ */
+export function istekSayaci() {
+  /** @type {Map<unknown, Set<unknown>>} sayfa → açık istekleri */
+  const sayfalar = new Map();
+  return {
+    dinle(page) {
+      const acik = new Set();
+      sayfalar.set(page, acik);
+      page.on('request', (r) => acik.add(r));
+      page.on('requestfinished', (r) => acik.delete(r));
+      page.on('requestfailed', (r) => acik.delete(r));
+      page.on('close', () => sayfalar.delete(page));
+    },
+    bekleyen: () => [...sayfalar.values()].reduce((n, s) => n + s.size, 0),
+  };
+}
+
+/**
+ * #1078 KK2: adımın sonunda, geç gelen hata (yanıtı sonra gelen istek) sonraki adıma yazılmasın diye ağ boşalana dek
+ * beklenir: bekleyen istek sayısı `sessiz` ms boyunca 0 kalınca biter; olmazsa `sinir` ms'de biter (adım düşmez).
+ * @param {{ bekleyen: () => number; bekle: (ms: number) => Promise<unknown>; simdi?: () => number; sessiz?: number; sinir?: number; adim?: number }} o
+ * @returns {Promise<{ bosaldi: boolean; ms: number }>}
+ */
+export async function agBosalinca({ bekleyen, bekle, simdi = Date.now, sessiz = AG_SESSIZ_MS, sinir = ADIM_SONU_SINIRI_MS, adim = 25 }) {
+  const bas = simdi();
+  let bosBas = null;
+  for (;;) {
+    const an = simdi();
+    if (bekleyen() > 0) bosBas = null;
+    else if (bosBas === null) bosBas = an;
+    if (bosBas !== null && an - bosBas >= sessiz) return { bosaldi: true, ms: an - bas };
+    if (an - bas >= sinir) return { bosaldi: false, ms: an - bas };
+    await bekle(Math.min(adim, Math.max(1, sinir - (an - bas))));
+  }
 }
 
 /**

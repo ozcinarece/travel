@@ -273,8 +273,8 @@ describe('#199 önerilen gezi ekranı', () => {
       await bekle();
       expect(screen.getAllByText(/dk okuma/).length).toBeGreaterThan(0);
       expect(screen.queryByTestId(/^bolum-hata/)).toBeNull();
-      // #291 KK5 (Ekran 17): yazar logosu 18×11, kesik çizgi.
-      const logo = screen.UNSAFE_getAllByType(Svg).find((x) => x.props.accessibilityLabel === 'Tripmate');
+      // #291 KK5 (Ekran 17): yazar logosu 18×11, kesik çizgi. #325 KK4: süs, etiketsiz; yazar satırında aranır.
+      const logo = within(screen.getByTestId('gezi-yazar-satiri')).UNSAFE_getByType(Svg);
       expect([logo?.props.width, logo?.props.height]).toEqual([18, 10.8]);
       expect(logo?.findByType(Path).props.strokeDasharray).toBe('7 4.5');
       expect(mockDurum.olaylar).toEqual([expect.objectContaining({ tur: 'gezi_goruntulendi', hedef_id: g.id })]);
@@ -301,13 +301,13 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(await screen.findByText(mockDurum.geziler['eskisehirde-uc-gun'].baslik)).toBeTruthy();
   });
 
-  it('#809 KK2 · KK+1: linkten açılan kapalı gezi "Bu link açılmıyor", doğru sebeple; hata kodu ve "Yeniden dene" yok', async () => {
+  it('#809 KK2 · KK+1: linkten açılan kapalı gezi "Bu link açılmıyor", doğru sebeple; hata kodu ve "Tekrar dene" yok', async () => {
     mockDurum.parametreler = { link: '1', paylasim: '1' };
     ac('yayindan-kalkmis-gezi');
     expect(await screen.findByText(t('paylasim.gecersizBaslik'))).toBeTruthy();
     expect(screen.getByText('Gezi yayından kaldırılmış ya da link hatalı olabilir.')).toBeTruthy();
     expect(screen.queryByText(t('paylasim.gecersizMetin'))).toBeNull();
-    expect(screen.queryByText(t('genel.yenidenDene'))).toBeNull();
+    expect(screen.queryByText(t('genel.tekrarDene'))).toBeNull();
     expect(screen.queryByText(/PGRST116/)).toBeNull();
     fireEvent.press(screen.getByText(t('paylasim.hazirGeziler')));
     expect(router.replace).toHaveBeenCalledWith('/geziler');
@@ -622,6 +622,23 @@ describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', (
     // #850 KK6: aynı ekran oturumunda hata raporu bir kez gider (her "Tekrar dene" yeni olay doğurmaz).
     expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(1);
   }, 15000);
+
+  it('#874 KK3: aynı ekran örneğinde slug değişince ikinci gezinin hatası da hata raporuna bir kez gider', async () => {
+    mockDurum.hataVer = 100;
+    const { rerender } = ac('eskisehirde-uc-gun');
+    expect(await screen.findByText(t('paylasim.agBaslik'))).toBeTruthy();
+    await waitFor(() => expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(1));
+    mockDurum.slug = 'eskisehir-iki-gun';
+    const qc = istemciler[istemciler.length - 1];
+    rerender(
+      <QueryClientProvider client={qc}>
+        <GeziEkrani />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(2));
+    await bekle();
+    expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(2);
+  });
 
   it('KK2 · KK4: rota hata sınırı yalnız genel metin ve "Tekrar dene"; message yok, Sentry\'ye gider, duyurulur', () => {
     const retry = jest.fn(async () => {});

@@ -168,7 +168,7 @@ type Props = {
    * çıkarılmaz (ad eşleşmeli ikiz; eylem etiketinde "çıkar" yok) · `bilgi` — satırın altında bilgi metni. #1376 KK1: `bilgiOlayi`
    * değişince aynı bilgi yeniden duyurulur.
    */
-  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; bilgi?: string | null; bilgiOlayi?: number };
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; pasif?: boolean; bilgi?: string | null; bilgiOlayi?: number };
   onDegistir: (y: HaritaListeYeri) => void;
   /**
    * #1360 KK3: ekran okuyucuya bir kez okunacak kısa durum (ör. konumsuz il satırının adına dokunuştan sonra çözüm sürerken
@@ -214,6 +214,11 @@ type Props = {
    * sayfa kısaya indi). Verilmezse bileşen kendi dinleyicisini kurar.
    */
   geriRef?: { current: (() => boolean) | null };
+  /**
+   * #948 KK1: ekran odakta mı (verilmezse odakta sayılır). Sekmeler arkada kurulu kaldığı için (#79) başka sekmede açılan klavye,
+   * arkadaki bu ekranda kartı kapatmasın ve sayfayı kısaya indirmesin.
+   */
+  ekranOdakta?: boolean;
   /**
    * #909: haritadan ekle — verilirse Google'ın yer ikonları soluk açılır ve dokunulabilir (KK1). Dokunulan yer listede bir satırsa
    * ya da listemizdeyse o pinin yolu (KK4); değilse alt sayfa yer kartına döner. `onEkle` "+ Ekle" (kart kapanır, KK5), `onCikar`
@@ -323,10 +328,23 @@ export function HaritaListe(p: Props) {
   const [googleEylem, setGoogleEylem] = useState<{ id: string; tur: 'ekle' | 'ayrinti' } | null>(null);
   const googleVeri = googleGuncel?.veri ?? (googleId && !googleGuncel?.hata && !googleDokunus ? (oncekiGoogle ?? undefined) : undefined);
 
-  // KK8: klavye açılınca (arama) sayfa kısaya iner.
+  // KK8: klavye açılınca (arama) sayfa kısaya iner. #948 KK1: yalnız ekran odaktayken; kapanış her zaman dinlenir (odaktan çıkarken
+  // açık kalan klavyenin kapanışı kaçmasın).
+  const ekranOdakta = p.ekranOdakta !== false;
+  const ekranOdaktaRef = useRef(ekranOdakta);
+  useLayoutEffect(() => {
+    ekranOdaktaRef.current = ekranOdakta;
+    // Arkadayken açılan klavye ekrana dönünce hâlâ açıksa (Android) durum eşitlenir: kabın klavyeli ölçüsü sayfa yüksekliğine
+    // yazılmaz. Kart ve sayfa yüksekliği olduğu gibi kalır (kullanıcı bu ekranda aramaya başlamadı).
+    if (ekranOdakta && !klavyeRef.current && Platform.OS !== 'web' && Keyboard.isVisible()) {
+      klavyeRef.current = true;
+      setKlavye(true);
+    }
+  }, [ekranOdakta]);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
     const ac = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      if (!ekranOdaktaRef.current) return;
       klavyeRef.current = true;
       setKlavye(true);
       setHal(klavyeAcilincaHal);
@@ -857,6 +875,7 @@ export function HaritaListe(p: Props) {
           hataEylemi={d?.hataEylemi ?? 'ekle'}
           tekrarsiz={d?.tekrarsiz ?? false}
           cikarilamaz={d?.cikarilamaz ?? false}
+          pasif={d?.pasif ?? false}
           bilgi={d?.bilgi ?? null}
           bilgiOlayi={d?.bilgiOlayi}
           vurgulu={vurgu === item.place_id}
@@ -1079,7 +1098,18 @@ export function HaritaListe(p: Props) {
   const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
   const ustunde = useMemo(() => (klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izinYok} yukleniyor={konumYukleniyor} />), [klavye, konumumaGit, izinYok, konumYukleniyor]);
   const { yukleniyor, listeAltPay } = p;
-  const bosOgesi = useMemo(() => (yukleniyor ? <ActivityIndicator color={renk.ana} style={s.cark} /> : <Text style={s.bos}>{bos}</Text>), [yukleniyor, bos]);
+  // #883 KK3: yükleme göstergesi ekran okuyucuda adıyla; boş metin (sebebiyle) gelince duyurulur.
+  const bosOgesi = useMemo(
+    () =>
+      yukleniyor ? (
+        <ActivityIndicator testID="v24-liste-yukleniyor" color={renk.ana} style={s.cark} accessible accessibilityLabel={t('genel.yukleniyor')} />
+      ) : (
+        <Text testID="v24-liste-bos" style={s.bos} accessibilityLiveRegion="polite">
+          {bos}
+        </Text>
+      ),
+    [yukleniyor, bos],
+  );
 
   // Ekleme sürerken çarklı satırlar (kimlik dizisi metniyle: aynı küme aynı nesne, bölüm yeniden çizilmez).
   const digerMesgulAnahtar = digerSatirlari_.filter((y) => p.haritadan?.mesgul?.(y.place_id)).map((y) => y.place_id).join('|');
@@ -1105,6 +1135,11 @@ export function HaritaListe(p: Props) {
   // tamda kaydırma eşiği (ayraç − görünen yükseklik) listenin kaydırma olayında denetlenir.
   const gorunenH = Math.max(0, yukseklik[hal] - kisaH);
   const digerEsik = digerAnahtar ? digerEsigi({ istendi: digerIstendi, hal, kartAcik: kartAcik || googleKartAcik, ayracY, gorunenH }) : null;
+  // #883 KK3: iOS canlı bölgeyi okumaz; sebepli boş metin (`bosMetni`) liste boşken çıkınca bir kez duyurulur.
+  const sebepliBos = !yukleniyor && satirlar.length === 0 ? (p.bosMetni ?? null) : null;
+  useEffect(() => {
+    if (sebepliBos && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sebepliBos);
+  }, [sebepliBos]);
   const govde = useCallback(
     ({ kaydirilabilir, kaydirma, jest }: { kaydirilabilir: boolean; kaydirma: SharedValue<number>; jest: NativeGesture }) => (
       <V33Listesi
@@ -1882,6 +1917,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   hataEylemi = 'ekle',
   tekrarsiz = false,
   cikarilamaz = false,
+  pasif = false,
   bilgi = null,
   bilgiOlayi,
   vurgulu,
@@ -1904,6 +1940,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
   tekrarsiz?: boolean;
   /** #915 KK1: listede ama buradan çıkarılmaz (ad eşleşmeli ikiz); eylem etiketinde "çıkar" yok. */
   cikarilamaz?: boolean;
+  /** #874 KK2: ✓'e dokunmak bir şey yapmaz (seçili günde zaten olan yer); düğme ekran okuyucuda devre dışı, "ekle" eylemi yok. */
+  pasif?: boolean;
   /** #915 KK1: satırın altında bilgi metni (#388 `EklemeDurumSatiri` bilgi hali). */
   bilgi?: string | null;
   /** #1376 KK1: değişince bilgi yeniden duyurulur (aynı ikiz satıra her dokunuş). */
@@ -1918,7 +1956,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const onPress = () => onPressYer(yer);
   const onAc = () => onAcYer(yer);
   const onDegistir = () => onDegistirYer(yer);
-  const ekle = { listede, mesgul, bekliyor, onPress: onDegistir };
+  const ekle = { listede, mesgul, bekliyor, pasif: listede && pasif, onPress: onDegistir };
   const gorunum = v40Gorunumu(yer.kategori, yer.primary_type);
   // #1360 KK2: "Tekrar dene" düşen eylemi yineler — panel açma düştüyse paneli yeniden açar, ekleme düştüyse yeniden ekler.
   const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
@@ -1930,7 +1968,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
     // #1366 KK3: panel açma düştüyse ekran okuyucu eylemi de görünen "Tekrar dene" ile aynı işi söyler.
     { name: 'ac', label: hata && hataEylemi === 'ac' ? t('kesfet.v24.adAcTekrar', { ad: yer.ad }) : t('kesfet.v24.adAc', { ad: yer.ad }) },
     // #1376 KK2: çıkarılamayan ikizde bir şey yapmayan eylem sunulmaz (✓ etiketi "{ad} listende." bilgiyi verir).
-    ...(ekle.mesgul || (listede && cikarilamaz) ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
+    ...(ekle.mesgul || (listede && cikarilamaz) || ekle.pasif ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();

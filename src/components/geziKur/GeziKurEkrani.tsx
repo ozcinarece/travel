@@ -59,9 +59,10 @@ import { ArkadasRotaKarti, kurRenk, type Kapak } from './RotaKarti';
 export type KendiRotaGirisi = { sehirId: string } | { secim: SehirSecimi; /** #1572: il satırından geldiyse ilin slug'ı (tanıtım sayfası). */ il?: string } | { metin: string } | null;
 
 type Props = {
-  /** KK1 · KK-ek2: ana sayfa aramasından ya da profilden gelen rehberli şehir (kutu dolu açılır). */
+  /** KK1 · KK-ek2: Profil'den gelen rehberli şehir (kutu dolu açılır; #768 KK4: ana sayfa araması kalktı). */
   sehirId?: string;
-  /** KK1: ana sayfa metin aramasından gelen metin (kutu bu metinle dolu açılır). */
+  /** Kutu bu metinle dolu açılır. #768 KK4: ana sayfa metin araması kalktı; bugün `metin` yalnız Profil'den `il` ile gelir ve
+   * sihirbaza gider, yani bu alanı dolduran bir URL girişi yok (ileride bir giriş için duruyor). */
   ilkMetin?: string;
   /** KK-ek1: yol arkadaşı olarak seçili gelecek kişi. */
   arkadas?: string;
@@ -343,7 +344,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
               // KK2: ana sayfanın yer tutucusu Kur'unkine yumuşak geçer (ekran okuyucuya görünmez). #1039 KK2: iki yazı aynı satırda
               // buluşur; mutlak konumlu yazı web'de kutunun üstüne yapışıp "Hangi şehir?"in üstünde ikinci satır gibi duruyordu, bu
               // yüzden kutuyu dolduran sarmalın ortasında.
-              <Animated.View aria-hidden pointerEvents="none" style={[s.eskiYerTutucuAlani, acilis.eskiYerTutucuSaydam]} testID="kur-eski-yer-tutucu">
+              <Animated.View aria-hidden style={[s.eskiYerTutucuAlani, acilis.eskiYerTutucuSaydam]} testID="kur-eski-yer-tutucu">
                 <Animated.Text numberOfLines={1} style={[s.girdi, s.eskiYerTutucu, acilis.eskiYerTutucuStil]}>
                   {t('anasayfa.v9.ara')}
                 </Animated.Text>
@@ -519,7 +520,8 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
       zIndex: 1,
       opacity: kutuSaydam.value,
       left: g > 0 ? solFark.value : 0,
-      // Bitince (ya da kesilince) 'auto': kaldırılan stil Reanimated'de silinmez, sabit genişlik kalmasın.
+      // Bitince 'auto' (`kurGenislik` yalnız `bitti === true` olunca 0'a döner; #948 KK5): kaldırılan stil Reanimated'de silinmez,
+      // sabit genişlik kalmasın. Kesilen animasyonda (bitti false) genişlik bir sonraki açılışın ölçüsüne kadar sabit kalır.
       width: g > 0 ? g - solFark.value - sagFark.value : 'auto',
       transform: [{ translateY: kutuKayma.value }],
     };
@@ -555,7 +557,8 @@ const s = StyleSheet.create({
   girdiAlani: { flex: 1, height: '100%', justifyContent: 'center' },
   girdiSarmal: { flex: 1 },
   // #901 KK3: ana sayfadaki kutu yazısıyla aynı (16/700, ana metin rengi); Kur'un yer tutucusuna solar.
-  eskiYerTutucuAlani: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center' },
+  // #896 KK4: `pointerEvents` prop'u web'de kullanımdan kalktı (uyarı); stilde.
+  eskiYerTutucuAlani: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', pointerEvents: 'none' },
   eskiYerTutucu: { flex: 0, height: undefined, fontFamily: yazi.kalin, fontSize: 16, color: kurRenk.metin },
   temizle: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9', alignItems: 'center', justifyContent: 'center' },
   bolumBaslik: { fontFamily: yazi.ekstra, fontSize: 19, color: kurRenk.metin },

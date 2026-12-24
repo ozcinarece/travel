@@ -8,7 +8,7 @@
 // başka ekran yok).
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { gunCizgisi } from '@/components/harita/cekirdek/cizgiler';
@@ -172,8 +172,10 @@ export function AliciGovdesi({ kapakKimligi, o, canliAd, haritaIzni, onAl, alMes
 
       <View style={[s.alt, { paddingBottom: Math.max(kenar.bottom, 12) + 18 }]} onLayout={(e) => setAltH(e.nativeEvent.layout.height)}>
         {alHata ? (
-          <View style={s.hataKutu}>
-            <Text style={s.hataMetin} accessibilityLiveRegion="polite">
+          // #759 KK3: hata kutusu uyarı olarak okunur (PaylasimCekmecesi'ndeki kutu gibi).
+          // Web'de `alert` zaten canlı bölge; iç metin yalnız Android'de canlı bölge (iki kez okunmasın).
+          <View style={s.hataKutu} accessibilityRole="alert" testID="alici-al-hata">
+            <Text style={s.hataMetin} accessibilityLiveRegion={Platform.OS === 'web' ? undefined : 'polite'}>
               {t('paylasim.alHata')}
             </Text>
           </View>

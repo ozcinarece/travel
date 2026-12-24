@@ -94,7 +94,7 @@ describe('#602 Profil v12 küçükleri', () => {
     mockOzet = ozet({ istek: [] });
     const e = ciz();
     await waitFor(() => expect(e.getByTestId('istek-ekle-cip')).toBeTruthy());
-    expect(e.getAllByText('+ Ekle')).toHaveLength(1);
+    expect(e.getAllByText('Ekle')).toHaveLength(1);
     fireEvent.press(e.getByTestId('istek-ekle-cip'));
     await waitFor(() => expect(e.getByText('İl ara')).toBeTruthy());
   });
@@ -104,7 +104,7 @@ describe('#602 Profil v12 küçükleri', () => {
     const e = ciz();
     await waitFor(() => expect(e.getByTestId('istek-36')).toBeTruthy());
     expect(e.getAllByTestId(/^istek-/).map((c) => c.props.testID)).toEqual(['istek-36', 'istek-ekle-cip']);
-    expect(e.getAllByText('+ Ekle')).toHaveLength(1);
+    expect(e.getAllByText('Ekle')).toHaveLength(1);
     expect(e.getByTestId('istek-ekle-cip')).toHaveStyle({ borderStyle: 'dashed' });
   });
 

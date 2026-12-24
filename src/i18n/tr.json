@@ -2,14 +2,16 @@
   "marka": {
     "ad": "Tripmate"
   },
+  "avatar": {
+    "dahaKisi": "{n} kişi daha"
+  },
   "genel": {
     "geri": "Geri",
     "vazgec": "Vazgeç",
     "yukleniyor": "Yükleniyor…",
     "hataBaslik": "Bir şeyler ters gitti",
-    "hataMetin": "Beklenmedik bir hata oldu. Yeniden deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.",
+    "hataMetin": "Beklenmedik bir hata oldu. Tekrar deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.",
     "hataMetinWeb": "Sayfayı yenileyip tekrar dene.",
-    "yenidenDene": "Yeniden dene",
     "tekrarDene": "Tekrar dene",
     "bolumHata": "Bu bölüm şu an açılamadı; sayfanın geri kalanı çalışıyor."
   },
@@ -124,6 +126,8 @@
   },
   "gezilerimV17": {
     "secildi": "{n} seçildi",
+    "duyuru": "{sonuc}. {n} seçildi",
+    "duyuruCumle": "{sonuc} {n} seçildi",
     "cik": "Seçimden çık",
     "tumunuSec": "Tümünü seç",
     "secimiKaldir": "Seçimi kaldır",
@@ -231,7 +235,8 @@
     "gorunurluk": {
       "friends": "Arkadaşlar",
       "me": "Yalnız ben",
-      "etiket": "Haritanı kimler görsün: {secim}"
+      "etiket": "Haritanı kimler görsün: {secim}",
+      "ipucu": "Değiştirmek için dokun"
     },
     "suzgec": {
       "etiket": "Haritada göster",
@@ -243,7 +248,7 @@
     "istek": {
       "baslik": "Gitmek istediği yerler",
       "baslikKendi": "Gitmek istediğin yerler",
-      "ekle": "+ Ekle",
+      "ekle": "Ekle",
       "ekleEtiket": "Gitmek istediğin il ekle",
       "ikinizDe": "İKİNİZ DE",
       "cipEtiket": "{il}, gezi planla",
@@ -311,7 +316,7 @@
     "sahipYok": "Sahibi olduğun seyahat yok.",
     "devir": "Sahipliği {ad} alır",
     "silinir": "Silinir (başka üye yok)",
-    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar, notlar, mesajlar ve harcamalar planlarda kalır. Paylaştığın linkler kapanır.",
+    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar, notlar, mesajlar ve harcamalar planlarda kalır. Paylaştığın gezi linkleri kapanır.",
     "onayBaslik": "Hesabın silinsin mi?",
     "onayMetin": "Bu işlem geri alınamaz.",
     "onayla": "Sil",
@@ -424,7 +429,8 @@
       },
       "geziyeGit": "Geziye git",
       "kapat": "Kapat",
-      "linkiPaylas": "Linki de paylaş"
+      "linkiPaylas": "Linki de paylaş",
+      "linkHatasi": "Link hazırlanamadı. Tekrar denemek için Linki de paylaş'a dokun."
     }
   },
   "harita": {
@@ -512,7 +518,7 @@
     "listeBaslik": "Gezilecek yerler",
     "filtreSehir": "Şehir",
     "bos": "Bu şehirde yer yok",
-    "gunlukSinir": "Bugünlük arama sınırına ulaştın, yarın yeniden dene."
+    "gunlukSinir": "Bugünlük arama sınırına ulaştın, yarın tekrar dene."
   },
   "kaydettiklerim": {
     "baslik": "Kaydettiklerim",
@@ -898,8 +904,8 @@
     "yuruyusHata": "Yürüyüş süreleri alınamadı; tahmini gösteriliyor.",
     "yolCizgisiHata": "Yol çizgisi alınamadı; tahmini gösteriliyor.",
     "yuruyusYolHata": "Süreler ve yol çizgisi alınamadı; tahmini gösteriliyor.",
-    "yuruyusYolSinir": "Bugünlük sınıra ulaştın; süreler ve yol tahmini, yarın yeniden dene.",
-    "yuruyusSinir": "Bugünlük sınıra ulaştın; süreler tahmini, yarın yeniden dene.",
+    "yuruyusYolSinir": "Bugünlük sınıra ulaştın; süreler ve yol tahmini, yarın tekrar dene.",
+    "yuruyusSinir": "Bugünlük sınıra ulaştın; süreler tahmini, yarın tekrar dene.",
     "cubuk": {
       "yuruyus": "{ad}'a {n} dk",
       "gec": "{n} dk geç",
@@ -918,6 +924,7 @@
     "gezidenEklendi": "{durak} durak eklendi · {mekan} mekan listende",
     "gezidenEklendiListe": "{mekan} mekan listene eklendi",
     "konumIzni": "Konum izni kapalı. Vardığın duraklar kendiliğinden işaretlenmiyor.",
+    "konumIzniSorulmadi": "Vardığın duraklar kendiliğinden işaretlensin",
     "diger": "Diğer",
     "haritadaGor": "Haritada gör",
     "paneliAc": "Çizelgeyi aç",
@@ -1017,6 +1024,8 @@
     "gunIlerleme": "{n}. gün · {x} / {y} gezildi",
     "gunEtiket": "{n}. gün, {y} duraktan {x} gezildi",
     "gunEtiketHicbiri": "{n}. gün, {y} duraktan hiçbiri gezilmedi",
+    "gunEtiketHepsi": "{n}. gün, {y} durağın hepsi gezildi",
+    "gunEtiketTek": "{n}. gün, tek durak gezildi",
     "gunEtiketBos": "{n}. gün",
     "konumum": "Konumum",
     "konumumIzinIpucu": "Konum izni gerekir",
@@ -1059,6 +1068,7 @@
   "sihirbaz": {
     "geri": "Geri",
     "tekrarKaynakHata": "Gezi bilgileri alınamadı. Bağlantını kontrol edip tekrar dene.",
+    "tekrarKaynakYukleniyor": "Gezi bilgileri yükleniyor",
     "devam": "Devam",
     "adim": "{n}. adım",
     "nereye": {
@@ -1140,6 +1150,7 @@
       "gizliNot": "Listende {n} mekan var · zaten eklediklerin burada gösterilmez",
       "haritayaGec": "Haritaya geç",
       "bos": "Bu kategoride öneri bulunamadı",
+      "konumYok": "Bu seyahatin konumu olmadığı için öneri gösteremiyoruz. Haritadan yer ekleyerek devam edebilirsin.",
       "hata": "Öneriler alınamadı. Haritadan devam edebilirsin.",
       "ekleHata": "Eklenemedi. Tekrar dene.",
       "acHata": "Açılamadı. Tekrar dene.",
@@ -1151,7 +1162,7 @@
       "planiKur": "Planı kur",
       "planHata": "Plan kurulamadı. Tekrar dene.",
       "kmUzak": "{ad} · {km} km",
-      "altIl": "{il} · seçtiklerini günlere biz dağıtalım.",
+      "altIl": "{il} · seçtiklerini oylara ve yakınlığa göre günlere biz dağıtalım.",
       "ozetYer": "{n} yer",
       "ozetSaat": "{dolu} / {toplam} sa",
       "ozetDolulukTam": "{gun} gün dolu",
@@ -1722,6 +1733,8 @@
       "cagiriyor": "{ad} seni {sehire} çağırıyor",
       "cagiriyorSehirsiz": "{ad} seni çağırıyor",
       "bosGunler": "{gunler} günü birlikte dolduralım",
+      "gunAyiraci": ", ",
+      "gunBaglaci": " ve ",
       "gorecek": "Arkadaşların bu kartı görecek",
       "gonder": "Davetiyeyi gönder",
       "planaGec": "Plana geç",
@@ -1890,6 +1903,7 @@
       "nedenTutar": "Tutarı yaz",
       "nedenKur": "{para} kurunu yaz",
       "nedenKisi": "Bölüşecek en az bir kişi seç",
+      "nedenPay": "En az bir kişinin payı 0'dan büyük olsun",
       "fis": "Fiş",
       "fisEkle": "Fiş fotoğrafı ekle",
       "fisDegistir": "Fişi değiştir",
@@ -1937,6 +1951,7 @@
       "paylas": "Paylaş",
       "paylasEtiket": "{sahibi} IBAN'ını paylaş",
       "eklemedi": "{ad} IBAN eklemedi",
+      "ayrilanGorunmuyor": "Ayrılan üyenin IBAN'ı görünmüyor",
       "iste": "Sohbette iste",
       "isteEtiket": "{sahibi} IBAN'ını sohbette iste",
       "isteMetin": "{ad}, sana {tutar} göndereceğim. IBAN'ını atar mısın?"
@@ -1970,6 +1985,8 @@
     "okundu": "okundu",
     "silindi": "Bu mesaj silindi",
     "uzunBas": "Uzun basınca mesajı silebilirsin",
+    "ipucuBirlesik": "{ipucu}. {uzun}",
+    "sen": "Sen",
     "mesajiSil": "Mesajı sil",
     "konumlar": "Gezidekiler ve konumlar",
     "yaz": "Mesaj yaz…",
@@ -2170,6 +2187,7 @@
     "otelEkledi": "bir otel ekledi",
     "otelKaldirdi": "bir oteli kaldırdı",
     "otelDegistirdi": "bir oteli değiştirdi",
+    "birUye": "Bir üye",
     "uyeKatildi": "katıldı",
     "uyeAyrildi": "ayrıldı",
     "uyelikDegisti": "üyeliği değişti",
@@ -2215,8 +2233,8 @@
     "arkadasSoru": "Birlikte planlamak mı istiyorsun?",
     "arkadasEkle": "Arkadaş ekle ›",
     "mesaj": "{baslik} · {ozet}\n{link}",
-    "hata": "Link şu an oluşturulamadı. Biraz sonra yeniden dene.",
-    "kapatHata": "Paylaşım kapatılamadı, link hâlâ açık. Biraz sonra yeniden dene.",
+    "hata": "Link şu an oluşturulamadı. Biraz sonra tekrar dene.",
+    "kapatHata": "Paylaşım kapatılamadı, link hâlâ açık. Biraz sonra tekrar dene.",
     "okumaHata": "Paylaşım durumu alınamadı.",
     "tekrarDene": "Tekrar dene",
     "logoEtiket": "Tripmate ana sayfa",
@@ -2231,14 +2249,14 @@
     "girisNot": "Giriş yapınca bu geziye geri dönersin",
     "girisNotAdlar": "Giriş yapınca durakların adlarını görür, bu geziye dönersin",
     "seyahatimeAl": "Seyahatime al",
-    "alHata": "Seyahat kurulamadı. Biraz sonra yeniden dene.",
+    "alHata": "Seyahat kurulamadı. Biraz sonra tekrar dene.",
     "kapaliBaslik": "Bu paylaşım kapatıldı",
     "kapaliMetin": "Linki gönderen kişi paylaşımı kapattı. Geziyi görmek için ondan yeni bir link isteyebilirsin.",
     "gecersizBaslik": "Bu link açılmıyor",
     "gecersizMetin": "Link eksik ya da hatalı olabilir.",
     "hazirGeziler": "Hazır gezilere bak",
     "agBaslik": "Bağlanamadık",
-    "agMetin": "Gezinin bilgileri yüklenemedi. Bağlantın düzelince tekrar dene.",
+    "agMetin": "Gezinin bilgileri yüklenemedi. Birazdan tekrar dene.",
     "og": {
       "baslik": "Tripmate · Paylaşılan gezi",
       "aciklama": "Günleri ve durakları gör, beğenirsen kendi seyahatine al.",
@@ -2336,6 +2354,7 @@
     "oy": "{n} oy",
     "oyYok": "Henüz oy yok",
     "oyVer": "Oy ver",
+    "oyVerEtiket": "Oy ver: {secenek}",
     "oyVerdin": "Oy verdin",
     "oyVerilemedi": "Oy verilemedi. Tekrar dene.",
     "ucusYok": "{sehir} uçuş yok",
@@ -2355,6 +2374,7 @@
     "sohbeteYazildi": "Sohbete yazıldı",
     "sohbeteYazilamadi": "Sohbete yazılamadı. Tekrar dene.",
     "yolYok": "Araba yolu şu an hesaplanamadı",
+    "yolSinir": "Bugünlük yol hesaplama sınırına ulaştın, yarın tekrar dene",
     "yuklenemedi": "Yol seçenekleri yüklenemedi",
     "tekrarDene": "Tekrar dene",
     "sohbetKartiIpucu": "Yol seçeneklerini açar",
@@ -2362,7 +2382,9 @@
       "etiket": "YOL OYLAMASI",
       "oyVerdi": "{n}/{m} kişi oy verdi",
       "bak": "Seçeneklere bak",
-      "erisim": "Nasıl gidelim? {ozet}",
+      "erisim": "{ad}: Nasıl gidelim? {ozet}, {saat}",
+      "erisimOzetsiz": "{ad}: Nasıl gidelim? {saat}",
+      "oylarYuklenemedi": "Oylar yüklenemedi",
       "satirErisim": "{ad} {n} oy"
     },
     "kalkis": {
@@ -2392,6 +2414,7 @@
       "ekle": "Taslağı ekle",
       "eklendi": "Taslak harcamalara eklendi",
       "eklenemedi": "Taslak eklenemedi. Tekrar dene.",
+      "misafir": "Masraf taslağını hesabı olan biri ekler. Hesap açınca sen de ekleyebilirsin.",
       "aciklama": "Yol · {kalkis} → {varis}",
       "kapat": "Kapat"
     }

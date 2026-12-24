@@ -236,6 +236,8 @@ function GeziHazir({
     paylasRef.current = link.paylas;
   });
   const acildi = useRef(false);
+  // #714 KK2: hata satırı yalnız link istendiyse ("+" seçiliydi ya da düğmeye basıldı).
+  const [basildi, setBasildi] = useState(false);
   useEffect(() => {
     if (!otomatikLink || !hazir || acildi.current) return;
     acildi.current = true;
@@ -252,10 +254,13 @@ function GeziHazir({
         onGeziyeGit={onGeziyeGit}
         onKapat={onGeziyeGit}
         onLinkiPaylas={() => {
+          setBasildi(true);
           if (seyahat.data) return void link.paylas();
           if (seyahat.isError) void seyahat.refetch();
         }}
         linkMesgul={!seyahat.data && !seyahat.isError}
+        // #714 KK2: link istendiyse ve seyahat okunamadıysa hata düğmenin altında satır; yeniden basınca yeniden denenir.
+        linkHatasi={(otomatikLink || basildi) && !seyahat.data && seyahat.isError ? t('davet.gonderildi.linkHatasi') : null}
       />
       {link.onayAcik ? <ProfilOnayi acik onKapat={link.onayKapat} onGonder={link.onayla} /> : null}
     </>

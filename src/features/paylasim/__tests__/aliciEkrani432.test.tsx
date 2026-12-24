@@ -212,6 +212,8 @@ describe('#432 2/3b alıcı ekranı', () => {
     render(<PaylasimEkrani />);
     fireEvent.press(screen.getByText(t('paylasim.seyahatimeAl')));
     await waitFor(() => expect(screen.getByText(t('paylasim.alHata'))).toBeTruthy());
+    // #759 KK3: hata kutusu uyarı olarak okunur.
+    expect(screen.getByTestId('alici-al-hata').props.accessibilityRole).toBe('alert');
     mockAl.mockImplementationOnce(async () => {
       throw Object.assign(new Error('kapali'), { code: 'P0002' });
     });

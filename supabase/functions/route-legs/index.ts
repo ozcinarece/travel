@@ -14,7 +14,7 @@
 // bayraklı satırın drive_* sütunlarına yazılır; cevapta bu bacak `polyline: ''` ile döner (yürüme yolu yok; seconds -1 = süre yok).
 // #737 KK3 `yol` işlemi: { trip_id, yol: { kalkis_place_id } } → kalkış şehri ile seyahatin şehri (trips.city_place_id, DB'den)
 // arasındaki araç yolu: { yol: { metre, saniye } | null, onbellek }. Şehir çifti (yönsüz) başına Google'a bir kez gidilir
-// (computeRoutes DRIVE, `rota` sayacında 1 eleman); yalnız metre ve saniye `yol_mesafeleri`ne yazılır (≤ 30 gün).
+// (computeRoutes DRIVE, #759 KK5: ayrı `yol` sayacında 1; kullanıcı başına günde 20); yalnız metre ve saniye `yol_mesafeleri`ne yazılır (≤ 30 gün).
 // #1396 KK1: loglara yalnız etiket + hata kodu / HTTP durumu / hata türü girer (`arkaPlan.ts` gibi); hata metni, Google cevabı,
 // ham hata nesnesi yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -320,7 +320,8 @@ async function yolIslemi(istek: Request, k: Kullanici, tripId: string, kalkis: u
   // yolda istemciye dönmez (Ö2).
   if (tazeMi(eski as YolSatiri | null, Date.now())) return json({ yol: yolCevabi(eski as YolSatiri), onbellek: true });
 
-  const sinir = await sinirKontrol(k, 'rota', 1);
+  // #759 KK5: kalkış istemciden gelen serbest bir şehir; şehir çifti başına ayrı, küçük günlük sınır (`yol`, sinir.ts).
+  const sinir = await sinirKontrol(k, 'yol', 1);
   if (sinir) return sinir;
   try {
     const yol = await sehirlerArasiYol(cift.yer_a, cift.yer_b);

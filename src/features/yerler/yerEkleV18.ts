@@ -6,6 +6,7 @@ import { GUN_DAIRESI_OPAKLIK, kumePini, v18NoktaPini, v24YerPini } from '@/compo
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { okunurSure } from '@/lib/okunur';
 
 // #835: v18 bölge hapları (`bolgeHaplari`) kalktı; v24 bölgeleri `haritaV24.bolgeleriTuret` (KK2).
 
@@ -174,13 +175,8 @@ export function pinErisimEtiketi(p: HaritaPini): string | null {
   return [metin, p.hapAlt ? okunurSure(p.hapAlt) : null, t('harita.secili')].filter(Boolean).join(', ');
 }
 
-/** #908 KK10: ikinci satırdaki "~4 dk" / "~1 sa 10 dk" ekran okuyucuda "yaklaşık 4 dakika" ("~" sesli okunmasın). */
-export function okunurSure(metin: string): string {
-  return metin
-    .replace(/~\s*/g, `${t('harita.yaklasik')} `)
-    .replace(/(\d+) sa\b/g, (_m, n: string) => t('harita.saat', { n }))
-    .replace(/(\d+) dk\b/g, (_m, n: string) => t('harita.dakika', { n }));
-}
+/** #908 KK10 → #725 KK2: `okunurSure` artık `@/lib/okunur`'da (hazır gezi, Plan ve Program bacakları da kullanır). */
+export { okunurSure };
 
 function pinErisimTemel(p: HaritaPini): string | null {
   // #908 KK10: bölge kümesi "Merkez, 8 yer, yakınlaştırmak için dokun" (`erisim` hazır gelir).

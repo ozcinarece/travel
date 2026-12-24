@@ -128,13 +128,22 @@ function ModalIcerigi({ tur, perde, children, onBasla, onBitti }: { tur: ModalTu
  * son dolu değeri tutar (sayfa kapanırken içerik boşalmaz), `acik` modalın `visible`'ı, `anahtar` her yeni açılışta artar
  * (bileşen `key`'i: yeni açılış temiz durumla kurulur).
  */
-export function useKapanisTutucu<T>(deger: T | null | undefined): { son: T | null; acik: boolean; anahtar: number } {
+export function useKapanisTutucu<T>(deger: T | null | undefined, secenek?: { birak?: boolean }): { son: T | null; acik: boolean; anahtar: number } {
   const [durum, setDurum] = useState<{ son: T | null; anahtar: number }>({ son: deger ?? null, anahtar: 0 });
   const [onceki, setOnceki] = useState(deger);
   if (deger !== onceki) {
     setOnceki(deger);
     if (deger != null) setDurum((d) => ({ son: deger, anahtar: onceki == null ? d.anahtar + 1 : d.anahtar }));
   }
+  // #939 öz-inceleme: `birak` → kapanış bitince son değer bırakılır, sayfa çizimden kalkar (gizli sayfanın sorguları ve
+  // odak etkileri sürmez).
+  const birak = !!secenek?.birak;
+  const kapali = deger == null && durum.son != null;
+  useEffect(() => {
+    if (!birak || !kapali) return;
+    const z = setTimeout(() => setDurum((d) => ({ ...d, son: null })), SURE.kapanis + 100);
+    return () => clearTimeout(z);
+  }, [birak, kapali]);
   return { son: deger ?? durum.son, acik: deger != null, anahtar: durum.anahtar };
 }
 

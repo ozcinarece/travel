@@ -3,14 +3,15 @@
 // parçaları `components/seyahatler/SecimModu.tsx`'te. Yetki RLS'de (trips_delete = sahip, members_delete = kendi satırın).
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, BackHandler, Platform, type View } from 'react-native';
 
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { sahipMi } from '@/features/seyahatler/silme';
 import { useSeyahatSil } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
+import { erisimOdagi } from '@/lib/erisimOdagi';
 import { ayrilmaEkli, bulunmaEkli, dahiBaglaci } from '@/lib/ek';
 import { useOturum } from '@/lib/oturum';
 import type { SeyahatOzet } from '@/lib/tipler';
@@ -129,6 +130,16 @@ export function sonucMetni(sonuc: TopluSonuc, g: SilmeGruplari): string {
   return parcalar.join(', ');
 }
 
+/**
+ * #794 KK2 · #840 KK3: hata sonrası tek duyuru: sonuç ve kalan seçim `tr.json`'daki şablonla ("{sonuc}. {n} seçildi").
+ * Hiçbiri işlenemediyse sonuç zaten tam cümledir ("Silinemedi. Tekrar dene."); o zaman araya ikinci nokta konmaz
+ * (`duyuruCumle`). Noktalama koddaki bir regex'le değil, sonucun türünden seçilir.
+ */
+export function hataDuyurusu(sonuc: TopluSonuc, g: SilmeGruplari, kalanSayi: number, metin = sonucMetni(sonuc, g)): string {
+  const hicbiri = sonuc.silinen === 0 && sonuc.ayrilan === 0;
+  return t(hicbiri ? 'gezilerimV17.duyuruCumle' : 'gezilerimV17.duyuru', { sonuc: metin, n: kalanSayi });
+}
+
 /** KK5: seçilenleri sırayla siler ya da ayrılır; biri hata verirse diğerleri sürer. #763 KK2: düşenlerin kimlikleri de döner. */
 export async function topluCalistir(
   g: SilmeGruplari,
@@ -193,8 +204,14 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
   const secilen = donmus ?? canli;
   const acik = secilen.length > 0;
 
-  const kapat = () => {
+  // #840 KK4: ✕, "Seçimi kaldır" ya da Android geri ile moddan çıkınca ekran okuyucu odağı modu açan satıra döner
+  // (`useOdakDonusu`). Silme sonrası kapanışta dönülmez (satır gitmiş olabilir; sonuç bildirimi okunur).
+  const [donusId, setDonusId] = useState<string | null>(null);
+  const donusTamam = useCallback(() => setDonusId(null), []);
+  /** `odakDon: false`: başka ekrana geçerken (Tekrar kur) odak gizlenen sekmedeki karta taşınmaz. */
+  const kapat = (o?: { odakDon?: boolean }) => {
     if (kosuyor.current) return;
+    if (o?.odakDon !== false) setDonusId(ilkId);
     setHam(null);
     setOnayAcik(false);
   };
@@ -209,13 +226,14 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
         if (kosuyor.current) return true;
         if (onayAcik) setOnayAcik(false);
         else {
+          setDonusId(ilkId);
           setHam(null);
           setOnayAcik(false);
         }
         return true;
       });
       return () => abone.remove();
-    }, [acik, onayAcik]),
+    }, [acik, onayAcik, ilkId]),
   );
 
   const gruplar = useMemo(() => silmeGruplari(secilen, benId), [secilen, benId]);
@@ -242,11 +260,14 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
       kalanSecim = sonuc.hataliIdler.length > 0 ? new Set(sonuc.hataliIdler) : null;
       const metin = sonucMetni(sonuc, g);
       onBildirim(metin);
-      // #794 KK2 · KK3: iOS'ta kısmen ya da tamamen düşünce sonuç ve kalan seçim tek duyuruda okunur (Android'de bildirim
-      // `accessibilityLiveRegion` ile okunur). İki ayrı duyuru olsaydı ikincisi birincisini keserdi.
-      if (Platform.OS === 'ios' && sonuc.hataliIdler.length > 0) {
-        const nokta = /[.!?…]$/.test(metin) ? metin : `${metin}.`;
-        AccessibilityInfo.announceForAccessibility(`${nokta} ${t('gezilerimV17.secildi', { n: sonuc.hataliIdler.length })}`);
+      // #794 KK2 · KK3: iOS'ta kısmen ya da tamamen düşünce sonuç ve kalan seçim tek duyuruda okunur. İki ayrı duyuru olsaydı
+      // ikincisi birincisini keserdi. #840 KK5: duyuru kuyruğa alınır; onay katmanının kapanışı onu kesmez.
+      // #840 KK6: Android'de sonuç bildirimi `accessibilityLiveRegion` ile okunur; sayaç artık canlı bölge olmadığı için kalan
+      // seçim ayrıca duyurulur.
+      if (sonuc.hataliIdler.length > 0) {
+        const n = sonuc.hataliIdler.length;
+        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(hataDuyurusu(sonuc, g, n, metin), { queue: true });
+        else if (Platform.OS === 'android') AccessibilityInfo.announceForAccessibility(t('gezilerimV17.secildi', { n }));
       }
     } finally {
       kosuyor.current = false;
@@ -266,6 +287,8 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     baslat: (id: string) => {
       if (kosuyor.current) return;
       setIlkId(id);
+      // Önceki çıkıştan kalan (henüz verilmemiş) odak dönüşü yeni moda taşınmasın.
+      setDonusId(null);
       seciminDegis(() => new Set([id]));
     },
     /** #763 KK1: modu açan gezi (seçim ekranı bu satırı görünür tutar). */
@@ -273,12 +296,17 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     degistir: (id: string) => seciminDegis((s) => secimDegistir(s, id)),
     tumunu: () => {
       if (kosuyor.current) return;
+      // "Seçimi kaldır" modu kapatır: ✕ ile aynı odak dönüşü (#840 KK4).
+      if (tumunuDegistir(kalan(ham), idler) === null) setDonusId(ilkId);
       seciminDegis((s) => tumunuDegistir(s, idler));
       setTopluSurum((n) => n + 1);
     },
     /** #794 KK3: Tümünü seç / Seçimi kaldır her basışta artar; seçim ekranı bununla "N seçildi" duyurur. */
     topluSurum,
     kapat,
+    /** #840 KK4: odağın döneceği satır (mod ✕ / "Seçimi kaldır" / geri ile kapandıysa); `donusTamam` ile sıfırlanır. */
+    donusId,
+    donusTamam,
     onayAcik,
     onayAc: () => setOnayAcik(true),
     onayKapat,
@@ -292,3 +320,36 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
 }
 
 export type TopluSecim = ReturnType<typeof useTopluSecim>;
+
+/** #840 KK4: liste yeniden çizilip yerine oturunca odak verilir (`HaritaListe` ile aynı bekleme). */
+export const ODAK_DONUS_GECIKME = 350;
+
+/**
+ * #840 KK4: moddan çıkınca ekran okuyucu odağını modu açan karta taşır. Ekran kartlara `odakRef(sy.id)` verir; mod kapanıp
+ * liste yeniden çizilince `donusId`'nin kartı odaklanır. Kart listede yoksa bir şey yapılmaz. Ayrı bir duyuru yok.
+ */
+export function useOdakDonusu(secim: Pick<TopluSecim, 'acik' | 'donusId' | 'donusTamam'>) {
+  const gorunumler = useRef(new Map<string, View>());
+  const geriCagrilar = useRef(new Map<string, (v: View | null) => void>());
+  const { acik, donusId, donusTamam } = secim;
+  useEffect(() => {
+    if (acik || !donusId) return;
+    const zaman = setTimeout(() => {
+      erisimOdagi(gorunumler.current.get(donusId) ?? null);
+      donusTamam();
+    }, ODAK_DONUS_GECIKME);
+    return () => clearTimeout(zaman);
+  }, [acik, donusId, donusTamam]);
+  /** Kimlik başına sabit ref geri çağrısı (her çizimde yeniden bağlanmaz). */
+  return useCallback((id: string) => {
+    let cb = geriCagrilar.current.get(id);
+    if (!cb) {
+      cb = (v: View | null) => {
+        if (v) gorunumler.current.set(id, v);
+        else gorunumler.current.delete(id);
+      };
+      geriCagrilar.current.set(id, cb);
+    }
+    return cb;
+  }, []);
+}

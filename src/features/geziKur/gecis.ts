@@ -43,6 +43,22 @@ export function aramaGecisi(gecis: string | undefined, y: string | undefined, x?
   return { kutuY: Number.isFinite(kutuY) ? kutuY : null, ...(Number.isFinite(kutuX) && kutuG > 0 ? { kutuX, kutuG } : {}) };
 }
 
+/**
+ * #896 KK3: geçiş her ana sayfa dokunuşunda bir kez oynar. Kur aynı girişle (aynı `n`) yeniden kurulursa (ör. gezi detayından
+ * `router.navigate('/(tabs)/yeni')` ile dönüş, parametreler eski kalır) kutu yeniden kaymaz: karar "doğrudan" (`null`).
+ */
+const oynayanGirisler = new Set<string>();
+
+export function girisGecisi(n: string | undefined, gecis: string | undefined, y: string | undefined, x?: string, g?: string): AramaGecisi | null {
+  if (n != null && n !== '' && oynayanGirisler.has(n)) return null;
+  return aramaGecisi(gecis, y, x, g);
+}
+
+/** #896 KK3: Kur bu girişle açıldı; aynı `n` ile yeniden kurulunca geçiş oynamaz. */
+export function gecisOynadi(n: string | undefined): void {
+  if (n != null && n !== '') oynayanGirisler.add(n);
+}
+
 /** Yığın geçişi (KK1 · KK4 · KK5): kutudan hareketliyse kısa solma (geri de aynı solmayla döner), hareketi azaltta yok. */
 export function yiginGecisi(gecis: unknown): { animation: 'fade'; animationDuration: number } | { animation: 'none' } | null {
   if (gecis === 'arama') return { animation: 'fade', animationDuration: GERI_MS };

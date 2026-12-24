@@ -42,7 +42,7 @@ export function kokuBaslat(): QueryClient {
   return queryClient;
 }
 
-/** #85 KK3: hata sınırı en dışta — yakalanmamış render hatasında gri ekran yerine "Yeniden dene" kartı. */
+/** #85 KK3: hata sınırı en dışta — yakalanmamış render hatasında gri ekran yerine "Tekrar dene" kartı. */
 export function KokSaglayicilari({ children }: { children: ReactNode }) {
   return (
     <HataSiniri>
@@ -147,7 +147,7 @@ export function AcilisKapisi({
     icerik = (
       <View style={k.hata}>
         {deneniyor ? <ActivityIndicator color={renk.ana} /> : <Text style={k.hataMetin}>{t('giris.profilHata')}</Text>}
-        <Buton baslik={t('genel.yenidenDene')} onPress={tekrarDene} yukleniyor={deneniyor} />
+        <Buton baslik={t('genel.tekrarDene')} onPress={tekrarDene} yukleniyor={deneniyor} />
       </View>
     );
   } else if (yuklendi) {

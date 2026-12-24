@@ -19,6 +19,7 @@ import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { GuneEkleSayfasi } from '@/components/listem/GuneEkleSayfasi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
+import { ekleyenAdi } from '@/features/mekan/ekleyenAdi';
 import { type BekleyenSilme, useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { geciciMi, useMekanEkle, useMekanGuncelle, useMekanlar, useUyeler, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
 import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
@@ -140,6 +141,14 @@ function Kesfet({
   // #920 KK5: Android geri yalnız bu sekme odaktayken alt sayfaya (kart kapanır / sayfa kısalır) gider; sekmeler pencereden
   // ayrılmadığı için (#79) düz dinleyici başka sekmede de geri tuşunu yutardı.
   const haritaGeri = useRef<(() => boolean) | null>(null);
+  // #948 KK1: sekme odakta mı (sekmeler arkada kurulu kalır, #79); harita-liste başka sekmenin klavyesine tepki vermesin.
+  const [ekranOdakta, setEkranOdakta] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setEkranOdakta(true);
+      return () => setEkranOdakta(false);
+    }, []),
+  );
   // #964 KK4: bu ekranda eklenenlerin oturumu — sekmeden çıkınca (aşağıdaki odak etkisinin temizliği) yenilenir; dönüşte bu
   // ekranda eklenen yerler de önerilerden düşer.
   const [eklemeOturumu, setEklemeOturumu] = useState(0);
@@ -411,7 +420,8 @@ function Kesfet({
     return sonuc;
   }, [ilListesi, tumHavuz, havuzAdlariVerisi, cozulenler]);
   const ilGercek = useCallback((id: string) => ilIkizleri.get(id)?.gercek ?? id, [ilIkizleri]);
-  const uyeAdi = (uid: string | null) => uyeler.data?.find((u) => u.user_id === uid)?.display_name ?? '';
+  // #714 KK6: ekleyen ayrıldıysa ya da hesabı silindiyse "Ayrılan üye"; üyeler yüklenirken boş.
+  const uyeAdi = (uid: string | null) => ekleyenAdi(uid, uyeler.data);
   // İl listesi ya da (KK10) Google şehir listesi.
   const oneriListesi: HafifYer[] = ilHaritasi ?? yakin.yerler;
   const havuzIdleri = useMemo(() => new Set(havuz.map((m) => m.place_id)), [havuz]);
@@ -1181,6 +1191,7 @@ function Kesfet({
     }
     if (!rehberAcik && yakin.hata && !yakin.sinir && hizliCipSecili(filtre, id as HizliCip)) yakin.yenidenDene();
     // #332 KK2: merkez alınamadıysa her sekme aynı merkezi bekler; dokunuş düşen şehir konumu isteğini yeniden dener.
+    // #897 KK1: son denemeden sonraki 30 sn içindeki dokunuş istek atmaz (hata kalır; her deneme 1 Pro Details).
     if (merkezHatasi) merkezDurumu.yenidenDene();
     setRehberSekmesi(false);
     setFiltre(oneriSekmesiSec(filtre, id as HizliCip));
@@ -1242,6 +1253,8 @@ function Kesfet({
         // #915 KK2: "Bu yer bulunamadı." satırında "Tekrar dene" yok. KK1: ikizin ✓'ine dokununca bilgi metni.
         tekrarsiz: !!h?.kalici,
         cikarilamaz: adIkizi,
+        // #874 KK2: seçili günde zaten olan yerin ✓'i bir şey yapmaz; ekran okuyucuda devre dışı (metin `listendeGunde` kalır).
+        pasif: !!m && !adIkizi && !bekliyor && gunNo !== null && !guneEklenir.has(gercek) && seciliGunde(m),
         // #1376 KK3: gün bağlamında bilgi güne eklemeyi söyler.
         bilgi: adIkizi && ikizBilgisi?.id === id ? t(gunBaglami ? 'kesfet.v24.ikizBilgiGun' : 'kesfet.v24.ikizBilgi') : null,
         bilgiOlayi: ikizBilgisi?.id === id ? ikizBilgisi.n : undefined,
@@ -1285,7 +1298,8 @@ function Kesfet({
     oncekiCevrimdisi.current = cevrimdisi;
     if (!dondu || !oneriBos || !oneriHatasi) return;
     if (rehberAcik) rehber.yenidenDene();
-    else if (merkezHatasi) merkezDurumu.yenidenDene();
+    // #897 KK1: bağlantı dönüşü 30 sn beklemesine takılmaz.
+    else if (merkezHatasi) merkezDurumu.yenidenDene({ baglanti: true });
     else yakin.yenidenDene();
     // Yalnız bağlantı dönüşünde (cevrimdisi true → false); diğer değerler o anki hal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1303,7 +1317,10 @@ function Kesfet({
           ? t('yerler.gunlukSinir')
           : yakin.hata || merkezHatasi
             ? t('kesfet.oneriHata')
-            : null;
+            : // #897 KK2: merkez boş ve şehir kimliği yok (beklenen ya da düşen istek yok): "Bu alanda yer yok" değil, #883'ün metni.
+              merkezSuruyor && !merkezDurumu.yukleniyor
+              ? t('sihirbaz.onerilenler.konumYok')
+              : null;
   return (
     <View style={s.v24Ekran}>
       <HaritaListe
@@ -1412,6 +1429,8 @@ function Kesfet({
         oturum={eklemeOturumu}
         tz={seyahat.tz}
         geriRef={haritaGeri}
+        // #948 KK1: arkadaki sekmede başka ekranın klavyesi kartı kapatmasın.
+        ekranOdakta={ekranOdakta}
         // #909: haritadan ekle (yukarıdaki `haritadan`).
         haritadan={haritadan}
         odak={odak}

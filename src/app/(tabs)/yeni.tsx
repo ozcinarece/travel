@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Linking, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani, type KendiRotaGirisi } from '@/components/geziKur/GeziKurEkrani';
@@ -17,7 +17,7 @@ import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
 import { SehirDegisimSayfasi } from '@/components/sihirbaz/SehirDegisimSayfasi';
 import { Buton } from '@/components/ui/Buton';
 import { davetHataMetni, useDavetGonder } from '@/features/davet/uygulamaIci';
-import { aramaGecisi } from '@/features/geziKur/gecis';
+import { gecisOynadi, girisGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { degistir, gorunenUs, ilgiYeriIlYeri, mutlakaYerleri, ornekGun, otelEtiketleri, useIlgiAlanlari, useKurTercihleriKaydet, useOnerilenUsler, varsayilanTercihler, type KurTercihleri } from '@/features/geziKur/kurTercihleri';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
@@ -70,29 +70,32 @@ type SihirbazGirisi = YeniGirisi & {
 };
 
 /**
- * #574 Gezi oluşturma v11 (KK1): "Yeni gezi oluştur" (ana sayfa), Gezilerim'deki "+" ve ana sayfa aramasından şehirle gelen
- * giriş "Nasıl bir gezi?" ekranını açar (`GeziKurEkrani`; şehir kutusu dolu, `arkadas` yol arkadaşı seçili). Eski sihirbazın
- * girişi kalmadı: "Kendi rotanı kur" onu rehberli şehir seçiliyse şehir dolu, 2. adımdan; değilse yazılan metin Nereye'de aranmış
- * açar; 1. adımda geri bu ekrana döner. Ana sayfa metin araması (`metin`) da bu ekranı kutu dolu açar. Sihirbaza doğrudan giden
- * girişler: `tekrar` (Tekrar kur), `sehir` + `yerler` (Kaydettiklerim) ve Profil'in rehberli olmayan ili (`metin` + `il`, KK-ek2:
- * Nereye'de aranmış; `arkadas` sihirbazda da yol arkadaşı seçili gelir, KK-ek1).
+ * #574 Gezi oluşturma v11 (KK1): "Yeni gezi oluştur" (ana sayfa), Gezilerim'deki "+" ve şehirle gelen giriş "Nasıl bir gezi?"
+ * ekranını açar (`GeziKurEkrani`; şehir kutusu dolu, `arkadas` yol arkadaşı seçili). Eski sihirbazın girişi kalmadı: "Kendi
+ * rotanı kur" onu rehberli şehir seçiliyse şehir dolu, 2. adımdan; değilse yazılan metin Nereye'de aranmış açar; 1. adımda geri
+ * bu ekrana döner. Sihirbaza doğrudan giden girişler: `tekrar` (Tekrar kur), `sehir` + `yerler` (Kaydettiklerim) ve Profil'in
+ * rehberli olmayan ili (`metin` + `il`, KK-ek2: Nereye'de aranmış; `arkadas` sihirbazda da yol arkadaşı seçili gelir, KK-ek1).
+ * #768 KK4: `metin` URL parametresi yalnız Profil'in bu yolundan gelir (ana sayfa metin araması kalktı); il her zaman yanındadır.
  */
 export default function YeniEkrani() {
   const giris = useLocalSearchParams<YeniGirisi>();
   const anahtar = [giris.tekrar, giris.sehir, giris.yerler, giris.metin, giris.il, giris.arkadas, giris.n].map((x) => x ?? '').join('|');
   const [uygulanan, setUygulanan] = useState(anahtar);
+  // #896 KK3: geçiş kararı her giriş için bir kez verilir; aynı girişle yeniden kurulan Kur'da kutu yeniden kaymaz.
+  const [gecisKaydi, setGecisKaydi] = useState(() => ({ anahtar, gecis: girisGecisi(giris.n, giris.gecis, giris.y, giris.x, giris.g) }));
   const [kendi, setKendi] = useState<SihirbazGirisi | null>(null);
   // #1572 KK1–KK3: il seçilince "Ne zaman"dan önce ilin tanıtımı; veri yoksa sayfa atlanır (bugünkü akış).
   const [tanitim, setTanitim] = useState<{ il: string; g: KendiRotaGirisi; arkadas?: string } | null>(null);
   const sehirler = useSehirler();
+  useEffect(() => gecisOynadi(giris.n), [giris.n]);
   // Yeni parametreyle gelindiyse (sekme açık kalır) "Kendi rotanı kur"dan açılan sihirbaz kapanır.
   if (uygulanan !== anahtar) {
     setUygulanan(anahtar);
+    setGecisKaydi({ anahtar, gecis: girisGecisi(giris.n, giris.gecis, giris.y, giris.x, giris.g) });
     setKendi(null);
     setTanitim(null);
   }
-  // KK-ek2: Profil'den rehberli olmayan il (`metin` + `il`) Nereye'de aranmış gelir; ana sayfa metin araması (`il` yok) KK1 gereği
-  // "Nasıl bir gezi?"yi kutu dolu açar.
+  // KK-ek2: Profil'den rehberli olmayan il (`metin` + `il`) Nereye'de aranmış gelir. `metin`in başka URL kaynağı yok (#768 KK4).
   if (giris.tekrar || giris.yerler || (giris.metin && giris.il)) return <Sihirbaz giris={giris} />;
   const tanitimIli = (g: KendiRotaGirisi): string | null => {
     if (!g) return null;
@@ -130,7 +133,7 @@ export default function YeniEkrani() {
   return (
     <>
       <View style={{ flex: 1, display: kendi || tanitim ? 'none' : 'flex' }}>
-        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y, giris.x, giris.g)} onKendiRota={kendiRota} />
+        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={gecisKaydi.anahtar === anahtar ? gecisKaydi.gecis : null} onKendiRota={kendiRota} />
       </View>
       {tanitim && !kendi ? <IlTanitimKapisi key={tanitim.il} il={tanitim.il} onGeri={() => setTanitim(null)} onTripmate={() => tanitimdanDevam(true)} onKendim={() => tanitimdanDevam(false)} onAtla={tanitimAtlandi} /> : null}
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
@@ -193,13 +196,14 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
 
   const sehirler = useSehirler();
   // #144: dışarıdan giriş parametreleri bir kez uygulanır (sekme ekranı açık kalır; aynı parametreyle tekrar uygulanmaz).
-  const tekrarKaynagi = useTekrarKaynagi(giris.tekrar);
+  const tekrarKaynagi = useTekrarKaynagi(giris.tekrar, giris.n);
   const girisSehri = useIcerikSehirSecimi(giris.tekrar ? undefined : sehirler.data?.find((k) => k.id === giris.sehir));
   const girisYerIdleri = useMemo(() => (giris.tekrar ? [] : (giris.yerler?.split(',').filter(Boolean) ?? [])), [giris.tekrar, giris.yerler]);
   const girisYerleri = useYerlerIle(girisYerIdleri);
   const yerleriEkle = useYerleriEkle();
   // `n`: her dokunuşta yeni (aynı seyahat için ikinci "Tekrar kur" da uygulanır).
-  // #361 KK5: ana aramadan "“{metin}” için seyahat kur" → sihirbaz Nereye adımında arama kutusu o metinle dolu açılır.
+  // `metin`: Profil'in rehberli olmayan ili ya da "Kendi rotanı kur"da yazılan metin → sihirbaz Nereye adımında arama kutusu o
+  // metinle dolu açılır (#768 KK4: ana sayfa metin araması kalktı).
   const girisAnahtari = giris.tekrar
     ? `tekrar:${giris.tekrar}:${giris.n ?? ''}`
     : giris.sehir
@@ -303,6 +307,14 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
 
   // #581 KK4: Android geri tuşu sihirbazda bir önceki adıma döner (1. adımda sistem davranışı).
   const haritaGeri = useRef<(() => boolean) | null>(null);
+  // #948 KK1: sekme odakta mı (sekmeler arkada kurulu kalır, #79); harita-liste başka sekmenin klavyesine tepki vermesin.
+  const [ekranOdakta, setEkranOdakta] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setEkranOdakta(true);
+      return () => setEkranOdakta(false);
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       const abonelik = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -621,11 +633,12 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   // #595 KK3: aynı öncelikle (oy, il sırası, önbellekte saat varsa kapalı günler); önizleme Google'a istek atmaz.
   const onizlemeOnceligi = usePlanOnizlemeOnceligi(tripId, mekanlar.data, duraklar.data, !!gunler.data?.some((g) => !!g.date));
   // #617 KK3: öncelik ilk kez yüklenirken (undefined) "K yer sığmıyor" satırı gösterilmez; ilk sayı öncelikli hesaptan.
+  // #635 KK1: yüklenirken 0 değil `undefined`: çubuk "taşma yok" sanıp "G gün dolu" demesin, yalnız "N yer" yazsın.
   const sigmayanSayisi = useMemo(
     () =>
       gunler.data && duraklar.data && onizlemeOnceligi
         ? planiHesapla({ mekanlar: mekanlar.data ?? [], gunler: gunler.data, duraklar: duraklar.data, oncelik: onizlemeOnceligi }).atanmamis.length
-        : 0,
+        : undefined,
     [mekanlar.data, gunler.data, duraklar.data, onizlemeOnceligi],
   );
 
@@ -639,6 +652,12 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   // Sekme ekranı açık kalır: önceki giriş 2./3. adımda bırakıldıysa bekleme 1. adımda gösterilir; geri (‹ ve Android) çıkar,
   // gizli adımı geri almaz. Kaynak gelince giriş 2. adımı açar.
   if (tekrarBekliyor && adim !== 'nereye') setAdim('nereye');
+  // #727 KK3: hata metni iOS'ta da okunsun. Android `accessibilityLiveRegion` ile zaten okur; iki kez okunmasın diye duyuru
+  // yalnız iOS'ta ve hata hali her görünüşünde bir kez.
+  const tekrarHataGorunur = tekrarBekliyor && tekrarKaynagi.isError;
+  useEffect(() => {
+    if (tekrarHataGorunur && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('sihirbaz.tekrarKaynakHata'));
+  }, [tekrarHataGorunur]);
   if (tekrarBekliyor) {
     return (
       <AdimKabugu adim="nereye" baslik="" onGeri={geri} geriPasif={kayitSuruyor}>
@@ -649,7 +668,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
             <Buton baslik={t('sihirbaz.onerilenler.tekrarDene')} onPress={() => void tekrarKaynagi.refetch()} />
           </View>
         ) : (
-          <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} />
+          <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('sihirbaz.tekrarKaynakYukleniyor')} />
         )}
       </AdimKabugu>
     );
@@ -923,7 +942,7 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
         {ilBekliyor ? (
           <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
         ) : (
-          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} geriRef={haritaGeri} listeHazir={mekanlar.data !== undefined} />
+          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} geriRef={haritaGeri} ekranOdakta={ekranOdakta} listeHazir={mekanlar.data !== undefined} />
         )}
       </AdimKabugu>
       {mekanPaneli}

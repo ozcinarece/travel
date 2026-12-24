@@ -50,3 +50,26 @@ describe('#383 Grup › Son değişiklikler: silinen kişi', () => {
     expect(queryByText('?')).toBeNull();
   });
 });
+
+// #714 KK5: üyelik satırında özne tekrarı yok: "Ayrılan üye ayrıldı" değil "Bir üye ayrıldı".
+describe('#714 KK5 · üyelik satırında "Bir üye"', () => {
+  const uyelik = (id: number, user_id: string | null, ekle: boolean): Degisiklik =>
+    ({ id, user_id, entity: 'members', entity_id: `m${id}`, field: null, old: ekle ? null : { user_id }, new: ekle ? { user_id } : null, at: `2026-11-29T1${id}:00:00Z` }) as unknown as Degisiklik;
+  const ciz = () => render(<GrupPenceresi acik onKapat={() => undefined} seyahat={seyahat} uyeler={uyeler} mekanlar={[] as Mekan[]} />);
+  // Ad ayrı bir iç `Text`; cümle üst `Text`'in çocuklarından okunur.
+  const satirlar = (e: ReturnType<typeof ciz>) => e.UNSAFE_getAllByProps({ numberOfLines: 2 }).filter((n) => typeof n.type === 'string').map((n) => (n.props.children as unknown[]).map((c) => (typeof c === 'string' ? c : (c as { props: { children: string } }).props.children)).join(''));
+
+  it('ayrılan (üye listesinde yok) ve silinen hesap (user_id boş): "Bir üye ayrıldı", "Bir üye katıldı"', () => {
+    mockDegisiklikler = [uyelik(3, 'mert', false), uyelik(2, null, true)];
+    const e = ciz();
+    expect(satirlar(e)).toEqual(['Bir üye ayrıldı', 'Bir üye katıldı']);
+    expect(e.queryByText('Ayrılan üye')).toBeNull();
+  });
+
+  it('üye kendi adıyla kalır; başka varlıkta ayrılan kişi yine "Ayrılan üye"', () => {
+    mockDegisiklikler = [uyelik(3, 'ayse', true), satir(2, 'mert', '2026-11-29T12:00:00Z')];
+    const e = ciz();
+    expect(satirlar(e)[0]).toBe('Ayşe katıldı');
+    expect(satirlar(e)[1].startsWith('Ayrılan üye ')).toBe(true);
+  });
+});

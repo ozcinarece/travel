@@ -1,4 +1,4 @@
-// #578 KK4: kendi profilinde "+ Ekle" il seçicisi. Kanvasta çizimi yok (tasarım bekliyor): mevcut alt pencere (`AltPencere`)
+// #578 KK4: kendi profilinde "Ekle" il seçicisi. Kanvasta çizimi yok (tasarım bekliyor): mevcut alt pencere (`AltPencere`)
 // ve arama kutusu (`MetinAlani`) ile kuruldu. 81 il alfabetik; seçili ilde ✓, dokununca eklenir ya da çıkarılır.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';

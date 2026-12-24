@@ -73,12 +73,13 @@ export default function GeziEkrani() {
   const uzunSurdu = useUzunSurdu(gezi.isPending);
   // #809 KK+4: ağ / sunucu hatası ekranda ham kodla değil, hata raporunda görünür. #850 KK6: her "Tekrar dene" yeni bir hata
   // nesnesi doğurur; aynı ekran oturumunda olay bir kez gönderilir (sonradan gelen farklı türde hata da raporlanmaz; ilk sebep yeter).
-  const hataBildirildi = useRef(false);
+  // #874 KK3: bayrak gezi başınadır — aynı ekran örneğinde slug değişince ikinci gezinin hatası da bir kez gider.
+  const hataBildirilen = useRef<string | null>(null);
   useEffect(() => {
-    if (!gezi.error || geziYok(gezi.error) || hataBildirildi.current) return;
-    hataBildirildi.current = true;
+    if (!gezi.error || geziYok(gezi.error) || hataBildirilen.current === slug) return;
+    hataBildirilen.current = slug;
     hataBildir(gezi.error, 'gezi-yukle');
-  }, [gezi.error]);
+  }, [gezi.error, slug]);
   const alinma = useGeziAlinma(gezi.data?.id);
   const kenar = useSafeAreaInsets();
   const kaydirici = useRef<ScrollView>(null);
@@ -107,6 +108,9 @@ export default function GeziEkrani() {
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
   const [secilenHedefId, setSecilenHedefId] = useState<string | null>(null);
   const hedef = hedefler.find((s) => s.id === secilenHedefId) ?? varsayilanHedef(hedefler, gezi.data?.sehirler?.ad);
+  // #759 KK7: "Değiştir" yalnız hedef listesi yüklüyken ve taşınacak başka seyahat varken (en az 2 seyahat); yoksa çekmece
+  // açılıp sessizce kapanıyordu. Bant o zaman yalnız "{seyahat} gezine eklendi" der.
+  const degistirilebilir = !!seyahatler.data && hedefler.length >= 2;
   const [hedefMenusu, setHedefMenusu] = useState<{ bekleyen: Yer | null } | null>(null);
   const hedefMekanlar = useMekanlar(hedef?.id);
   // #387: ✓ ile çıkarılan mekan 5 sn "Geri al" bandında bekler; o sürede listede sayılmaz (düğme + olur).
@@ -452,10 +456,11 @@ export default function GeziEkrani() {
         ) : (
           <View style={s.yazi}>
             <BolumSiniri key="yazi" ad="gezi-yazi">
-              <View style={s.yazar}>
+              {/* #325 KK4: logo süs; satır ekran okuyucuda tek öğe (yazar · tarih · okuma süresi). */}
+              <View style={s.yazar} accessible testID="gezi-yazar-satiri">
                 <View style={s.yazarKare}>
                   {/* #291 KK5 (Ekran 17): 18×11, kesik çizgi. */}
-                  <Logo boyut={18} koyuZemin kesik />
+                  <Logo boyut={18} koyuZemin kesik gizli />
                 </View>
                 <Text style={s.yazarMetin}>
                   {[g.yazar_ad, `${tarih.gun} ${AYLAR[tarih.ay - 1]}`, t('gezi.okuma', { n: okumaSuresiDk(g.yazi_md) }), alinmaSayisi > 0 ? t('gezi.alindi', { n: alinmaSayisi }) : null].filter(Boolean).join(' · ')}
@@ -583,13 +588,17 @@ export default function GeziEkrani() {
         <GeriAlBandi
           metin={eklendi.metin}
           olay={eklendi}
-          dugmeMetni={t('gezi.v7.degistir')}
-          onGeriAl={() => {
-            setTasinan({ yer: eklendi.yer, seyahatId: eklendi.seyahatId });
-            setEklendi(null);
-            setAlHata(null);
-            setAlAcik(true);
-          }}
+          dugmeMetni={degistirilebilir ? t('gezi.v7.degistir') : undefined}
+          onGeriAl={
+            degistirilebilir
+              ? () => {
+                  setTasinan({ yer: eklendi.yer, seyahatId: eklendi.seyahatId });
+                  setEklendi(null);
+                  setAlHata(null);
+                  setAlAcik(true);
+                }
+              : undefined
+          }
           alt={altCubukH + 12}
         />
       ) : null}

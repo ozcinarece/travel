@@ -43,6 +43,7 @@ import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
+import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { otelUcSatirlari, type Konaklama } from '@/features/konaklama/plan';
 import { useDavetPaylas } from '@/features/davet/paylas';
@@ -53,11 +54,13 @@ import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle, useGunEklemeyiGeriAl, useGunKaldirmayiGeriAl, useGunler, useGunuKaldir } from '@/features/gunler/sorgular';
 import { olayYaz, sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
+import { ekleyenAdi } from '@/features/mekan/ekleyenAdi';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
-import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
+import { aksamBoslugu, kapaliGunKisa, kmMetni, konumsuzAlt, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunHataMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
+import { useAcilisBekle } from '@/features/plan/acilisBekle';
 import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
@@ -531,11 +534,8 @@ function ProgramSekmesi({
     const m = d ? mekanIle.get(d.place_ref) : undefined;
     return m ? adGoster(m) : '…';
   };
-  const uyeAdi = (uid: string | null) => {
-    if (!uid) return '';
-    if (uid === session?.user.id) return t('seyahatler.sen');
-    return uyeler.data?.find((u) => u.user_id === uid)?.display_name ?? '';
-  };
+  // #714 KK6: ekleyen ayrıldıysa ya da hesabı silindiyse "Ayrılan üye"; üyeler yüklenirken boş.
+  const uyeAdi = (uid: string | null) => ekleyenAdi(uid, uyeler.data, { benId: session?.user.id, metin: t('seyahatler.sen') });
 
   // #42 KK7 / #43 KK4: yalnız seyahat gününde konum (ön plan izni).
   const bugun = !!gun && gun.index === bugunIndex;
@@ -1463,8 +1463,11 @@ function ProgramSekmesi({
   // Puanlanan durağın fotoğrafı.
   const puanDurak = puanDurakId ? gunDurak.find((d) => d.id === puanDurakId) : undefined;
   const puanMekan = puanDurak ? mekanIle.get(puanDurak.place_ref) : undefined;
-  const puanFoto = useOnizleme(puanMekan?.place_id);
   const puanSatir = puanDurakId ? satirlar.find((x) => x.durak.id === puanDurakId) : undefined;
+  // #939 KK1: puan sayfası da öteki sayfalar gibi 200 ms solarak kapanır; kapanırken son durak, yer ve saatler çizili kalır.
+  const puanDegeri = useMemo(() => (puanDurak && puanMekan && puanSatir ? { durak: puanDurak, mekan: puanMekan, satir: puanSatir } : null), [puanDurak, puanMekan, puanSatir]);
+  const puanTutucu = useKapanisTutucu(puanDegeri, { birak: true });
+  const puanFoto = useOnizleme(puanTutucu.son?.mekan.place_id);
 
   // #80: mekan paneli (kanvas PlacePanel9) en üst katmanda; harita dolgusu değişmez. CTA seçili güne göre: güne ekle / günden çıkar.
   const seciliDurak = seciliMekan ? durakIle.get(seciliMekan.id) : undefined;
@@ -1522,6 +1525,9 @@ function ProgramSekmesi({
   const otelSatirlari = otelUcSatirlari(verisi.seciliOteller);
   const otelAdi = (k: Konaklama | null) => (k ? (k.label ?? t('otel.adsiz')) : null);
   const otelAc = () => setOtelSayfasi(true);
+  // #939 KK1: gün oteli sayfası da 200 ms solarak kapanır; kapanırken son gün çizili kalır, her açılış temiz kurulur, kapanış
+  // bitince çizimden kalkar (gizli sayfanın otel araması ve odak etkisi sürmez).
+  const otelTutucu = useKapanisTutucu(otelSayfasi && gun ? gun : null, { birak: true });
   const basOtelSatiri = <OtelUcSatiri tur="baslangic" ad={otelAdi(otelSatirlari.baslangic)} saat={baslangicSaati} onPress={otelAc} onSaat={() => setBaslangicMenu(true)} />;
   const sonOtelSatiri = !otelSatirlari.son ? undefined : <OtelUcSatiri tur={otelSatirlari.son} ad={otelAdi(otelSatirlari.bitis)} saat={bitisSaati} onPress={otelAc} />;
   // #318 inceleme 4: seyahat merkezi boşsa şehir kimliğinden anlık konum (saklanmaz); yedek merkezde ülke ölçeği.
@@ -1618,7 +1624,8 @@ function ProgramSekmesi({
   // #926 KK4: yürüyüş süreleri ve yol çizgisi birlikte alınamadıysa (429'da ikisi de) tek satır.
   const haritaUyarisiK = haritaUyarisiAnahtari({ matrisHata: verisi.matrisHata, matrisSiniri: verisi.matrisSiniri, yolCizgisiHata: !!yolCizgisiNotu });
   const haritaUyarisi = haritaUyarisiK ? t(haritaUyarisiK) : null;
-  const izinUyarisiGorunur = bugun && izin === 'reddedildi';
+  // #746 (kanvas 23d-D): seyahat gününde izin henüz sorulmadıysa da satır ("Konuma izin ver"); reddedildiyse 23d-C.
+  const izinUyarisiGorunur = bugun && (izin === 'reddedildi' || izin === 'sorulmadi');
   // #1025 KK4 / #1032 KK11: üst satırların ölçülen yükseklikleri (büyük yazıda birden çok satır); satır kaybolunca en küçüğe döner.
   // Panel katlıyken gövde çizilmez; ölçümler de sıfırlanır.
   const govdeAcik = !(panel === 'katli' || !gun || !prog);
@@ -1643,10 +1650,14 @@ function ProgramSekmesi({
           // #1511 KK1: panel üstündeki satırlar listeyle aynı yatay 16'da (kanvas `Plan_v13_Gun`).
           <HaritaUyariSatiri metin={haritaUyarisi} onLayout={uyariSatiriOlc} style={s.ustSatir} />
         ) : null}
-        {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
+        {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". #746 (23d-D): sorulmadıysa "Konuma izin ver". */}
         {izinUyarisiGorunur ? (
           <View testID="konumIzniSatiri" style={[s.ustSatir, { paddingTop: 6 }]} onLayout={izinUyarisiOlc}>
-            <KonumIzniUyarisi onAyarlar={konumAyarlari} />
+            {izin === 'sorulmadi' ? (
+              <KonumIzniUyarisi izin="sorulmadi" onAyarlar={konumAyarlari} onIzinVer={konumIste} />
+            ) : (
+              <KonumIzniUyarisi izin="reddedildi" onAyarlar={konumAyarlari} />
+            )}
           </View>
         ) : null}
         {hata ? (
@@ -1790,9 +1801,9 @@ function ProgramSekmesi({
       numaraRengi: r.yemek ? YEMEK_RENGI : gunRengi(gun?.index ?? 1),
       saat: r.varisDk !== null ? dakikaSaat(r.varisDk) : null,
       ad: adGoster(r.mekan),
-      // #329 inceleme 6: konumsuz satırda da ziyaret süresi ve "· gezildi" kalır (tür yerine konum durumu).
+      // #329 inceleme 6: konumsuz satırda da ziyaret süresi kalır (tür yerine konum durumu); #862 KK2: "· gezildi" yok.
       alt: konumsuz
-        ? [t(konumsuz === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi'), sureMetni(r.durak.minutes), gecildi ? t('plan.gezildi') : null].filter(Boolean).join(' · ')
+        ? konumsuzAlt(konumsuz, r.durak.minutes)
         : alt,
       altTur: konumsuz ? null : altTur,
       konumsuz,
@@ -2072,7 +2083,10 @@ function ProgramSekmesi({
         });
 
   // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
-  const hazirAcik = planHazirAcik && gunler.length > 0;
+  // #689 KK3: üye listesi (davet satırı) ve kapak kararı (şehir kapakları listesi; kapak yoksa yer tutucu) gelince açılır; en çok
+  // ~1 sn beklenir, sonra mevcut halle. Böylece kart açılışta boy değiştirmez, kapak yer tutucudan fotoğrafa atlamaz.
+  const hazirVerisi = !uyeler.isPending && !sehirKapaklari.isPending;
+  const hazirAcik = useAcilisBekle(planHazirAcik && gunler.length > 0, hazirVerisi);
   // #1267 KK5: ekrandaki çubuklar Plan gün kartıyla aynı kaynaktan (`kartSureleri`); sunucuya yazılan davetiye saatsiz kalır.
   const { cubuklar: hazirGunleri, davetiye: davetiyeGunleri } = planHazirCubuklari({
     gunler,
@@ -2090,8 +2104,14 @@ function ProgramSekmesi({
   const davetEden = ben?.display_name && benIlkAd ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(benIlkAd, seyahat.city_label) } : null;
   // Ekran göründü (Modal `onShow`; iOS'ta kayma animasyonu bitti): paylaşım ancak bundan sonra açılır.
   const [hazirGorundu, setHazirGorundu] = useState(false);
+  // #689 KK2: ekran kapalıyken "göründü" sayılmaz (kapanış hareketinde gelen geç `onShow` dahil): bağlantı gelince paylaşım
+  // yalnız ekran hâlâ açıksa açılır.
+  if (!hazirAcik && hazirGorundu) setHazirGorundu(false);
   // X ve "Plana geç" (Android geri dahil): Plan genel bakış.
   const genelBakisaGec = () => {
+    // #689 KK2: parametreler her durumda temizlenir (çevrimdışıyken paylaşım effect'i temizlemeden dönüyordu): sekme yeniden
+    // kurulunca ekran ve paylaşım tekrar açılmaz. Bağlantı gelince paylaşım yalnız ekran hâlâ açıksa açılır (`hazirGorundu`).
+    if (planKuruldu || davetAc) router.setParams({ davet: undefined, planKuruldu: undefined });
     setPlanHazirAcik(false);
     setHazirGorundu(false);
     setGunDetayi(false);
@@ -2153,8 +2173,8 @@ function ProgramSekmesi({
       aksam={prog?.bugun && aksamSatirlari.length > 0 ? { yerler: aksamSatirlari, eklenenler: aksamEklenenler, onEkle: aksamEkle, pasif: cevrimdisi, onTumu: yerEkleAc } : null}
       onDurakEkle={yerEkleAc}
       uyari={gunDetayiUyarisi}
-      // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç".
-      onKonumAyarlari={bugun && izin === 'reddedildi' ? konumAyarlari : null}
+      // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç". #746 (23d-D): sorulmadıysa "Konuma izin ver".
+      konumIzni={bugun && (izin === 'reddedildi' || izin === 'sorulmadi') ? { izin, onAyarlar: konumAyarlari, onIzinVer: konumIste } : null}
     />
   ) : (
     <PlanGenel
@@ -2484,31 +2504,32 @@ function ProgramSekmesi({
         }))}
         onKapat={() => setBaslangicMenu(false)}
       />
-      {otelSayfasi && gun ? (
+      {otelTutucu.son ? (
         <GunOteliSayfasi
-          key={gun.id}
+          key={`${otelTutucu.son.id}:${otelTutucu.anahtar}`}
+          acik={otelTutucu.acik}
           seyahat={seyahat}
-          gun={gun}
+          gun={otelTutucu.son}
           gunler={gunler}
           konaklamalar={konaklamalar}
           referans={gunMerkezi}
           onKapat={() => setOtelSayfasi(false)}
-          onKaydet={(v) => gunOteliKaydet.mutateAsync({ gunler, konaklamalar, gunId: gun.id, ...v })}
+          onKaydet={(v) => gunOteliKaydet.mutateAsync({ gunler, konaklamalar, gunId: otelTutucu.son!.id, ...v })}
         />
       ) : null}
-      {puanDurak && puanMekan && puanSatir ? (
+      {puanTutucu.son ? (
         <PuanSayfasi
-          key={puanDurak.id}
-          acik
-          ad={bilinen.icerikAdi(puanMekan.place_id) ?? yerler.data?.[puanMekan.place_id]?.ad ?? '…'}
-          placeId={puanMekan.place_id}
+          key={`${puanTutucu.son.durak.id}:${puanTutucu.anahtar}`}
+          acik={puanTutucu.acik}
+          ad={bilinen.icerikAdi(puanTutucu.son.mekan.place_id) ?? yerler.data?.[puanTutucu.son.mekan.place_id]?.ad ?? '…'}
+          placeId={puanTutucu.son.mekan.place_id}
           foto={puanFoto.data?.foto_uri}
-          bas={dakikaSaat(puanSatir.varisDk)}
-          bit={dakikaSaat(puanSatir.ayrilisDk)}
-          kalinanDk={Math.max(0, puanSatir.ayrilisDk - puanSatir.varisDk)}
-          mevcut={puanim(puanMekan.id)}
+          bas={dakikaSaat(puanTutucu.son.satir.varisDk)}
+          bit={dakikaSaat(puanTutucu.son.satir.ayrilisDk)}
+          kalinanDk={Math.max(0, puanTutucu.son.satir.ayrilisDk - puanTutucu.son.satir.varisDk)}
+          mevcut={puanim(puanTutucu.son.mekan.id)}
           kaydediliyor={puanKaydet.isPending}
-          onKaydet={(v) => puanKaydet.mutateAsync({ place_ref: puanMekan.id, ...v })}
+          onKaydet={(v) => puanKaydet.mutateAsync({ place_ref: puanTutucu.son!.mekan.id, ...v })}
           onKapat={() => setPuanDurakId(null)}
         />
       ) : null}

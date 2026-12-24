@@ -152,6 +152,13 @@ describe('#925 Kur açılışı küçükleri', () => {
     // Yazının kendisi mutlak konumlu değil: web'de kutunun üstüne yapışmaz.
     expect(duz(eskiYerTutucu()!.props.style).position).toBeUndefined();
   });
+
+  it('#896 KK4: eski yer tutucu dokunuşu geçirir; `pointerEvents` prop değil stilde (web uyarısı yok)', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
+    const alan = screen.getByTestId('kur-eski-yer-tutucu', { includeHiddenElements: true });
+    expect(alan.props.pointerEvents).toBeUndefined();
+    expect(duz(alan.props.style)).toMatchObject({ pointerEvents: 'none' });
+  });
 });
 
 

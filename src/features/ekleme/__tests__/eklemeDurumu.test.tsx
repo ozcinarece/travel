@@ -66,11 +66,15 @@ describe('#388 eklemeHatasi', () => {
     }
   });
 
-  it('#403 küçük 5: satırdaki "Tekrar dene" 44 pt alanı satırı uzatmaz (dikeyde taşar)', () => {
+  it('#863 KK4: satırdaki "Tekrar dene"nin 44 pt alanı satırın içinde (negatif boşluk yok, hitSlop yalnız solda)', () => {
     render(<EklemeDurumSatiri durum={{ metin: 'Bağlantı yok', tur: 'hata', tekrar: jest.fn() }} />);
-    const stil = StyleSheet.flatten(screen.getByRole('button', { name: 'Tekrar dene' }).props.style);
+    const dugme = screen.getByRole('button', { name: 'Tekrar dene' });
+    const stil = StyleSheet.flatten(dugme.props.style);
     expect(stil.minHeight).toBe(44);
-    expect(stil.marginVertical).toBe(-14);
+    for (const k of ['margin', 'marginVertical', 'marginTop', 'marginBottom'] as const) expect(stil[k] ?? 0).toBeGreaterThanOrEqual(0);
+    expect(dugme.props.hitSlop?.top ?? 0).toBe(0);
+    expect(dugme.props.hitSlop?.bottom ?? 0).toBe(0);
+    expect(dugme.props.hitSlop?.right ?? 0).toBe(0);
   });
 
   it.each(['ios', 'android'] as const)('#403 tek duyuru kalıbı: %s — satır bir kez duyurulur, canlı bölge yok', (os) => {

@@ -14,8 +14,13 @@ import { anaV5, minDokunma, renk, yazi } from '@/theme';
 export const TEKRAR_HIT_SLOP = { left: 10, right: 10 };
 /** #403: "Tekrar dene" / "Geri al" yazı düğmesinin 44 pt alanı. */
 export const tekrarAlani = { minHeight: minDokunma, justifyContent: 'center' } as const;
-/** Satırda: 44 pt alan, 12 pt metnin satırı (~16) kadar yer kaplar; satır görünüşte uzamaz (alan dikeyde taşar). */
-const satirTekrarAlani = { ...tekrarAlani, marginVertical: -(minDokunma - 16) / 2 } as const;
+/**
+ * #863 KK4: satırda 44 pt alan satırın içinde kalır (negatif boşluk yok); "Tekrar dene" görünürken satır 44 pt'ye çıkar.
+ * Android ebeveynin dışına taşan dokunuşu iletmez; eski `marginVertical: -14` alanın üst ve alt 14 pt'sini ölü bırakıyordu.
+ */
+const satirTekrarAlani = tekrarAlani;
+/** #863 KK4: satırın son öğesi; sağa taşan hitSlop da ebeveynin dışında kalırdı, yalnız soldaki (metin tarafı) kalır. */
+const SATIR_HIT_SLOP = { left: TEKRAR_HIT_SLOP.left };
 
 /**
  * `yeniden`: "Tekrar dene" satırı gösteren bileşenin kendi deneme yolundan geçsin (#388 inceleme; bekleme kilidi atlanmaz).
@@ -34,7 +39,7 @@ export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum
   return (
     <View style={s.satir}>
       {metin}
-      <Pressable accessibilityRole="button" onPress={yeniden ?? durum.tekrar} disabled={pasif} accessibilityState={pasif ? { disabled: true } : undefined} hitSlop={TEKRAR_HIT_SLOP} style={[satirTekrarAlani, pasif && { opacity: 0.4 }]}>
+      <Pressable accessibilityRole="button" onPress={yeniden ?? durum.tekrar} disabled={pasif} accessibilityState={pasif ? { disabled: true } : undefined} hitSlop={SATIR_HIT_SLOP} style={[satirTekrarAlani, pasif && { opacity: 0.4 }]}>
         <Text style={s.tekrar}>{t('ekleme.tekrarDene')}</Text>
       </Pressable>
     </View>

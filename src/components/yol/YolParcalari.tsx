@@ -1,7 +1,7 @@
 // #737 (UX önerileri kanvası `Yol_v15_Karsilastir`): "Nasıl gidelim?" parçaları — şehir çipi, kişi stepper'ı, Gidiş-dönüş /
 // Tek yön segmenti, seçenek kartı (ikon, ad, süre, kişi başı aralık, alt satır, oy yüzleri, "Oy ver" / "Oy verdin"), oy yüzü.
 // Ölçüler kanvastan birebir; renkler `yolV15` ve `renk`.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import type { Yon, YolSecenegi } from '@/features/yol/hesap';
@@ -85,6 +85,8 @@ export function SecenekKarti(p: {
   cerceve: boolean;
   /** Turuncu düğmenin söylediği kart (ekran okuyucuda "seçili"). */
   secili: boolean;
+  /** #771 KK7: tek lider varken turuncu düğme hep onu söyler; kart bilgisine dokunmak bir şey değiştirmez, düğme okunmaz. */
+  secilebilir: boolean;
   pasif?: boolean;
   onSec: () => void;
   onOy: () => void;
@@ -93,15 +95,19 @@ export function SecenekKarti(p: {
   return (
     // KK8 erişilebilirlik: dış sarmalayıcı yalnız dokunmayla seçer (ekran okuyucuya tek düğme olarak görünmez); kartın bilgi
     // kısmı ayrı bir seçim düğmesi, "Oy ver" ayrı düğme — ekran okuyucu ikisine de ayrı ayrı odaklanır.
-    <Pressable accessible={false} testID={`yol-kart-${p.tur}`} onPress={p.onSec} style={[s.kart, p.cerceve && s.kartCerceve]}>
+    <Pressable accessible={false} testID={`yol-kart-${p.tur}`} onPress={p.secilebilir ? p.onSec : undefined} style={[s.kart, p.cerceve && s.kartCerceve]}>
       <View
         accessible
-        accessibilityRole="button"
-        accessibilityState={{ selected: p.secili }}
-        accessibilityActions={[{ name: 'activate' }]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'activate') p.onSec();
-        }}
+        {...(p.secilebilir
+          ? {
+              accessibilityRole: 'button' as const,
+              accessibilityState: { selected: p.secili },
+              accessibilityActions: [{ name: 'activate' }],
+              onAccessibilityAction: (e: AccessibilityActionEvent) => {
+                if (e.nativeEvent.actionName === 'activate') p.onSec();
+              },
+            }
+          : { accessibilityState: { selected: p.secili } })}
         style={s.kartBilgi}>
         <View style={s.kartUst}>
           <View style={s.ikonDaire}><Ikon ad={ikon} boyut={22} renk={renk.ana} kalinlik={2} /></View>
@@ -132,7 +138,7 @@ export function SecenekKarti(p: {
             <Text style={s.oyVerdinMetin}>{t('yol.oyVerdin')}</Text>
           </View>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${t('yol.oyVer')}: ${t(`yol.ad.${p.tur}`)}`} disabled={p.pasif} onPress={p.onOy} hitSlop={6} style={[s.oyVer, p.pasif && s.soluk]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('yol.oyVerEtiket', { secenek: t(`yol.ad.${p.tur}`) })} disabled={p.pasif} onPress={p.onOy} hitSlop={6} style={[s.oyVer, p.pasif && s.soluk]}>
             <Text style={s.oyVerMetin}>{t('yol.oyVer')}</Text>
           </Pressable>
         )}

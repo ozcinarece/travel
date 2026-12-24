@@ -29,9 +29,9 @@ describe('#1025 KK3 / #1032 KK7–KK8: uyarı satırında tek terim ve noktalama
   });
 
   it('metinler KK ile birebir', () => {
-    expect(program.yuruyusYolSinir).toBe('Bugünlük sınıra ulaştın; süreler ve yol tahmini, yarın yeniden dene.');
+    expect(program.yuruyusYolSinir).toBe('Bugünlük sınıra ulaştın; süreler ve yol tahmini, yarın tekrar dene.');
     expect(program.yuruyusHata).toBe('Yürüyüş süreleri alınamadı; tahmini gösteriliyor.');
-    expect(program.yuruyusSinir).toBe('Bugünlük sınıra ulaştın; süreler tahmini, yarın yeniden dene.');
+    expect(program.yuruyusSinir).toBe('Bugünlük sınıra ulaştın; süreler tahmini, yarın tekrar dene.');
     expect(program.yolCizgisiHata).toBe('Yol çizgisi alınamadı; tahmini gösteriliyor.');
   });
 });
