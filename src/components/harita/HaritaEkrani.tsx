@@ -249,7 +249,7 @@ function BuyukBaslik({ baslik, alt, onGeri }: { baslik: string; alt: string; onG
         <Ikon ad="geri" boyut={20} renk={renk.metin} kalinlik={2.4} />
       </Pressable>
       <View style={{ flexShrink: 1 }}>
-        <Text style={s.sehir} numberOfLines={1}>
+        <Text style={s.sehir} numberOfLines={1} accessibilityRole="header">
           {baslik}
         </Text>
         {alt ? (
