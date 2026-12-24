@@ -273,6 +273,8 @@ function ProgramSekmesi({
   const [planHazirAcik, setPlanHazirAcik] = useState(!!planKuruldu);
   // #667 KK1: "Planın hazır"daki paylaşım; web'de link kopyalanınca ekranın altında "Link kopyalandı" (Gezi sayfasıyla aynı).
   const [hazirBildirim, setHazirBildirim] = useState<string | null>(null);
+  // #702: "Gönder" ölçümü paylaşım sürerken yeniden yazılmasın (çift dokunuş).
+  const hazirGonderiyor = useRef(false);
   const davet = useDavetPaylas(seyahat, (sonuc) => {
     if (sonuc === 'kopyalandi') setHazirBildirim(t('davet.linkKopyalandi'));
   });
@@ -2594,8 +2596,13 @@ function ProgramSekmesi({
         bosMetni={bosGunMetni(hazirGunleri)}
         onGonder={() => {
           // #396 KK7: ölçüm; paylaşma sayfası davet linkiyle (davet_paylasildi ayrıca yazılır). Ekran açık kalır ("Plana geç").
+          // #702: ölçüm de tek seferde korumasında; paylaşım sürerken çift dokunuş olayı iki kez yazmaz.
+          if (hazirGonderiyor.current) return;
+          hazirGonderiyor.current = true;
           olayYaz('plan_hazir_davet', seyahat.id);
-          void davet.paylas();
+          void Promise.resolve(davet.paylas()).finally(() => {
+            hazirGonderiyor.current = false;
+          });
         }}
         onPlanaGec={genelBakisaGec}
         onKapat={genelBakisaGec}
