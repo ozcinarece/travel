@@ -7535,11 +7535,49 @@ do $$ begin
     '#788: silinen taslak geri gelir; çift yoksa bağsız';
 end $$;
 
+-- #759 KK6: taslak yetkisi. Üye olmayan taslak ekleyemez ve kesinleştiremez; misafir (anonim) üye taslak ekleyemez;
+-- sürücünün sildiği taslağı ekleyen geri alınca taslak olarak (bakiyeye girmeden) döner.
+reset role;
+\set YG '''73700000-0000-4000-8000-000000000005'''
+insert into auth.users (id, is_anonymous) values (:YG, true);
+set role authenticated;
+select pg_temp.as_user(:YG, true);
+select public.join_trip(:'y_token', 'Misafir');
+do $$ begin
+  assert public.is_member(current_setting('test.y_trip')::uuid) and public.is_anonymous(), 'ön koşul: YG misafir üye';
+end $$;
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 9000, %L, array[%L]::uuid[])', current_setting('test.y_trip'),
+  'Araba', '73700000-0000-4000-8000-000000000003', '73700000-0000-4000-8000-000000000003'), '42501');
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 9000, %L, array[%L]::uuid[])', current_setting('test.y_trip'),
+  'Araba', '73700000-0000-4000-8000-000000000005', '73700000-0000-4000-8000-000000000005'), '42501');
+select pg_temp.as_user(:YN);
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 9000, %L, array[%L]::uuid[])', current_setting('test.y_trip'),
+  'Araba', '73700000-0000-4000-8000-000000000003', '73700000-0000-4000-8000-000000000003'), '42501');
+select pg_temp.hata_bekle(format('select public.harcama_kesinlestir(%L, 9000)', current_setting('test.y788e')), '42501');
+select pg_temp.as_user(:YD);
+delete from public.harcamalar where id = :'y788e';
+do $$ begin assert not exists (select 1 from public.harcamalar where id = current_setting('test.y788e')::uuid), 'KK6: sürücü taslağı sildi'; end $$;
+select pg_temp.as_user(:YU);
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = :'y788e' and field is null and new is null));
+do $$
+declare h uuid := current_setting('test.y788e')::uuid; t uuid := current_setting('test.y_trip')::uuid;
+begin
+  assert (select taslak and tl_kurus = 120000 from public.harcamalar where id = h), 'KK6: silinen taslak geri alınır, taslak kalır';
+  assert (select sum(pay_kurus) from public.harcama_paylari where harcama_id = h) = 120000, 'KK6: paylar da döner';
+  assert not exists (select 1 from public.harcamalar where trip_id = t and taslak and olusturan in
+    ('73700000-0000-4000-8000-000000000004', '73700000-0000-4000-8000-000000000005')), 'KK6: üye olmayan ve misafir taslak eklemedi';
+end $$;
+-- #759 KK5: kesinleştirme taslak satırını kilitleyerek okur (`for update`): eşzamanlı iki çağrıdan ikincisi ilkini bekler,
+-- sonra satırı kesin görür ve 22023 alır; paylar iki kez yazılmaz. Eşzamanlılık tek psql oturumunda sınanamaz; tanım denetlenir.
+do $$ begin
+  assert pg_catalog.pg_get_functiondef('public.harcama_kesinlestir(uuid, bigint)'::regprocedure) ~* 'from public\.harcamalar where id = p_id for update', 'KK5: harcama_kesinlestir satırı kilitler';
+end $$;
+
 select pg_temp.as_user(:YS);
 delete from public.trips where id = :'y_trip';
 reset role;
 do $$ begin assert not exists (select 1 from public.harcamalar where trip_id = current_setting('test.y_trip')::uuid), 'seyahatle taslak da silindi'; end $$;
-delete from auth.users where id in (:YS, :YU, :YD, :YN);
+delete from auth.users where id in (:YS, :YU, :YD, :YN, :YG);
 
 
 -- #795 ölçüm: KK2 `yol_*` olay türleri (eski türler de geçer); KK3 meta yalnız { tur, kisi }; KK5 başka kullanıcı adına `yol_*`

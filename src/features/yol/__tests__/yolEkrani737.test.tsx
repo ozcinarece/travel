@@ -22,6 +22,8 @@ const mockD = {
   mesajMutate: jest.fn(),
   oyMutate: jest.fn(),
   olay: jest.fn(),
+  hesapli: true,
+  mesafeSinir: false,
   uyeler: [] as { trip_id: string; user_id: string; display_name: string; guest: boolean; role: string; joined_at: string }[],
 };
 
@@ -32,7 +34,7 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), navigate: jest.fn(), push: jest.fn(), canGoBack: () => true } }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } } }) }));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hesapli: mockD.hesapli }) }));
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 jest.mock('@/features/seyahatler/baglam', () => ({ useSeyahatId: () => 'T1' }));
 jest.mock('@/features/seyahatler/sorgular', () => ({
@@ -62,6 +64,7 @@ jest.mock('@/components/ui/AltPencere', () => {
 });
 jest.mock('@/components/yerler/GoogleAtfi', () => ({ GoogleAtfi: () => null }));
 jest.mock('@/features/yerler/api', () => ({
+  GunlukSinir: class GunlukSinir extends Error {},
   yeniOturumJetonu: () => 'jeton',
   placesHatasi: (_e: unknown, v: string) => v,
   useSehirOnerileri: (girdi: string) => ({
@@ -104,8 +107,14 @@ jest.mock('@/features/yol/sorgular', () => {
     useEvSehri: () => mockD.ev,
     useYolAyarlari: () => sorgu({ benzin_kurus: 5500, tuketim_l_100km: 7, guncellendi: '2026-11-29' }),
     useYolCiftleri: () => sorgu([cift]),
-    useYolMesafesi: (seyahatId: string | undefined, kalkis: string | undefined) =>
-      seyahatId && kalkis ? sorgu({ yol: { metre: 330000, saniye: 12600 } }) : { ...sorgu(undefined), isPending: true },
+    useYolMesafesi: (seyahatId: string | undefined, kalkis: string | undefined) => {
+      if (!seyahatId || !kalkis) return { ...sorgu(undefined), isPending: true };
+      if (mockD.mesafeSinir) {
+        const { GunlukSinir } = jest.requireMock<{ GunlukSinir: new () => Error }>('@/features/yerler/api');
+        return { ...sorgu(undefined), isError: true, error: new GunlukSinir() };
+      }
+      return sorgu({ yol: { metre: 330000, saniye: 12600 } });
+    },
     useYolOylari: () => sorgu(mockD.oylar),
     useYolCanli: () => undefined,
     useYolOyVer: () => ({ mutate: mockD.oyMutate, isPending: false }),
@@ -126,6 +135,8 @@ beforeEach(() => {
   mockD.mesajMutate.mockReset();
   mockD.oyMutate.mockReset();
   mockD.olay.mockReset();
+  mockD.hesapli = true;
+  mockD.mesafeSinir = false;
   mockD.uyeler = ucUye();
 });
 
@@ -252,6 +263,21 @@ describe('#790 tek sayı', () => {
 
   beforeEach(() => {
     mockD.ev.evSehri = istanbul;
+  });
+
+  it('#759 KK6: misafirde araba düğmesi taslak sayfasını açmaz, nedeni bildirir', () => {
+    mockD.hesapli = false;
+    render(<YolEkrani />);
+    fireEvent.press(screen.getByText(t('yol.devam.araba')));
+    expect(screen.queryByText(t('yol.taslak.ekle'))).toBeNull();
+    expect(screen.getByText(t('yol.taslak.misafir'))).toBeTruthy();
+  });
+
+  it('#759 KK5: günlük yol sınırı dolunca "hesaplanamadı" değil sınır metni çıkar', () => {
+    mockD.mesafeSinir = true;
+    render(<YolEkrani />);
+    expect(screen.getByText(t('yol.yolSinir'))).toBeTruthy();
+    expect(screen.queryByText(t('yol.yolYok'))).toBeNull();
   });
 
   it('KK3: 6 üyede stepper 4 → taslak 4 seçili açılır ve kişi başı kartla aynı sayıya bölünür', () => {

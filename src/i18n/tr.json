@@ -2370,6 +2370,7 @@
     "sohbeteYazildi": "Sohbete yazıldı",
     "sohbeteYazilamadi": "Sohbete yazılamadı. Tekrar dene.",
     "yolYok": "Araba yolu şu an hesaplanamadı",
+    "yolSinir": "Bugünlük yol hesaplama sınırına ulaştın, yarın tekrar dene",
     "yuklenemedi": "Yol seçenekleri yüklenemedi",
     "tekrarDene": "Tekrar dene",
     "sohbetKartiIpucu": "Yol seçeneklerini açar",
@@ -2409,6 +2410,7 @@
       "ekle": "Taslağı ekle",
       "eklendi": "Taslak harcamalara eklendi",
       "eklenemedi": "Taslak eklenemedi. Tekrar dene.",
+      "misafir": "Masraf taslağını hesabı olan biri ekler. Hesap açınca sen de ekleyebilirsin.",
       "aciklama": "Yol · {kalkis} → {varis}",
       "kapat": "Kapat"
     }

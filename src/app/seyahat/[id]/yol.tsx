@@ -42,6 +42,7 @@ import {
   type Yon,
   type YolSecenegi,
 } from '@/features/yol/hesap';
+import { GunlukSinir } from '@/features/yerler/api';
 import { yolOlayiYaz } from '@/features/yol/olay';
 import {
   useEvSehri,
@@ -71,7 +72,7 @@ export default function YolEkrani() {
 
 function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
   const kenar = useSafeAreaInsets();
-  const { session } = useOturum();
+  const { session, hesapli } = useOturum();
   const benId = session?.user.id ?? null;
   const cevrimdisi = useCevrimdisi();
   const ayarlar = useYolAyarlari();
@@ -166,6 +167,11 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
   const devam = () => {
     if (!onde) return;
     if (onde === 'araba') {
+      // #759 KK6: misafir taslak ekleyemez (sunucu reddeder); sayfa açılmaz, neden söylenir.
+      if (!hesapli) {
+        bildir(t('yol.taslak.misafir'));
+        return;
+      }
       setTaslakSayaci((n) => n + 1);
       setTaslakAcik(true);
       return;
@@ -233,7 +239,7 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
                 onOy={() => oyla(k.tur)}
               />
             ))}
-            {mesafeYok ? <Text style={s.not}>{t('yol.yolYok')}</Text> : null}
+            {mesafeYok ? <Text style={s.not}>{t(mesafe.error instanceof GunlukSinir ? 'yol.yolSinir' : 'yol.yolYok')}</Text> : null}
             {liste ? (
               <Text style={s.not}>
                 {liste.ucusYok
