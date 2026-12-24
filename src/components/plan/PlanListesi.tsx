@@ -1,19 +1,15 @@
-// #534 Plan gün ekranı v7p (UX önerileri kanvası `Plan_v7p_Bugun` · `Plan_v7p_Gun`): liste önde, üst harita yok. Üstte "Plan"
-// 28/800 + iki yuvarlak düğme (harita → tam harita, ⋯ → Sırayı düzenle ve gün ayarları), altı çizili gün sekmeleri (gün renginde
-// 7 px nokta, etkin çizgi turuncu), gün özeti, tek "Otel ekle" satırı (otel varsa çıkış saati), saat sütunlu durak satırları,
-// aralarında tek gri bacak satırı, "+ Bu güne yer ekle", bugünde "Akşam için yakında", en altta "Listem · N yer gün bekliyor ›".
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// #534 Plan v7p'den kalan ortak parçalar (UX önerileri kanvası `Plan_v7p_*`): saat sütunlu durak satırları ve aralarındaki bacak
+// satırı (`DurakSatirlari`; Plan v13 gün detayı kullanır), "Listem · N yer gün bekliyor ›" ve ölçü sabitleri. #674 KK5: v7p'nin
+// dış kabuğu (`PlanListesi`: başlık, gün sekmeleri, özet) Plan v13'le (#667) kullanılmaz oldu, kaldırıldı.
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
-import { BolumBasligi, BugunBosV7, type BosGunYeri } from '@/components/gezi/SeyahatV7';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import type { KonumsuzHal } from '@/lib/konum';
-import type { Gun } from '@/lib/tipler';
 import { okunurAyrac, okunurSure } from '@/lib/okunur';
-import { altMenuRenk, anaV5, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
+import { anaV5, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
 
 /** #582: satırın ekran okuyucu özel eylemi. */
 export const TASI_EYLEMI = 'baskaGuneTasi';
@@ -58,145 +54,7 @@ export type PlanSatirGorunumu = {
   yuz?: { ad: string; url: string | null; zemin: string; harf: string; etiket: string } | null;
 };
 
-type Props = {
-  /** #554 KK1: gezi günü (bugün) — sıradakinden sonraki duraklar çerçeveli daire. */
-  bugun: boolean;
-  onHarita: () => void;
-  onDaha: () => void;
-  gunler: Gun[];
-  seciliGunId: string | undefined;
-  /** Sekme metni: bugün "Bugün", diğerleri "Cum 27". */
-  sekmeEtiketi: (g: Gun) => string;
-  gunRengi: (g: Gun) => string;
-  onGunSec: (g: Gun) => void;
-  onGunUzunBas: (g: Gun) => void;
-  /** KK3: "Perşembe · 26 Kasım" ve "Kurşunlu · 09:00–12:58 · 2 durak". */
-  ozet: { baslik: string; alt: string } | null;
-  /** KK4: otel yoksa "Otel ekle"; varsa otelden çıkış saati. */
-  otel: { baslik: string; alt: string; onPress: () => void } | null;
-  satirlar: PlanSatirGorunumu[];
-  onDurak: (mekanId: string) => void;
-  onDurakUzunBas: (mekanId: string) => void;
-  /** #582 KK3: kapalı gün uyarısındaki "Başka güne taşı" (durak kimliği). */
-  onBaskaGuneTasi?: (durakId: string) => void;
-  /** KK7: "+ Bu güne yer ekle" (Yer ekle o gün seçili açılır). */
-  onEkle: (() => void) | null;
-  /** #532 KK3: "Akşam için yakında" — en çok 2 yer, + o günün sonuna ekler. */
-  aksam: { yerler: BosGunYeri[]; eklenenler: Set<string>; onEkle: (id: string) => void; pasif?: boolean; onTumu: () => void } | null;
-  /** KK7: "Listem · N yer gün bekliyor ›". */
-  listem: { n: number; onPress: () => void } | null;
-  uyari: string | null;
-  /** #554 KK3: günde hiç durak yoksa boş gün hali ("{gün} henüz boş" + turuncu "+ Bu güne yer ekle"). */
-  bosGun: { baslik: string } | null;
-};
-
-export function PlanListesi(p: Props) {
-  const ust = useSafeAreaInsets().top;
-  return (
-    <ScrollView style={s.ekran} contentContainerStyle={{ paddingTop: ust + 8, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
-      <View style={s.ust}>
-        <Text accessibilityRole="header" style={s.baslik}>
-          {t('plan.baslik')}
-        </Text>
-        <View style={s.dugmeler}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('plan.haritada')} onPress={p.onHarita} hitSlop={4} style={({ pressed }) => [s.yuvarlak, pressed && { opacity: 0.8 }]}>
-            <Ikon ad="haritaV7p" boyut={19} renk={renk.metin} kalinlik={2} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('plan.diger')} onPress={p.onDaha} hitSlop={4} style={({ pressed }) => [s.yuvarlak, pressed && { opacity: 0.8 }]}>
-            <Ikon ad="dahaV7" boyut={18} renk={renk.metin} kalinlik={2.2} />
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={s.sekmeAlani}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.sekmeler}>
-          {p.gunler.map((g) => {
-            const secili = g.id === p.seciliGunId;
-            return (
-              <Pressable
-                key={g.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: secili }}
-                onPress={() => p.onGunSec(g)}
-                onLongPress={() => p.onGunUzunBas(g)}
-                style={[s.sekme, secili && s.sekmeSecili]}>
-                <View style={[s.nokta, { backgroundColor: p.gunRengi(g) }]} />
-                <Text style={[s.sekmeMetin, secili && s.sekmeMetinSecili]} numberOfLines={1}>
-                  {p.sekmeEtiketi(g)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {p.ozet ? (
-        <View style={s.ozet}>
-          <Text style={s.ozetBaslik} numberOfLines={1}>
-            {p.ozet.baslik}
-          </Text>
-          {p.ozet.alt ? (
-            <Text style={s.ozetAlt} numberOfLines={1}>
-              {p.ozet.alt}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
-      <View style={s.liste}>
-        {p.uyari ? <Text style={s.uyari}>{p.uyari}</Text> : null}
-        {p.otel ? (
-          <Pressable accessibilityRole="button" onPress={p.otel.onPress} style={({ pressed }) => [s.otel, pressed && { opacity: 0.8 }]}>
-            <Ikon ad="yatakV7p" boyut={20} renk={renk.ana} kalinlik={2} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.otelBaslik} numberOfLines={1}>
-                {p.otel.baslik}
-              </Text>
-              <Text style={s.otelAlt} numberOfLines={1}>
-                {p.otel.alt}
-              </Text>
-            </View>
-            <Ikon ad="okV7p" boyut={18} renk={anaV5.ok} kalinlik={2.4} />
-          </Pressable>
-        ) : null}
-        {p.bosGun ? (
-          <View style={s.bos}>
-            <Text accessibilityRole="header" style={s.bosBaslik}>
-              {p.bosGun.baslik}
-            </Text>
-            {/* #570 KK5: Listem boşken (Listem satırı da yok) "Listenden" demeyen metin. */}
-            <Text style={s.bosMetin}>{t(p.listem ? 'plan.bosGunMetin' : 'plan.bosGunMetinListemBos')}</Text>
-          </View>
-        ) : null}
-        {p.bosGun && p.onEkle ? (
-          <Pressable accessibilityRole="button" onPress={p.onEkle} style={({ pressed }) => [s.bosDugme, pressed && { opacity: 0.85 }]}>
-            <Ikon ad="artiV7" boyut={18} renk={renk.metin} kalinlik={2.4} />
-            <Text style={s.bosDugmeMetin}>{t('plan.buGuneEkle')}</Text>
-          </Pressable>
-        ) : null}
-        <DurakSatirlari satirlar={p.satirlar} bugun={p.bugun} onDurak={p.onDurak} onDurakUzunBas={p.onDurakUzunBas} onBaskaGuneTasi={p.onBaskaGuneTasi} />
-        {p.onEkle && !p.bosGun ? (
-          <Pressable accessibilityRole="button" onPress={p.onEkle} style={({ pressed }) => [s.ekle, pressed && { opacity: 0.8 }]}>
-            <View style={s.saatSutunu} />
-            <View style={s.ekleDaire}>
-              <Ikon ad="artiV7" boyut={15} renk={renk.ana} kalinlik={2.4} />
-            </View>
-            <Text style={s.ekleMetin}>{t('plan.buGuneEkle')}</Text>
-          </Pressable>
-        ) : null}
-        {p.aksam ? (
-          <View style={s.aksam}>
-            <BolumBasligi baslik={t('plan.aksamYakinda')} baglanti={t('plan.tumu')} onBaglanti={p.aksam.onTumu} />
-            <BugunBosV7 yerler={p.aksam.yerler} eklenenler={p.aksam.eklenenler} onEkle={p.aksam.onEkle} pasif={p.aksam.pasif} />
-          </View>
-        ) : null}
-        {p.listem ? <ListemBekliyorSatiri n={p.listem.n} onPress={p.listem.onPress} bosGun={!!p.bosGun} /> : null}
-      </View>
-    </ScrollView>
-  );
-}
-
-/** #667: durak ve bacak satırları — v7p listesi ve v13 gün detayı (`PlanGunDetayi`) ortak kullanır. `yuz` verilen satırın
+/** #667: durak ve bacak satırları — v13 gün detayı (`PlanGunDetayi`) kullanır (v7p kabuğu #674 KK5'te kalktı). `yuz` verilen satırın
  * sağında durağı ekleyenin yüzü (KK4). */
 export function DurakSatirlari(p: {
   satirlar: PlanSatirGorunumu[];
@@ -407,9 +265,6 @@ export function altParcala(r: { alt: string; altTur?: string | null }): { tur: s
   return { tur, ara: `${tur ? AYRAC : ''}${kalan ? kalan + AYRAC : ''}` };
 }
 
-/** #553 KK1 (#558): sekme kutusu 44 pt — `hitSlop` üst kabı aşamadığı için dokunma alanı kutunun kendisi. */
-export const SEKME_YUKSEKLIK = 44;
-
 /** #562 KK3: Program'daki "Haritaya dön" düğmesinin dokunma alanı (görünen hap 36 pt kalır; üst kap hitSlop'a izin vermez). */
 export const HARITAYA_DON_ALAN = 44;
 /** #562 KK3: görünen hap (kanvas 11: 36 pt); "Kaydedildi" varken 44 pt alanın üstüne yaslı. */
@@ -485,38 +340,6 @@ export function daireTuru(
 }
 
 const s = StyleSheet.create({
-  ekran: { flex: 1, backgroundColor: renk.zemin },
-  ust: { paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  baslik: { fontFamily: yazi.ekstra, fontSize: 28, letterSpacing: -0.28, color: renk.metin },
-  dugmeler: { flexDirection: 'row', gap: 10 },
-  yuvarlak: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: DUGME_ZEMIN,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: renk.metin,
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  sekmeAlani: { borderBottomWidth: 1, borderBottomColor: altMenuRenk.cizgi },
-  sekmeler: { paddingHorizontal: 16, gap: 20 },
-  sekme: { height: SEKME_YUKSEKLIK, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: 2.5, borderBottomColor: 'transparent' },
-  sekmeSecili: { borderBottomColor: renk.vurgu },
-  nokta: { width: 7, height: 7, borderRadius: 4 },
-  sekmeMetin: { fontFamily: yazi.orta, fontSize: 15, color: anaV5.ikincil },
-  sekmeMetinSecili: { fontFamily: yazi.kalin, color: renk.metin },
-  ozet: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 6, gap: 2 },
-  ozetBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
-  ozetAlt: { fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil },
-  liste: { paddingHorizontal: 16 },
-  uyari: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, paddingVertical: 6 },
-  otel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, marginBottom: 6, minHeight: 44 },
-  otelBaslik: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
-  otelAlt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
   saatSutunu: { width: 44 },
   durak: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 44 },
   saat: { width: 44, fontFamily: yazi.kalin, fontSize: 14, color: anaV5.ikincil, fontVariant: ['tabular-nums'] },
@@ -534,11 +357,6 @@ const s = StyleSheet.create({
   rozet: { fontFamily: yazi.ekstra, fontSize: 12, letterSpacing: 0.24, color: anaV5.adim },
   hap: { height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: DUGME_ZEMIN, justifyContent: 'center' },
   hapMetin: { fontFamily: yazi.kalin, fontSize: 12, color: anaV5.ikincil },
-  bos: { paddingTop: 22, paddingBottom: 18, gap: 6 },
-  bosBaslik: { fontFamily: yazi.ekstra, fontSize: 19, color: renk.metin },
-  bosMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: anaV5.ikincil },
-  bosDugme: { height: 52, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  bosDugmeMetin: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   ad: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 13, lineHeight: ALT_SATIR_YUKSEKLIK, color: anaV5.ikincil },
   icerik: { flex: 1, minWidth: 0, gap: 1 },
@@ -556,10 +374,6 @@ const s = StyleSheet.create({
   kesik: { width: 2, height: 3, backgroundColor: anaV5.cizgi },
   bacakBilgi: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   bacakMetin: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
-  ekle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 44 },
-  ekleDaire: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
-  ekleMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
-  aksam: {},
   listem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginTop: 10, borderTopWidth: 1, borderTopColor: anaV5.cizgi },
   listemBaslik: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   listemAlt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },

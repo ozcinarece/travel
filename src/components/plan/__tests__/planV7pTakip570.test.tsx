@@ -2,10 +2,10 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, within } from '@testing-library/react-native';
 
-import { durakEtiketi, durakOzeti, PlanListesi, rozetAnahtari, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
+import { durakEtiketi, durakOzeti, rozetAnahtari, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
+import { PlanGunDetayi } from '@/components/plan/PlanV13';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { t } from '@/i18n';
-import type { Gun } from '@/lib/tipler';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/components/ui/Foto', () => ({ Foto: () => null }));
@@ -26,28 +26,22 @@ const satir = (id: string, ek: Partial<PlanSatirGorunumu> = {}): PlanSatirGorunu
   atlandi: false,
   ...ek,
 });
-const gun = { id: 'g1', index: 1, date: '2026-11-28' } as unknown as Gun;
-const ciz = (ek: Partial<Parameters<typeof PlanListesi>[0]>) =>
+const ciz = (ek: Partial<Parameters<typeof PlanGunDetayi>[0]>) =>
   render(
-    <PlanListesi
+    <PlanGunDetayi
+      baslik="5. gün · Cmt 28 Kasım"
+      onGeri={() => undefined}
+      onDuzenle={null}
+      harita={null}
+      ozet=""
+      otel={null}
       bugun
       bosGun={null}
-      onHarita={() => undefined}
-      onDaha={() => undefined}
-      gunler={[gun]}
-      seciliGunId={gun.id}
-      sekmeEtiketi={() => 'Bugün'}
-      gunRengi={() => '#16A06E'}
-      onGunSec={() => undefined}
-      onGunUzunBas={() => undefined}
-      ozet={null}
-      otel={null}
       satirlar={[]}
       onDurak={() => undefined}
       onDurakUzunBas={() => undefined}
-      onEkle={() => undefined}
       aksam={null}
-      listem={null}
+      onDurakEkle={() => undefined}
       uyari={null}
       {...ek}
     />,
@@ -92,12 +86,13 @@ describe('Plan v7p takip (#570)', () => {
     expect(sil).not.toHaveBeenCalled();
   });
 
+  // #674 KK5: Plan v13 gün detayında metni ekran seçer (Listem'de gün bekleyen yer var mı; `program.tsx`), bileşen gösterir.
   it('KK5: Listem boşken boş gün metni değişir; başlık header', () => {
-    const bos = { baslik: t('plan.bosGunBaslik', { gun: 'Cumartesi' }) };
-    const a = ciz({ bosGun: bos, listem: null });
+    const baslik = t('plan.bosGunBaslik', { gun: 'Cumartesi' });
+    const a = ciz({ bosGun: { baslik, metin: t('plan.bosGunMetinListemBos') } });
     expect(a.getByText('Yakındaki yerlerden seç; saatler kendiliğinden dizilir.')).toBeTruthy();
     expect(a.getByRole('header', { name: 'Cumartesi henüz boş' })).toBeTruthy();
-    const b = ciz({ bosGun: bos, listem: { n: 2, onPress: () => undefined } });
+    const b = ciz({ bosGun: { baslik, metin: t('plan.bosGunMetin') } });
     expect(b.getByText(t('plan.bosGunMetin'))).toBeTruthy();
   });
 

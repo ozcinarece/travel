@@ -280,8 +280,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     const etiketler = getAllByRole('button').map((b) => String(b.props.accessibilityLabel ?? ''));
     expect(etiketler.some((e) => e.includes('Eti Arkeoloji Müzesi') && e.endsWith(t('planV13.sen')))).toBe(true);
     expect(etiketler.some((e) => e.includes('Restoran') && e.endsWith('Ayşe ekledi'))).toBe(true);
-    // Sabit turuncu "+ Durak ekle" → Yer ekle bu gün seçili; v7p'nin "Bu güne yer ekle" satırı yok.
-    expect(queryByText(t('plan.buGuneEkle'))).toBeNull();
+    // Sabit turuncu "+ Durak ekle" → Yer ekle bu gün seçili (v7p'nin "Bu güne yer ekle" satırı #674 KK5'te kabukla kalktı).
     fireEvent.press(getByText(t('planV13.durakEkle')));
     expect(router.navigate).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: expect.objectContaining({ id: 't1', gun: '1' }) });
 

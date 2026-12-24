@@ -143,7 +143,7 @@ export function genelHaritaVerisi(p: { gunler: Gun[]; duraklar: Durak[]; mekanla
     }
     if (noktalar.length === 0) continue;
     lejant.push({ gunId: g.id, index: g.index, renk: gunRengi(g.index), etiket: t('planV13.gunNo', { n: g.index }) });
-    if (noktalar.length > 1) cizgiler.push(genelBakisCizgisi(`genel:${g.id}`, g.index, noktalar, 'genel'));
+    if (noktalar.length > 1) cizgiler.push(genelBakisCizgisi(`genel:${g.id}`, g.index, noktalar));
   }
   return { pinler, cizgiler, lejant, noktalar: pinler.map((x) => x.konum) };
 }
@@ -170,13 +170,21 @@ export { yuzRengiV13 } from './yuzRengi';
  * akşam önerilerinin "Tümü"sü, ikisi de yalnız detayda görünür) ile Yer ekle'ye gidildi.
  * - `cikis` (Plan odaktan çıktı): bayrak yoksa detay kapanır; bayrak varsa açık kalır.
  * - `sekmeBasildi` (Plan sekmesine basıldı; olay gezinmeden önce gelir): yalnız Plan zaten odaktaysa kapanır.
+ * - `odak` (#674 KK8: Plan yeniden odakta; sekme değişmeden yığındaki bir sayfadan da dönülebilir): detay olduğu gibi kalır,
+ *   bayrak iner.
  * - `sekme` (tab durumu değişti): Yer ekle'deyken bayrak korunur; Plan'a dönünce detay açık kalır, bayrak iner; başka bir
  *   sekmeye geçilirse detay kapanır.
  */
-export type GunDetayiOlayi = { tur: 'cikis' } | { tur: 'sekmeBasildi'; planOdakta: boolean } | { tur: 'sekme'; odakli: string | undefined };
+/** #570 KK5 → #674 KK5: boş günün açıklaması; Listem'de gün bekleyen yer yoksa "Listenden" demeyen metin. */
+export function bosGunAciklamasi(gunBekleyen: number): string {
+  return t(gunBekleyen > 0 ? 'plan.bosGunMetin' : 'plan.bosGunMetinListemBos');
+}
+
+export type GunDetayiOlayi = { tur: 'cikis' } | { tur: 'odak' } | { tur: 'sekmeBasildi'; planOdakta: boolean } | { tur: 'sekme'; odakli: string | undefined };
 
 export function gunDetayiOlayKarari(olay: GunDetayiOlayi, bayrak: boolean): { kapat: boolean; bayrak: boolean } {
   if (olay.tur === 'cikis') return { kapat: !bayrak, bayrak };
+  if (olay.tur === 'odak') return { kapat: false, bayrak: false };
   if (olay.tur === 'sekmeBasildi') return olay.planOdakta ? { kapat: true, bayrak: false } : { kapat: false, bayrak };
   if (!bayrak) return { kapat: false, bayrak: false };
   if (olay.odakli === 'kesfet') return { kapat: false, bayrak: true };

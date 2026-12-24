@@ -114,17 +114,19 @@ export function birakmaUst(hedef, once, { alanUst, alanBoy }) {
 }
 
 /**
- * Adım 25–26: Plan genel bakışındaki n. gün kartının erişilebilir adı (`planV13.kartEtiket`: "{baslik}, {alt}. Gün detayını
- * açar"; başlık tarihli "2. gün · Per 17 Aralık", tarihsiz "2. gün"). Dolu ve boş ("Boş gün") kartı eşler; gün çipi
- * ("2. gün · 0 durak") ve "+ Doldur" düğmesi eşleşmez.
+ * Adım 25–26: Plan genel bakışındaki n. gün kartının erişilebilir adı (`planV13.kartEtiket`: "{baslik}, {alt}"; #674 KK2'den
+ * beri "Gün detayını açar" ipucunda; başlık tarihli "2. gün · Per 17 Aralık", tarihsiz "2. gün"). Dolu ve boş ("Boş gün")
+ * kartı eşler; gün çipi ("2. gün · 0 durak") ve "+ Doldur" düğmesi (`doldurEtiket`: "{gun} boş, doldur") eşleşmez.
  * @param {number} n
- * @param {{ kartEtiket: string; gunNo: string; gunBaslik: string }} sablon tr.json `planV13`
+ * @param {{ kartEtiket: string; gunNo: string; gunBaslik: string; doldurEtiket: string }} sablon tr.json `planV13`
  * @returns {RegExp}
  */
-export function gunKartiDeseni(n, { kartEtiket, gunNo, gunBaslik }) {
+export function gunKartiDeseni(n, { kartEtiket, gunNo, gunBaslik, doldurEtiket }) {
   const no = { n: String(n) };
   const baslik = `(?:${sablonDeseni(gunBaslik, { ...no, tarih: '[^,]+' })}|${sablonDeseni(gunNo, no)})`;
-  return new RegExp(`^${sablonDeseni(kartEtiket, { baslik, alt: '.+' })}$`);
+  // "+ Doldur"un adı da "{başlık}…, …" biçiminde: kart deseni ondan önce dışlanır.
+  const doldur = sablonDeseni(doldurEtiket, { gun: '.+' });
+  return new RegExp(`^(?!${doldur}$)${sablonDeseni(kartEtiket, { baslik, alt: '.+' })}$`);
 }
 
 /**

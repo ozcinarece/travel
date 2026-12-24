@@ -3,16 +3,14 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { gunAlti, gunSatiriEtiketi } from '@/components/listem/GuneEkleSayfasi';
 import { bugunDurumu, type GunSecenegi } from '@/features/listem/listem';
-import { durakEtiketi, SEKME_YUKSEKLIK } from '@/components/plan/PlanListesi';
+import { durakEtiketi } from '@/components/plan/PlanListesi';
 import { t } from '@/i18n';
 
 jest.mock('@/components/ui/Foto', () => ({ Foto: () => null }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 
 describe('Plan v7p küçükleri (#553)', () => {
-  it('KK1: sekme kutusunun kendisi 44 pt (hitSlop üst kabı aşamaz)', () => {
-    expect(SEKME_YUKSEKLIK).toBeGreaterThanOrEqual(44);
-  });
+  // KK1 (gün sekmesinin 44 pt kutusu) #674 KK5'te v7p kabuğuyla kalktı: Plan v13'te gün sekmesi yok, günler kart (≥ 44 pt).
 
   it('KK2: sıradaki durak etiketin sonunda "sıradaki durak"; diğerlerinde yok', () => {
     const r = { saat: '10:42', ad: 'Pantheon', alt: 'Müze · 1 sa', vurgulu: true };

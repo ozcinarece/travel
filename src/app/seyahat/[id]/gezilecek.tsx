@@ -11,6 +11,7 @@ import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { t } from '@/i18n';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { bosluk, renk, yazi } from '@/theme';
 
 /**
@@ -32,6 +33,9 @@ export default function GezilecekYerlerEkrani() {
     if (listeYok) geri();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listeYok]);
+  // #702 (#700 incelemesi): hata metni ekran okuyucuda duyurulur (native'de duyuru, web'de `alert` rolü); her yeni hata bir kez.
+  const hataGorunur = !!seyahat.data && yerler.isError && !yerler.data?.length;
+  useOlayDuyurusu(hataGorunur ? t('ilOneri.listeHata') : null, hataGorunur ? yerler.errorUpdatedAt : null);
   if (!id || !seyahat.data) return <SeyahatYukleme sorgular={[seyahat]} kimlikYok={!id} />;
   // #700: yükleme ve hata hallerinde de üstte "Şehir rehberine dön" (yığında başlık yok).
   if (!yerler.data || yerler.data.length === 0) {
@@ -42,7 +46,9 @@ export default function GezilecekYerlerEkrani() {
         <View style={s.ortala} testID={hata ? 'il-liste-hata' : undefined}>
           {hata ? (
             <>
-              <Text style={s.metin}>{t('ilOneri.listeHata')}</Text>
+              <Text style={s.metin} accessibilityRole="alert">
+                {t('ilOneri.listeHata')}
+              </Text>
               <Buton baslik={t('ilOneri.tekrarDene')} tur="ikincil" onPress={() => yerler.refetch()} yukleniyor={yerler.isFetching} />
             </>
           ) : (

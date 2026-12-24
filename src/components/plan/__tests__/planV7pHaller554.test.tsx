@@ -2,11 +2,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, within } from '@testing-library/react-native';
 
-import { daireTuru, durakEtiketi, PlanListesi, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
+import { daireTuru, durakEtiketi, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
+import { PlanGunDetayi } from '@/components/plan/PlanV13';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { listemGruplari } from '@/features/listem/listem';
 import { t } from '@/i18n';
-import type { Durak, Gun, Mekan } from '@/lib/tipler';
+import type { Durak, Mekan } from '@/lib/tipler';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/components/ui/Foto', () => ({ Foto: () => null }));
@@ -27,28 +28,22 @@ const satir = (id: string, ek: Partial<PlanSatirGorunumu> = {}): PlanSatirGorunu
   atlandi: false,
   ...ek,
 });
-const gun: Gun = { id: 'g5', trip_id: 't', index: 5, date: '2026-11-28', start_time: null, end_time: null, order_manual: false, start_stay_id: null, end_stay_id: null } as unknown as Gun;
-const ciz = (ek: Partial<Parameters<typeof PlanListesi>[0]>) =>
+const ciz = (ek: Partial<Parameters<typeof PlanGunDetayi>[0]>) =>
   render(
-    <PlanListesi
+    <PlanGunDetayi
+      baslik="5. gün · Cmt 28 Kasım"
+      onGeri={() => undefined}
+      onDuzenle={null}
+      harita={null}
+      ozet=""
+      otel={null}
       bugun
       bosGun={null}
-      onHarita={() => undefined}
-      onDaha={() => undefined}
-      gunler={[gun]}
-      seciliGunId={gun.id}
-      sekmeEtiketi={() => 'Bugün'}
-      gunRengi={() => '#16A06E'}
-      onGunSec={() => undefined}
-      onGunUzunBas={() => undefined}
-      ozet={null}
-      otel={null}
       satirlar={[]}
       onDurak={() => undefined}
       onDurakUzunBas={() => undefined}
-      onEkle={() => undefined}
       aksam={null}
-      listem={null}
+      onDurakEkle={() => undefined}
       uyari={null}
       {...ek}
     />,
@@ -78,14 +73,15 @@ describe('Plan v7p halleri (#554)', () => {
     expect(durakEtiketi(r)).toBe(`Durak 2, Müze, 45 dk, ${t('plan.atlandi')}`);
   });
 
-  it('KK3: boş gün — başlık, açıklama ve tek turuncu "+ Bu güne yer ekle"', () => {
-    const onEkle = jest.fn();
-    const { getByText, getAllByText } = ciz({ bosGun: { baslik: t('plan.bosGunBaslik', { gun: 'Cumartesi' }) }, onEkle, listem: { n: 2, onPress: () => undefined } });
+  // #674 KK5: v7p kabuğu kalktı; aynı boş gün hali Plan v13 gün detayında ("+ Durak ekle" tek, sabit turuncu düğme).
+  it('KK3: boş gün — başlık, açıklama ve tek turuncu "+ Durak ekle"', () => {
+    const onDurakEkle = jest.fn();
+    const { getByText, getAllByText } = ciz({ bosGun: { baslik: t('plan.bosGunBaslik', { gun: 'Cumartesi' }), metin: t('plan.bosGunMetin') }, onDurakEkle });
     expect(getByText('Cumartesi henüz boş')).toBeTruthy();
     expect(getByText(t('plan.bosGunMetin'))).toBeTruthy();
-    expect(getAllByText(t('plan.buGuneEkle')).length).toBe(1);
-    fireEvent.press(getByText(t('plan.buGuneEkle')));
-    expect(onEkle).toHaveBeenCalled();
+    expect(getAllByText(t('planV13.durakEkle')).length).toBe(1);
+    fireEvent.press(getByText(t('planV13.durakEkle')));
+    expect(onDurakEkle).toHaveBeenCalled();
   });
 
   it('KK4: ⋯ menüsü (v7p) — başlık ve en altta "Günü kaldır"', () => {

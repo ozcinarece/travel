@@ -34,7 +34,7 @@ import {
 import { PuanSayfasi } from '@/components/program/PuanSayfasi';
 import { SecimMenusu, type SecimSecenegi } from '@/components/program/SecimMenusu';
 import { GunMenusuSayfasi } from '@/components/plan/GunMenusuSayfasi';
-import { PlanGenel, PlanGunDetayi, PlanHaritasi, GENEL_HARITA_BOY, GUN_HARITA_BOY, type YuzV13 } from '@/components/plan/PlanV13';
+import { PlanGenel, PlanGunDetayi, PlanHaritasi, GENEL_HARITA_BOY, GUN_HARITA_BOY, type KaydirmaDeposu, type YuzV13 } from '@/components/plan/PlanV13';
 import { PlanHazirV13 } from '@/components/plan/PlanHazirV13';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
@@ -66,7 +66,7 @@ import { ilkAd } from '@/features/paylasim/baslik';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
-import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDuraklar, gundekiDurakSayisi, gunKartSureleri, gunSaatCipi, yuzRengiV13 } from '@/features/plan/genelBakis';
+import { bacakMetniV13, bosGunAciklamasi, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDuraklar, gundekiDurakSayisi, gunKartSureleri, gunSaatCipi, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { GuneEklenemedi, type GunEklemesi, useGunEklemesiniGeriAl, useGuneEkle } from '@/features/gezi/bugunEkle';
@@ -273,6 +273,8 @@ function ProgramSekmesi({
   const [planHazirAcik, setPlanHazirAcik] = useState(!!planKuruldu);
   // #667 KK1: "Planın hazır"daki paylaşım; web'de link kopyalanınca ekranın altında "Link kopyalandı" (Gezi sayfasıyla aynı).
   const [hazirBildirim, setHazirBildirim] = useState<string | null>(null);
+  // #702: "Gönder" ölçümü paylaşım sürerken yeniden yazılmasın (çift dokunuş).
+  const hazirGonderiyor = useRef(false);
   const davet = useDavetPaylas(seyahat, (sonuc) => {
     if (sonuc === 'kopyalandi') setHazirBildirim(t('davet.linkKopyalandi'));
   });
@@ -323,8 +325,21 @@ function ProgramSekmesi({
   // (`gun` parametresi) gelince doğrudan o günün detayı.
   const [gunDetayi, setGunDetayi] = useState(() => !ilkDuzenleme && !!gunParam && gunler.some((g) => String(g.index) === gunParam));
   const [panel, setPanel] = useState<PanelHali>(ilkDuzenleme ? 'yari' : 'katli');
-  // #672: gün detayından Yer ekle'ye gidildi (dönüşte aynı gün açık kalır).
+  // #672: gün detayından Yer ekle'ye gidildi (dönüşte aynı gün açık kalır). #674 KK8: gün oteli sayfasının "Haritadan seç"i de
+  // (detaydan açıldıysa) aynı bayrağı kaldırır.
   const yerEkleyeGidildi = useRef(false);
+  // #674 KK1: genel bakışın kaydırma konumu; gün detayı ya da gün haritası açılınca genel bakış çizimden kalkar, dönünce bu
+  // konumla açılır (5. günden dönen 5. günün kartını görür).
+  const genelKaydirma = useRef(0);
+  const genelKaydirmaDeposu = useMemo<KaydirmaDeposu>(
+    () => ({
+      oku: () => genelKaydirma.current,
+      yaz: (y) => {
+        genelKaydirma.current = y;
+      },
+    }),
+    [],
+  );
   // #1060: güne dokunarak açılan düzenleme görünümü (harita + liste) gün detayının yerini aldı; aynı kurallarla kapanır (#667 KK3, #672).
   const gundenAcildi = useRef(ilkDuzenleme);
   // Aynı bilgi render için (gündeyken açılış odak kartı açılmaz; liste görünür kalır). Haritadan çıkınca sıfırlanır.
@@ -1922,7 +1937,13 @@ function ProgramSekmesi({
       setHaritaGezidenAcildi(false);
     }
   }, [gundenAcikYap]);
-  useFocusEffect(useCallback(() => () => olayaGore({ tur: 'cikis' }), [olayaGore]));
+  // #674 KK8: Plan'a sekme değişmeden (yığındaki bir sayfadan, ör. "Haritadan seç") dönülünce bayrak iner; detay açık kalır.
+  useFocusEffect(
+    useCallback(() => {
+      olayaGore({ tur: 'odak' });
+      return () => olayaGore({ tur: 'cikis' });
+    }, [olayaGore]),
+  );
   const sekmeGezinme = useNavigation();
   useEffect(() => {
     // tabPress gezinmeden önce gelir: isFocused() basılmadan önceki durumu gösterir.
@@ -2166,7 +2187,7 @@ function ProgramSekmesi({
       onBaskaGuneTasi={(durakId) => setGunSecDurak(gunDurak.find((d) => d.id === durakId) ?? null)}
       bosGun={
         planSatir.length === 0
-          ? { baslik: t('plan.bosGunBaslik', { gun: gun.date ? GUNLER[haftaGunu(gun.date)] : t('geziSayfasi.gunNo', { n: gun.index }) }), metin: t(atanmamisSayisi > 0 ? 'plan.bosGunMetin' : 'plan.bosGunMetinListemBos') }
+          ? { baslik: t('plan.bosGunBaslik', { gun: gun.date ? GUNLER[haftaGunu(gun.date)] : t('geziSayfasi.gunNo', { n: gun.index }) }), metin: bosGunAciklamasi(atanmamisSayisi) }
           : null
       }
       // KK4: "Akşam için yakında" yalnız bugünün gün detayında.
@@ -2196,6 +2217,7 @@ function ProgramSekmesi({
       gunsuz={atanmamisSayisi}
       onYerlestir={listemAc}
       kartlar={genelKartlar}
+      kaydirma={genelKaydirmaDeposu}
       onKart={gunuAc}
       onDoldur={doldur}
       // #1234 KK6: genel bakış güne bağlı değil; sıra bandı yalnız kendi gününde görünür.
@@ -2514,6 +2536,10 @@ function ProgramSekmesi({
           konaklamalar={konaklamalar}
           referans={gunMerkezi}
           onKapat={() => setOtelSayfasi(false)}
+          onSayfadanCikis={() => {
+            // Bugünün gün detayı da, bugün olmayan günün düzenleme görünümü de (#1060, `gundenAcildi`) dönüşte açık kalır.
+            if (gunDetayi || gundenAcildi.current) yerEkleyeGidildi.current = true;
+          }}
           onKaydet={(v) => gunOteliKaydet.mutateAsync({ gunler, konaklamalar, gunId: otelTutucu.son!.id, ...v })}
         />
       ) : null}
@@ -2570,8 +2596,13 @@ function ProgramSekmesi({
         bosMetni={bosGunMetni(hazirGunleri)}
         onGonder={() => {
           // #396 KK7: ölçüm; paylaşma sayfası davet linkiyle (davet_paylasildi ayrıca yazılır). Ekran açık kalır ("Plana geç").
+          // #702: ölçüm de tek seferde korumasında; paylaşım sürerken çift dokunuş olayı iki kez yazmaz.
+          if (hazirGonderiyor.current) return;
+          hazirGonderiyor.current = true;
           olayYaz('plan_hazir_davet', seyahat.id);
-          void davet.paylas();
+          void Promise.resolve(davet.paylas()).finally(() => {
+            hazirGonderiyor.current = false;
+          });
         }}
         onPlanaGec={genelBakisaGec}
         onKapat={genelBakisaGec}

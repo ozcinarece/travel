@@ -12,6 +12,7 @@ import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 
 import { t } from '@/i18n';
+import * as erisimOdagiModulu from '@/lib/erisimOdagi';
 import type { GeziDetay } from '@/lib/tipler';
 
 import GeziEkrani, { ErrorBoundary } from '@/app/gezi/[slug]';
@@ -838,6 +839,37 @@ describe('#408 hazır gezi v6 (kanvas Sayfa_v6_HazirGezi_Harita · Sayfa_v5_Hazi
     fireEvent.press(screen.getByRole('tab', { name: '3. gün' }));
     expect(kaydir).not.toHaveBeenCalledWith(expect.objectContaining({ animated: true }));
     expect(screen.getByRole('tab', { name: '3. gün' }).props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  });
+
+  it('#702: başlık zaten görünüyorsa gün hapı kaydırmaz; ekran okuyucu odağı günün başlığına geçer', async () => {
+    const g = mockDurum.geziler[SLUG];
+    ac(SLUG);
+    await screen.findByText(g.baslik);
+    const sayfa = screen.UNSAFE_getAllByType(ScrollView)[0];
+    const kaydir = jest.fn();
+    (sayfa.instance as { scrollTo: unknown }).scrollTo = kaydir;
+    const odak = jest.spyOn(erisimOdagiModulu, 'erisimOdagi').mockImplementation(() => undefined);
+    const olcenUst = (n: ReturnType<typeof screen.getByText>) => {
+      let x = n.parent;
+      while (x && (typeof x.props.onLayout !== 'function' || x.props.onLayout === n.props.onLayout)) x = x.parent;
+      return x!;
+    };
+    const gunBasliklari = g.gezi_gunleri.map((gun) => screen.getByText(`${gun.sira}. gün · ${gun.baslik}`));
+    const gunKaplari = gunBasliklari.map(olcenUst);
+    fireEvent(olcenUst(gunKaplari[0]), 'layout', { nativeEvent: { layout: { x: 0, y: 520, width: 390, height: 1400 } } });
+    [8, 400, 900].forEach((y, i) => fireEvent(gunKaplari[i], 'layout', { nativeEvent: { layout: { x: 0, y, width: 358, height: 380 } } }));
+    fireEvent(sayfa, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } } });
+    fireEvent(sayfa, 'contentSizeChange', 390, 2400);
+    // Sayfa başında: 1. günün başlığı 528'de, ekranın içinde → kaydırma yok, odak hemen başlıkta.
+    fireEvent.press(screen.getByRole('tab', { name: '1. gün' }));
+    expect(kaydir).not.toHaveBeenCalled();
+    await waitFor(() => expect(odak).toHaveBeenCalledTimes(1));
+    expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: 'header' }).some((n) => n.instance === odak.mock.calls[0][0])).toBe(true);
+    // 2. gün ekranın dışında (920): kaydırır, odak yay oturunca 2. günün başlığına.
+    fireEvent.press(screen.getByRole('tab', { name: '2. gün' }));
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 520 + 400 - 52 - 43, animated: true });
+    await waitFor(() => expect(odak).toHaveBeenCalledTimes(2), { timeout: 1500 });
+    odak.mockRestore();
   });
 
   it('#680 KK2: alt çubuğun alt boşluğu güvenli alan dahil 30 px', async () => {
