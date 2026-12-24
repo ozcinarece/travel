@@ -108,6 +108,9 @@ export default function GeziEkrani() {
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
   const [secilenHedefId, setSecilenHedefId] = useState<string | null>(null);
   const hedef = hedefler.find((s) => s.id === secilenHedefId) ?? varsayilanHedef(hedefler, gezi.data?.sehirler?.ad);
+  // #759 KK7: "Değiştir" yalnız hedef listesi yüklüyken ve taşınacak başka seyahat varken (en az 2 seyahat); yoksa çekmece
+  // açılıp sessizce kapanıyordu. Bant o zaman yalnız "{seyahat} gezine eklendi" der.
+  const degistirilebilir = !!seyahatler.data && hedefler.length >= 2;
   const [hedefMenusu, setHedefMenusu] = useState<{ bekleyen: Yer | null } | null>(null);
   const hedefMekanlar = useMekanlar(hedef?.id);
   // #387: ✓ ile çıkarılan mekan 5 sn "Geri al" bandında bekler; o sürede listede sayılmaz (düğme + olur).
@@ -584,13 +587,17 @@ export default function GeziEkrani() {
         <GeriAlBandi
           metin={eklendi.metin}
           olay={eklendi}
-          dugmeMetni={t('gezi.v7.degistir')}
-          onGeriAl={() => {
-            setTasinan({ yer: eklendi.yer, seyahatId: eklendi.seyahatId });
-            setEklendi(null);
-            setAlHata(null);
-            setAlAcik(true);
-          }}
+          dugmeMetni={degistirilebilir ? t('gezi.v7.degistir') : undefined}
+          onGeriAl={
+            degistirilebilir
+              ? () => {
+                  setTasinan({ yer: eklendi.yer, seyahatId: eklendi.seyahatId });
+                  setEklendi(null);
+                  setAlHata(null);
+                  setAlAcik(true);
+                }
+              : undefined
+          }
           alt={altCubukH + 12}
         />
       ) : null}
