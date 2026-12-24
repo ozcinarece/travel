@@ -633,11 +633,12 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
   // #595 KK3: aynı öncelikle (oy, il sırası, önbellekte saat varsa kapalı günler); önizleme Google'a istek atmaz.
   const onizlemeOnceligi = usePlanOnizlemeOnceligi(tripId, mekanlar.data, duraklar.data, !!gunler.data?.some((g) => !!g.date));
   // #617 KK3: öncelik ilk kez yüklenirken (undefined) "K yer sığmıyor" satırı gösterilmez; ilk sayı öncelikli hesaptan.
+  // #635 KK1: yüklenirken 0 değil `undefined`: çubuk "taşma yok" sanıp "G gün dolu" demesin, yalnız "N yer" yazsın.
   const sigmayanSayisi = useMemo(
     () =>
       gunler.data && duraklar.data && onizlemeOnceligi
         ? planiHesapla({ mekanlar: mekanlar.data ?? [], gunler: gunler.data, duraklar: duraklar.data, oncelik: onizlemeOnceligi }).atanmamis.length
-        : 0,
+        : undefined,
     [mekanlar.data, gunler.data, duraklar.data, onizlemeOnceligi],
   );
 

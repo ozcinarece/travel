@@ -22,6 +22,8 @@ type Props = {
    * çubukları tam dolu ve arkalarında sabit 24 px kırmızı parça. Taşma yokken doluluk gün sayısına ulaştıysa "G gün dolu".
    * #1038 KK1 (kanvas `Sihirbaz_v24_AltCubuk`, not `nDoluluk1038`): kısmi dolulukta ondalık oran yerine Plan sekmesinin dili,
    * "{saat} / {toplam} sa" (`saatMetni`); `saat` seçimin süresi saate yuvarlı (en az 1).
+   * #635 KK1: `sigmayan` `undefined` = öncelik henüz yükleniyor; o sırada yalnız "N yer" yazar, doluluk ve taşma metni (ve
+   * erişilebilirlik etiketi) yok. Sayı gelince bugünkü hal.
    */
   doluluk?: { gun: number; dolu: number; saat: number; cubuklar: number[]; sigmayan?: number };
   /**
@@ -47,11 +49,12 @@ export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, dolulu
   const bos = ozet.mekan === 0;
   const { width, fontScale } = useWindowDimensions();
   if (v24) return <PlanCubugu24 ozet={ozet} doluluk={doluluk} secilenler={v24.secilenler} onPlaniKur={onPlaniKur} yukleniyor={yukleniyor} />;
+  const hesapBekliyor = !!doluluk && doluluk.sigmayan === undefined;
   const tasma = !!doluluk && (doluluk.sigmayan ?? 0) > 0;
-  const tamDolu = !!doluluk && !tasma && doluluk.dolu >= doluluk.gun;
+  const tamDolu = !!doluluk && !hesapBekliyor && !tasma && doluluk.dolu >= doluluk.gun;
   // #445 KK4: taşmada metin her genişlikte "N yer"in altına iner.
   const dar = tasma || width < DOLULUK_TEK_SATIR_GENISLIK || fontScale > 1;
-  const cubukEtiketi = !doluluk
+  const cubukEtiketi = !doluluk || hesapBekliyor
     ? undefined
     : tasma
       ? t('sihirbaz.onerilenler.dolulukEtiketTasma', { gun: doluluk.gun, k: doluluk.sigmayan ?? 0 })
@@ -66,7 +69,7 @@ export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, dolulu
             <View style={dar ? s.satirDar : s.satir} testID={dar ? 'doluluk-dar' : 'doluluk-tek'}>
               <Text style={s.baslik}>{t('sihirbaz.onerilenler.ozetYer', { n: ozet.mekan })}</Text>
               {/* #450 inceleme 1: taşmada satır sınırı yok; büyük yazıda kırmızı "K yer sığmıyor" kesilmesin. */}
-              <Text style={s.doluluk} numberOfLines={tasma ? undefined : dar ? 2 : 1}>
+              {hesapBekliyor ? null : <Text style={s.doluluk} numberOfLines={tasma ? undefined : dar ? 2 : 1}>
                 {tasma ? (
                   <>
                     {t('sihirbaz.onerilenler.ozetDoldu', { gun: doluluk.gun })}
@@ -77,7 +80,7 @@ export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, dolulu
                 ) : (
                   saatMetni(doluluk)
                 )}
-              </Text>
+              </Text>}
             </View>
             {/* #445 KK5: tam dolu ve taşmada çubuk grubu tek öğe ("2 gün doldu, 3 yer sığmıyor"); kısmi dolulukta metin yeterli. */}
             <View
@@ -129,6 +132,9 @@ function PlanCubugu24({ ozet, doluluk, secilenler, onPlaniKur, yukleniyor }: { o
   const fotolar = ilk.map((x) => ({ ...x, uri: fotoVerisi?.[x.id] ?? null }));
   const tasma = !!doluluk && (doluluk.sigmayan ?? 0) > 0;
   const tamDolu = !!doluluk && !tasma && doluluk.dolu >= doluluk.gun;
+  // #635 KK1: öncelik yüklenirken (`sigmayan` undefined) doluluk metni yok; yalnız "N yer". Satırın yeri boş tutulur
+  // (ekran okuyucuya gizli), sayı gelince "N yer" kaymasın.
+  const dolulukGoster = !!doluluk && doluluk.sigmayan !== undefined;
   return (
     <View style={s.cubuk24} testID="plan-cubugu-v24">
       {bos ? null : (
@@ -144,7 +150,12 @@ function PlanCubugu24({ ozet, doluluk, secilenler, onPlaniKur, yukleniyor }: { o
         ) : (
           <>
             <Text style={s.baslik24}>{t('sihirbaz.onerilenler.ozetYer', { n: ozet.mekan })}</Text>
-            {doluluk ? (
+            {doluluk && !dolulukGoster ? (
+              <Text testID="doluluk-yer-tutucu" style={s.doluluk24} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {' '}
+              </Text>
+            ) : null}
+            {doluluk && dolulukGoster ? (
               <Text style={s.doluluk24}>
                 {tasma ? (
                   <>
