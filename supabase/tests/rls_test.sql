@@ -11448,4 +11448,81 @@ end $$;
 reset role;
 delete from public.trips where id in ('10180000-0000-4000-8000-0000000000f1', '10180000-0000-4000-8000-0000000000f2', '10180000-0000-4000-8000-0000000000f3');
 
+-- #1574 B6b (#1599 B): `ada` kovası ve `il_adalari`. Herkes okur (public kova), yalnız admin yazar; uygulama yalnız yayındakini görür.
+insert into public.il_listeleri (il_slug, il, yayinda) values ('ada-1574', 'Ada İli', true);
+insert into storage.objects (bucket_id, name, metadata) values ('ada', 'ada-1574/mevcut01.html', '{"size": 50}');
+do $$ begin
+  assert (select public and file_size_limit = 10485760 and allowed_mime_types = array['text/plain'] from storage.buckets where id = 'ada'),
+    '#1574 B6b: kova herkese açık, 10 MB, yalnız text/plain';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:B);
+-- Sıradan hesap: kovaya yazamaz, kovayı listeleyemez, dosyayı değiştiremez ya da silemez; tabloyu göremez, fonksiyonları çağıramaz.
+select pg_temp.hata_bekle($$insert into storage.objects (bucket_id, name) values ('ada', 'ada-1574/kotu00.html')$$, '42501');
+update storage.objects set metadata = '{"size": 1}' where bucket_id = 'ada';
+delete from storage.objects where bucket_id = 'ada';
+select pg_temp.hata_bekle($$insert into public.il_adalari (il_slug) values ('ada-1574')$$, '42501');
+select pg_temp.hata_bekle($$select public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/mevcut01.html', 10)$$, '42501');
+select pg_temp.hata_bekle($$select public.il_adasi_yayinla('ada-1574')$$, '42501');
+do $$ begin
+  assert not exists (select 1 from storage.objects where bucket_id = 'ada'), '#1574 B6b: sıradan hesap kovayı listeleyemez';
+  assert not exists (select 1 from public.il_adalari), '#1574 B6b: sıradan hesap tabloyu göremez';
+end $$;
+reset role;
+do $$ begin
+  assert (select metadata = '{"size": 50}' from storage.objects where bucket_id = 'ada' and name = 'ada-1574/mevcut01.html'),
+    '#1574 B6b: sıradan hesap dosyayı değiştiremez ve silemez';
+end $$;
+set role authenticated;
+select pg_temp.as_email(:E, 'yonetici@example.com');
+-- Kovada olmayan dosya kaydedilemez.
+select pg_temp.hata_bekle($$select public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/hayal01.html', 10)$$, 'P0002');
+insert into storage.objects (bucket_id, name, metadata) values
+  ('ada', 'ada-1574/ilk001.html', '{"size": 100}'), ('ada', 'ada-1574/iki002.html', '{"size": 200}'),
+  ('ada', 'ada-1574/ucc003.html', '{"size": 300}');
+do $$
+declare v text;
+begin
+  assert (select count(*) from storage.objects where bucket_id = 'ada' and name like 'ada-1574/%') = 4, '#1574 B6b: admin kovaya yazar ve görür';
+  assert public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/mevcut01.html', 50) is null, '#1574 B6b: ilk taslakta eski yol yok';
+  assert public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/ilk001.html', 100) = 'ada-1574/mevcut01.html',
+    '#1574 B6b: yeni taslak eskisinin yolunu döndürür (üzerine yazılır)';
+  assert (select taslak_yol = 'ada-1574/ilk001.html' and yayin_yol is null from public.il_adalari where il_slug = 'ada-1574'), '#1574 B6b: taslak';
+  assert public.il_adasi_yayinla('ada-1574') is null, '#1574 B6b: ilk yayında silinecek dosya yok';
+  assert public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/iki002.html', 200) is null, '#1574 B6b: taslak yokken eski yol dönmez';
+  assert (select yayin_yol = 'ada-1574/ilk001.html' and taslak_yol = 'ada-1574/iki002.html' from public.il_adalari where il_slug = 'ada-1574'),
+    '#1574 B6b: yeni taslak yayındakini bozmaz';
+  assert public.il_adasi_yayinla('ada-1574') is null, '#1574 B6b: bir önceki yayın dosyası hemen silinmez';
+  assert (select yayin_yol = 'ada-1574/iki002.html' and onceki_yol = 'ada-1574/ilk001.html' and taslak_yol is null
+            from public.il_adalari where il_slug = 'ada-1574'), '#1574 B6b: yayında, önceki duruyor';
+  perform public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/ucc003.html', 300);
+  assert public.il_adasi_yayinla('ada-1574') = 'ada-1574/ilk001.html', '#1574 B6b: iki yayın öncesi dosya silinmek üzere döner';
+end $$;
+update storage.objects set metadata = '{"size": 101}' where bucket_id = 'ada' and name = 'ada-1574/ilk001.html';
+delete from storage.objects where bucket_id = 'ada' and name = 'ada-1574/ilk001.html';
+do $$ begin
+  assert not exists (select 1 from storage.objects where name = 'ada-1574/ilk001.html'), '#1574 B6b: admin eski dosyayı siler';
+end $$;
+-- Başka ilin klasörü ya da .html dışı ad reddedilir; taslaksız yayın reddedilir.
+insert into storage.objects (bucket_id, name) values ('ada', 'bolu/baska01.html'), ('ada', 'ada-1574/x.js'), ('ada', 'ada-1574/buyuk01.html');
+select pg_temp.hata_bekle($$select public.il_adasi_taslak_yaz('ada-1574', 'bolu/baska01.html', 10)$$, '23514');
+select pg_temp.hata_bekle($$select public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/x.js', 10)$$, '23514');
+select pg_temp.hata_bekle($$select public.il_adasi_taslak_yaz('ada-1574', 'ada-1574/buyuk01.html', 10485761)$$, '23514');
+select pg_temp.hata_bekle($$select public.il_adasi_yayinla('ada-1574')$$, 'P0002');
+reset role;
+-- Uygulama: anon tabloyu okuyamaz, kovaya yazamaz; yayındakileri fonksiyonla görür (taslak yolu yok, yayında olmayan il yok).
+insert into public.il_listeleri (il_slug, il, yayinda) values ('taslak-1574', 'Taslak İli', true), ('kapali-1574', 'Kapalı İl', false);
+insert into public.il_adalari (il_slug, taslak_yol, taslak_boyut, taslak_at) values ('taslak-1574', 'taslak-1574/yalniz1.html', 5, now());
+insert into public.il_adalari (il_slug, yayin_yol, yayinlandi_at) values ('kapali-1574', 'kapali-1574/yayin01.html', now());
+set role anon;
+select pg_temp.hata_bekle($$select * from public.il_adalari$$, '42501');
+select pg_temp.hata_bekle($$insert into storage.objects (bucket_id, name) values ('ada', 'ada-1574/anon01.html')$$, '42501');
+do $$ begin
+  assert (select string_agg(il_slug || ':' || yol, ',') from public.yayindaki_adalar() where il_slug like '%-1574')
+    = 'ada-1574:ada-1574/ucc003.html', '#1574 B6b: uygulama yalnız yayındaki ilin yayındaki adasını görür';
+end $$;
+reset role;
+delete from storage.objects where bucket_id = 'ada' and (name like 'ada-1574/%' or name = 'bolu/baska01.html');
+delete from public.il_listeleri where il_slug in ('ada-1574', 'taslak-1574', 'kapali-1574');
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
